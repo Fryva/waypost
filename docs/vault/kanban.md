@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-11-21T09:25:08.830Z
+generated_at: 2026-11-21T12:02:14.176Z
 
 ---
 
@@ -34,7 +34,6 @@ generated_at: 2026-11-21T09:25:08.830Z
 
 - [ ] [[epics/WP-14/stories/story-live-verification-codex-and-opencode-run-the-whole-loop|WP-14: Live verification: Codex and OpenCode run the whole loop]] #p1
 - [ ] [[epics/WP-15/stories/story-measure-the-git-common-dir-and-worktree-binding-on-macos-windows-and-a-cloud-drive|WP-15: Measure the git common dir and worktree binding on macOS, Windows and a cloud drive]] #p1
-- [ ] [[epics/WP-15/stories/story-waypost-commit-records-only-the-paths-it-was-given-and-never-completes-another-sessions-merge|WP-15: waypost commit records only the paths it was given and never completes another session's merge]] #p2
 - [ ] [[epics/WP-18/stories/story-capacity-verified-on-linux-and-windows-virtual-machines|WP-18: Capacity verified on Linux and Windows virtual machines]] #p1
 - [ ] [[epics/WP-19/stories/story-agentsmd-is-not-evidence-that-codex-is-used-here|WP-19: setup asked the filesystem alone about which harnesses a project uses]] #p1
 - [ ] [[epics/WP-19/stories/story-codex-keeps-one-session-and-direct-installers-see-the-running-harness|WP-19: Codex keeps one session and direct installers see the running harness]] #p2
@@ -61,6 +60,7 @@ generated_at: 2026-11-21T09:25:08.830Z
 - [x] [[epics/WP-15/stories/story-the-command-on-path-survives-a-checkout-that-loses-its-executable-bit|WP-15: The command on PATH survives a checkout that loses its executable bit]] #p2 #done
 - [x] [[epics/WP-15/stories/story-the-merge-driver-regenerates-a-derived-view-without-writing-into-the-worktree|WP-15: The merge driver regenerates a derived view without writing into the worktree]] #p2 #done
 - [x] [[epics/WP-15/stories/story-coordination-stops-writing-and-reading-the-old-place-prune-sweeps-what-is-left|WP-15: Coordination stops writing and reading the old place; prune sweeps what is left]] #p2 #done
+- [x] [[epics/WP-15/stories/story-waypost-commit-records-only-the-paths-it-was-given-and-never-completes-another-sessions-merge|WP-15: waypost commit records only the paths it was given and never completes another session's merge]] #p2 #done
 - [x] [[epics/WP-16/stories/story-adr-0011-accepted-guards-and-draftedby-in-adr-frontmatter|WP-16: ADR-0011 accepted: guards and drafted_by in ADR frontmatter]] #p1 #done
 - [x] [[epics/WP-16/stories/story-command-guards-opt-in-behind-vault-config-never-run-by-fix|WP-16: check guards name the project's own fitness command; doctor prints it and never runs it]] #p2 #done
 - [x] [[epics/WP-16/stories/story-doctor-evaluates-regex-guards-of-accepted-adrs|WP-16: doctor evaluates regex guards of accepted ADRs]] #p1 #done

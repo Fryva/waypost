@@ -3,7 +3,7 @@ type: story
 id: "story-waypost-commit-records-only-the-paths-it-was-given-and-never-completes-another-sessions-merge"
 epic: "WP-15"
 title: "waypost commit records only the paths it was given and never completes another session's merge"
-status: in-progress
+status: done
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-11-21
@@ -13,7 +13,7 @@ tags: []
 code_refs: ["scripts/commit.mjs", "tests/commits.test.mjs"]
 specs: []
 started_at: "2026-11-21T08:26:08.785Z"
-closed_at: null
+closed_at: "2026-11-21T12:02:06.134Z"
 plan_updated_at: "2026-11-21T08:26:08.785Z"
 ---
 
@@ -22,7 +22,7 @@ plan_updated_at: "2026-11-21T08:26:08.785Z"
 | Field | Value |
 |---|---|
 | **Epic** | [WP-15](../epic.md) |
-| **Status** | in-progress |
+| **Status** | done |
 | **Priority** | p2 |
 | **Assignee** | Ivan Morozov |
 
@@ -49,10 +49,10 @@ own trailers:
 
 ## Decomposition
 
-- [ ] Explicit paths without `--all`/`--tracked` commit only those paths (`git commit --only`); others' staged entries stay staged and are named
-- [ ] `git rev-parse --git-path` for merge state, so a linked worktree is covered
-- [ ] Merge state checked before reconcile and staging: refused unless this session started it (recorded by `waypost merge`) or, when no starter is recorded, no other live session shares the checkout
-- [ ] Tests for each case; CHANGELOG and CLI reference
+- [x] Explicit paths without `--all`/`--tracked` commit only those paths (`git commit --only`); others' staged entries stay staged and are named
+- [x] `git rev-parse --git-path` for merge state, so a linked worktree is covered
+- [x] Merge state checked before reconcile and staging: refused unless this session started it (recorded by `waypost merge`) or, when no starter is recorded, no other live session shares the checkout
+- [x] Tests for each case; CHANGELOG and CLI reference
 
 ## Implementation Plan
 
@@ -83,16 +83,40 @@ ADR above records the wider design.
 
 ## Acceptance Criteria
 
-- [ ] `waypost commit -- a` with another file staged commits only `a`; the other file is still staged and named
-- [ ] A conflicted `waypost merge` started by session A: session B's `waypost commit` is refused before staging anything; A resolves and commits with its trailers
-- [ ] A plain `git merge` in progress with another live session in the checkout is refused; without one, it commits as before
-- [ ] In a linked worktree, `waypost merge` with a refusal-free merge records and commits (the `MERGE_HEAD` path is the worktree's own)
-- [ ] Existing commit and merge tests pass
+- [x] `waypost commit -- a` with another file staged commits only `a`; the other file is still staged and named
+- [x] A conflicted `waypost merge` started by session A: session B's `waypost commit` is refused before staging anything; A resolves and commits with its trailers
+- [x] A plain `git merge` in progress with another live session in the checkout is refused; without one, it commits as before
+- [x] In a linked worktree, `waypost merge` with a refusal-free merge records and commits (the `MERGE_HEAD` path is the worktree's own)
+- [x] Existing commit and merge tests pass
 
 ## Final Summary
 
-<!-- Written at the done gate (waypost story close): what changed, why,
-     tests executed, risks and follow-ups. -->
+Landed in 562b697 (`scripts/commit.mjs`, `tests/commits.test.mjs`, CHANGELOG
+`[Unreleased]`, CLI reference).
+
+- `waypost commit -- <paths>` stages those paths and commits them with
+  `git commit --only -- :(literal)<staged>`; anything else staged stays
+  staged and is named ("left staged, not in this commit"). A rename named by
+  one side only is refused; paths already staged as deletions are kept;
+  an ignored path stops the commit.
+- Merge, cherry-pick, revert and rebase state is found through
+  `git rev-parse --git-path` / `rev-parse -q --verify`, so a linked worktree
+  sees its own. It is checked before reconcile and before any `git add`.
+- `waypost merge` records a starter (`waypost-merge-starter`: session, host,
+  MERGE_HEAD content, inode/mtime) before the conflict exit. The starter's
+  commit is allowed; another session is refused while the starter is not
+  ended; with no recorded starter the commit is refused only when another live
+  session works in this same tree (most specific worktree containing its
+  root). The refusal never suggests `git merge --abort`.
+
+Evidence: two reviewer passes on the diff; full `npm test` on 562b697 in a
+detached worktree (2026-11-21): 2656 tests, 2646 pass, 0 fail, 10 skipped.
+
+Risks and follow-ups (not in this story): session ids split for harnesses
+without a native id; Windows command-line length for a long `--only` list;
+`sequencer/` between cherry-pick steps; pre-commit hooks under `--only`;
+a starter on another host or on Windows is never seen as ended. The wider
+design stays in the proposed ADR "Who edits what".
 
 ## Technical Notes
 
