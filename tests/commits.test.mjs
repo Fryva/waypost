@@ -591,14 +591,17 @@ test("commit --dry-run previews without touching the real index: pathspec, --tra
   writeFileSync(join(proj, "b.txt"), "pre-staged\n"); // already in the index before the preview
   git(proj, ["add", "b.txt"]);
 
-  for (const [mode, expected] of [
-    [["--", "a.txt"], ["a.txt", "b.txt"]],
+  for (const [mode, expected, absent = []] of [
+    // Explicit paths are what this session says is its own: b.txt, staged
+    // before (by someone else, as far as this command knows), stays out.
+    [["--", "a.txt"], ["a.txt"], ["b.txt"]],
     [["--tracked"], ["t.txt", "b.txt"]],
     [["--all"], ["a.txt", "b.txt", "t.txt"]],
   ]) {
     const r = waypost(proj, ["commit", "--dry-run", "-m", "x", ...mode]);
     const listed = (r.stdout.split("--- would commit ---")[1] || "").split("\n").map((l) => l.trim()).filter(Boolean);
     for (const f of expected) assert.ok(listed.includes(f), `${mode.join(" ")}: ${f} missing from ${JSON.stringify(listed)}`);
+    for (const f of absent) assert.ok(!listed.includes(f), `${mode.join(" ")}: ${f} must not be listed`);
     assert.deepEqual(staged(), ["b.txt"], `${mode.join(" ")}: the real index must be exactly as it was`);
   }
 });
@@ -960,4 +963,143 @@ test("an EMPTY team authority on non-local storage does not block a commit — n
   assert.equal(r.status, 0, r.stderr);
   assert.equal(git(proj, ["rev-parse", "--verify", "-q", "HEAD"]).status, 0, "committed");
   assert.deepEqual(readdirSync(authority), [], "and nothing was written into it");
+});
+
+// ─── a checkout several sessions share ────────────────────────────────
+
+test("explicit paths commit only those paths; what is staged besides stays staged and is named", () => {
+  const proj = repo();
+  writeFileSync(join(proj, "a.txt"), "a\n");
+  writeFileSync(join(proj, "b.txt"), "another session's staged edit\n");
+  git(proj, ["add", "b.txt"]);
+  const r = waypost(proj, ["commit", "-m", "a only", "--", "a.txt"], { session: "s-a" });
+  assert.deepEqual(git(proj, ["show", "--name-only", "--format=", "HEAD"]).stdout.trim().split("\n"), ["a.txt"]);
+  assert.deepEqual(git(proj, ["diff", "--cached", "--name-only"]).stdout.trim().split("\n"), ["b.txt"], "b.txt is still staged");
+  assert.match(r.stderr, /left staged, not in this commit: b\.txt/);
+});
+
+// Two branches that change one line differently: merging them stops on a
+// conflict, which is how a merge stays in progress in a shared tree.
+function conflicting(proj) {
+  writeFileSync(join(proj, "c.txt"), "base\n"); git(proj, ["add", "c.txt"]); git(proj, ["commit", "-qm", "c"]);
+  git(proj, ["checkout", "-qb", "x"]);
+  writeFileSync(join(proj, "c.txt"), "from x\n"); git(proj, ["commit", "-qam", "x"]);
+  git(proj, ["checkout", "-q", "main"]);
+  writeFileSync(join(proj, "c.txt"), "from main\n"); git(proj, ["commit", "-qam", "main"]);
+}
+
+for (const where of ["main checkout", "linked worktree"]) {
+  test(`a merge one session left in conflict is not completed by another session's commit (${where})`, () => {
+    const proj = repo();
+    conflicting(proj);
+    let tree = proj;
+    if (where === "linked worktree") {
+      tree = join(proj, "..", `${proj.split("/").pop()}-wt`); TMP_DIRS.push(tree);
+      assert.equal(git(proj, ["worktree", "add", "-q", "-b", "w", tree, "main"]).status, 0);
+    }
+    const started = waypost(tree, ["merge", "x"], { session: "s-a", expectFail: true });
+    assert.match(started.stderr, /still conflict/);
+
+    writeFileSync(join(tree, "d.txt"), "b's own work\n");
+    const refused = waypost(tree, ["commit", "-m", "d", "--", "d.txt"], { session: "s-b", expectFail: true });
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /a merge is in progress in this working tree, started by s-a/);
+    assert.ok(!git(tree, ["diff", "--cached", "--name-only"]).stdout.includes("d.txt"), "nothing of b's entered the merge's index");
+
+    writeFileSync(join(tree, "c.txt"), "resolved\n"); git(tree, ["add", "c.txt"]);
+    waypost(tree, ["commit", "-m", "merge x"], { session: "s-a" });
+    assert.equal(git(tree, ["rev-list", "--parents", "-n1", "HEAD"]).stdout.trim().split(" ").length, 3, "a merge commit");
+    assert.match(git(tree, ["log", "-1", "--format=%B"]).stdout, /Waypost-Session: s-a/);
+    assert.match(git(tree, ["status", "--porcelain"]).stdout, /^\?\? d\.txt$/m, "b's file is untouched and still its own");
+  });
+}
+
+test("a plain git merge in progress is refused while another live session shares the checkout, and commits when none does", () => {
+  const proj = repo();
+  conflicting(proj);
+  assert.notEqual(git(proj, ["merge", "x"]).status, 0);
+  writeFileSync(join(proj, "c.txt"), "resolved\n"); git(proj, ["add", "c.txt"]);
+  waypost(proj, ["lease", "z.txt"], { harness: "codex", session: "s-other" });
+  const refused = waypost(proj, ["commit", "-m", "merge x"], { expectFail: true });
+  assert.match(refused.stderr, /a merge is in progress in this working tree with no recorded starter.*s-other/s);
+  waypost(proj, ["sessions", "--end"], { harness: "codex", session: "s-other" });
+  waypost(proj, ["commit", "-m", "merge x"]);
+  assert.equal(git(proj, ["rev-list", "--parents", "-n1", "HEAD"]).stdout.trim().split(" ").length, 3);
+});
+
+test("a rebase stopped on a conflict takes no commit from another session's explicit paths", () => {
+  const proj = repo();
+  conflicting(proj);
+  git(proj, ["checkout", "-q", "x"]);
+  assert.notEqual(git(proj, ["rebase", "main"]).status, 0, "the rebase stops on c.txt");
+  waypost(proj, ["lease", "z.txt"], { harness: "codex", session: "s-a" });
+  writeFileSync(join(proj, "d.txt"), "b's own work\n");
+  const refused = waypost(proj, ["commit", "-m", "d", "--", "d.txt"], { session: "s-b", expectFail: true });
+  assert.match(refused.stderr, /a rebase \(or git am\) is in progress in this working tree with no recorded starter.*s-a/s);
+  assert.ok(!git(proj, ["diff", "--cached", "--name-only"]).stdout.includes("d.txt"));
+});
+
+test("a starter record does not outlive its merge, and a starter that ended no longer holds the merge", () => {
+  const proj = repo();
+  conflicting(proj);
+  waypost(proj, ["merge", "x"], { session: "s-a", expectFail: true });
+  git(proj, ["merge", "--abort"]);
+  assert.notEqual(git(proj, ["merge", "x"]).status, 0, "a plain merge of the same commit");
+  const stale = waypost(proj, ["commit", "-m", "m"], { session: "s-b", expectFail: true });
+  assert.match(stale.stderr, /no recorded starter/, "the old record does not vouch for s-a");
+
+  git(proj, ["merge", "--abort"]);
+  waypost(proj, ["merge", "x"], { session: "s-a", expectFail: true });
+  waypost(proj, ["sessions", "--end"], { session: "s-a" });
+  waypost(proj, ["sessions", "--end"], { session: "s-b" });
+  writeFileSync(join(proj, "c.txt"), "resolved\n"); git(proj, ["add", "c.txt"]);
+  waypost(proj, ["commit", "-m", "merge x"]);
+  assert.equal(git(proj, ["rev-list", "--parents", "-n1", "HEAD"]).stdout.trim().split(" ").length, 3);
+  assert.ok(!existsSync(join(proj, ".git", "waypost-merge-starter")), "the record goes with the merge");
+});
+
+test("a rename is committed whole or not at all, and merging a branch already merged commits nothing", () => {
+  const proj = repo();
+  writeFileSync(join(proj, "old.txt"), "o\n"); git(proj, ["add", "old.txt"]); git(proj, ["commit", "-qm", "old"]);
+  git(proj, ["mv", "old.txt", "new.txt"]);
+  const half = waypost(proj, ["commit", "-m", "half", "--", "new.txt"], { expectFail: true });
+  assert.match(half.stderr, /new\.txt was renamed from old\.txt: name both paths/);
+  waypost(proj, ["commit", "-m", "whole", "--", "old.txt", "new.txt"]);
+  assert.equal(git(proj, ["ls-tree", "--name-only", "HEAD", "old.txt"]).stdout, "");
+
+  git(proj, ["branch", "done"]);
+  writeFileSync(join(proj, "other.txt"), "another session's\n"); git(proj, ["add", "other.txt"]);
+  const head = git(proj, ["rev-parse", "HEAD"]).stdout;
+  waypost(proj, ["merge", "done"]);
+  assert.equal(git(proj, ["rev-parse", "HEAD"]).stdout, head, "no commit");
+  assert.match(git(proj, ["diff", "--cached", "--name-only"]).stdout, /^other\.txt$/m, "still staged, still theirs");
+});
+
+test("a session in a linked worktree nested in the checkout does not share the checkout's merge", () => {
+  const proj = repo();
+  conflicting(proj);
+  const nested = join(proj, ".claude", "worktrees", "feature");
+  assert.equal(git(proj, ["worktree", "add", "-q", "-b", "f", nested, "main"]).status, 0);
+  waypost(nested, ["lease", "y.txt"], { harness: "codex", session: "s-wt" });
+  assert.notEqual(git(proj, ["merge", "x"]).status, 0);
+  writeFileSync(join(proj, "c.txt"), "resolved\n"); git(proj, ["add", "c.txt"]);
+  waypost(proj, ["commit", "-m", "merge x"]);
+  assert.equal(git(proj, ["rev-list", "--parents", "-n1", "HEAD"]).stdout.trim().split(" ").length, 3);
+});
+
+test("a rename named by its old side alone is refused; a deletion named beside other paths commits them all; an ignored path stops", () => {
+  const proj = repo();
+  writeFileSync(join(proj, "old.txt"), "o\n"); writeFileSync(join(proj, "a.txt"), "a\n");
+  git(proj, ["add", "old.txt", "a.txt"]); git(proj, ["commit", "-qm", "files"]);
+  git(proj, ["mv", "old.txt", "new.txt"]);
+  const half = waypost(proj, ["commit", "-m", "half", "--", "old.txt"], { expectFail: true });
+  assert.match(half.stderr, /new\.txt was renamed from old\.txt: name both paths, or neither/);
+  writeFileSync(join(proj, "a.txt"), "a2\n");
+  waypost(proj, ["commit", "-m", "all three", "--", "a.txt", "old.txt", "new.txt"]);
+  assert.deepEqual(git(proj, ["show", "--name-only", "--format=", "-M", "HEAD"]).stdout.trim().split("\n").sort(), ["a.txt", "new.txt"]);
+
+  writeFileSync(join(proj, ".gitignore"), "*.log\n"); git(proj, ["add", ".gitignore"]); git(proj, ["commit", "-qm", "ignore"]);
+  writeFileSync(join(proj, "b.txt"), "b\n"); writeFileSync(join(proj, "x.log"), "l\n");
+  const ignored = waypost(proj, ["commit", "-m", "x", "--", "b.txt", "x.log"], { expectFail: true });
+  assert.match(ignored.stderr, /git add refused/);
 });

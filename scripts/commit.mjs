@@ -43,19 +43,20 @@
 //                            [--provider <id>] [--os <text>] [-n <count>]
 
 import { withTeamCommitGate } from './team-legacy.mjs';
-import { existsSync, readFileSync, mkdtempSync, copyFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdtempSync, copyFileSync, rmSync, statSync, utimesSync, realpathSync } from "node:fs";
 import { join, relative, basename, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   readConfig, projectRoot, ignoreEpipe, listVaultStoryFiles, parseFrontmatter,
-  storyRefOf, storyPathOf as storyPathOfLib, pathUnder,
+  storyRefOf, storyPathOf as storyPathOfLib, pathUnder, treesOverlap,
 } from "./lib.mjs";
 import { detectProvider } from "./agents.mjs";
 import { sessionId, claimsOf, CLAIM_WINDOW_MS } from "./sessions.mjs";
-import { osTag, readLeases, vaultRel, sharedTree, sharedWith } from "./presence.mjs";
+import { osTag, readLeases, vaultRel, sharedTree, sharedWith, peers } from "./presence.mjs";
 import { runReconcile } from "./reconcile.mjs";
+import { hostId } from "./presence-host.mjs";
 
 // The team gate refuses by throwing a coded error; that is an answer, not a
 // crash, so it is said in one line instead of a stack trace. Anything else
@@ -184,8 +185,8 @@ export function leasesOverStaged(staged, cfg, self) {
     .filter((l) => l.live && !l.mine && stagedRel.has(l.path));
 }
 
-function stagedFiles(opts = {}) {
-  const r = git(["diff", "--cached", "--name-only", "--no-renames", "-z"], opts);
+function stagedFiles(opts = {}, pathspec = []) {
+  const r = git(["diff", "--cached", "--name-only", "--no-renames", "-z", ...(pathspec.length ? ["--", ...pathspec] : [])], opts);
   return (r.stdout || "").split("\0").filter(Boolean);
 }
 
@@ -197,10 +198,93 @@ function scratchIndex() {
   const dir = mkdtempSync(join(tmpdir(), "waypost-commit-dry-"));
   process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ } });
   const idx = join(dir, "index");
-  const real = (git(["rev-parse", "--git-path", "index"]).stdout || "").trim();
-  const realAbs = isAbsolute(real) ? real : join(projectRoot(), real);
-  if (real && existsSync(realAbs)) copyFileSync(realAbs, idx);
+  const real = gitPath("index");
+  if (real && existsSync(real)) {
+    copyFileSync(real, idx);
+    // Keep the index's own mtime: git trusts a stat-clean entry only when it
+    // is older than its index, and a fresh mtime hides real changes.
+    const st = statSync(real); utimesSync(idx, st.atime, st.mtime);
+  }
   return idx;
+}
+
+// A file of this working tree's own git dir. `<root>/.git/<name>` is wrong in
+// a linked worktree, where `.git` is a file and MERGE_HEAD lives under
+// `.git/worktrees/<name>/` of the main checkout.
+function gitPath(name) {
+  const p = (git(["rev-parse", "--git-path", name]).stdout || "").trim();
+  return p ? (isAbsolute(p) ? p : join(projectRoot(), p)) : null;
+}
+
+// Who started the merge in progress: `waypost merge` records it next to
+// MERGE_HEAD. On the host that wrote it, the record is bound to that very
+// MERGE_HEAD file (inode, mtime), so a record that outlived an aborted merge
+// never vouches for the next one. Another host sees the file through its own
+// mount with other stat data: there a content match still names the starter
+// to refuse everyone else, but proves nothing for the starter itself.
+const STARTER = "waypost-merge-starter";
+const statId = (p) => { const st = statSync(p, { bigint: true }); return `${st.ino} ${st.mtimeNs}`; };
+function mergeStarter() {
+  try {
+    const rec = JSON.parse(readFileSync(gitPath(STARTER), "utf8"));
+    const head = gitPath("MERGE_HEAD");
+    if (rec.head !== readFileSync(head, "utf8").trim()) return null;
+    if (rec.host !== hostId()) return { session: rec.session, proven: false };
+    return rec.file === statId(head) ? { session: rec.session, proven: true } : null;
+  } catch { return null; }
+}
+
+// Operations git leaves in progress in a working tree. The heads are asked of
+// git (with reftable, CHERRY_PICK_HEAD is no file); a rebase or `git am`
+// stopped on a conflict shows as its directory.
+function inProgress() {
+  const heads = [["MERGE_HEAD", "a merge"], ["CHERRY_PICK_HEAD", "a cherry-pick"], ["REVERT_HEAD", "a revert"]];
+  for (const [n, what] of heads) if (git(["rev-parse", "-q", "--verify", n]).status === 0) return [n, what];
+  const dirs = (git(["rev-parse", "--git-path", "rebase-merge", "--git-path", "rebase-apply"]).stdout || "").trim().split("\n");
+  return dirs.some((d) => d && existsSync(isAbsolute(d) ? d : join(projectRoot(), d))) ? ["rebase", "a rebase (or git am)"] : null;
+}
+
+const realOr = (p) => { try { return realpathSync(p); } catch { return p; } };
+
+// Does a peer's project root lie in THIS working tree? A linked worktree
+// nested inside the checkout (`.claude/worktrees/<name>`) has its own index
+// and MERGE_HEAD: it is a sibling (ADR-0010), not a sharer. The most specific
+// worktree containing the peer's root decides; a root this host cannot see
+// (another machine's mount) falls back to plain path overlap.
+function sharesThisTree(peerRoot) {
+  const mine = realOr(projectRoot());
+  const theirs = realOr(peerRoot);
+  if (!existsSync(theirs)) return treesOverlap(theirs, mine);
+  const trees = (git(["worktree", "list", "--porcelain", "-z"]).stdout || "").split("\0")
+    .filter((l) => l.startsWith("worktree ")).map((l) => realOr(l.slice(9)));
+  const owner = trees.filter((t) => pathUnder(theirs, t) !== null).sort((a, b) => b.length - a.length)[0];
+  return owner ? owner === mine : treesOverlap(theirs, mine);
+}
+
+// In a checkout several sessions share, an operation one of them left in
+// progress is not the next committer's to finish: its commit would take the
+// merge (or land inside the rebase), and staging its own paths first would
+// put them into that index. Checked before reconcile and before any `git add`.
+// A merge `waypost merge` started belongs to its starter while that session
+// still has a record that has not ended; anything else is refused only when
+// another live session works in this same working tree. `git merge --abort`
+// is never suggested: it also unstages and resets what other sessions staged.
+function inProgressRefusal(cfg, self, op = inProgress()) {
+  if (!op) return null;
+  const [name, what] = op;
+  const all = cfg && cfg.vault_path ? peers(cfg.vault_path, { self }).peers : [];
+  const starter = name === "MERGE_HEAD" ? mergeStarter() : null;
+  if (starter && starter.session === self && starter.proven) return null;
+  if (starter && starter.session !== self && all.some((p) => p.session === starter.session && !p.ended)) {
+    return `${what} is in progress in this working tree, started by ${starter.session}.\n`
+      + "       It is theirs to resolve and commit; your paths would enter it. Commit after it lands, or from your own worktree.\n"
+      + "       If that session is gone for good: waypost sessions --prune --older-than 1h";
+  }
+  const here = all.filter((p) => p.live && !p.self && p.project_root && sharesThisTree(p.project_root));
+  if (!here.length) return null;
+  return `${what} is in progress in this working tree with no recorded starter, and other live sessions work in it: `
+    + `${here.map((p) => `${p.session} (${p.harness || "?"})`).join(", ")}.\n`
+    + "       Whoever started it finishes it with git; your commit would take it and stage your paths into it.";
 }
 
 function main() {
@@ -223,6 +307,10 @@ function main() {
   if (!subject) die('a message is required: waypost commit -m "<what changed>" [--story <id>]');
 
   const self = sessionId();
+  const op = inProgress();
+  const busy = inProgressRefusal(cfg, self, op);
+  if (busy) die(busy);
+  const busyOp = !!op;
   const h = detectHarness();
   const story = storyRef(opt("--story"), cfg);
   if (opt("--story") && !story) {
@@ -279,8 +367,41 @@ function main() {
   const io = has("--dry-run") ? { env: { ...process.env, GIT_INDEX_FILE: scratchIndex() } } : {};
   if (has("--all")) git(["add", "-A", "--", ".", ":!.waypost"], io);
   if (has("--tracked")) git(["add", "-u"], io);
-  if (pathspec.length) git(["add", "--", ...pathspec], io);
-  const staged = stagedFiles(io);
+  if (pathspec.length) {
+    // `git add` stages nothing at all when one name fails, and exits 1 for an
+    // ignored path, 128 for a name that matches nothing. A name already staged
+    // as a deletion (the old side of a `git mv`, a `git rm`) matches nothing on
+    // disk yet is a fair part of the commit: those are left to the commit's
+    // own pathspec and the rest are added. Anything else stops here.
+    let a = git(["add", "--", ...pathspec], io);
+    if (a.status === 128) {
+      const gone = new Set(pathspec.filter((p) => git(["diff", "--cached", "--name-only", "--diff-filter=D", "--", p], io).stdout.trim()
+        && git(["ls-files", "--error-unmatch", "--", p], io).status !== 0 && !existsSync(join(projectRoot(), p))));
+      const rest = pathspec.filter((p) => !gone.has(p));
+      a = rest.length && gone.size ? git(["add", "--", ...rest], io) : gone.size ? { status: 0 } : a;
+    }
+    if (a.status !== 0) die(`git add refused: ${(a.stderr || "").trim()}`);
+  }
+  // Explicit paths alone say what this session's commit is: whatever else sits
+  // in the index (another session's `git add`, in a shared checkout) stays
+  // staged and out of it. Inside one's own merge git refuses a partial commit,
+  // so there the paths only stage and the whole merge index is committed.
+  const only = pathspec.length > 0 && !sweep && !busyOp;
+  const staged = stagedFiles(io, only ? pathspec : []);
+  if (only) {
+    // A rename with one side named would land half: a lone deletion, or both
+    // files, the other side left staged.
+    const mineSet = new Set(staged);
+    const ns = (git(["diff", "--cached", "-M", "--name-status", "-z"], io).stdout || "").split("\0");
+    for (let i = 0; i < ns.length - 1;) {
+      if (ns[i].startsWith("R")) {
+        if (mineSet.has(ns[i + 1]) !== mineSet.has(ns[i + 2])) die(`${ns[i + 2]} was renamed from ${ns[i + 1]}: name both paths, or neither.`);
+        i += 3;
+      } else i += 2;
+    }
+    const rest = stagedFiles(io).filter((f) => !mineSet.has(f));
+    if (rest.length) process.stderr.write(`waypost commit: left staged, not in this commit: ${rest.slice(0, 5).join(", ")}${rest.length > 5 ? ` (+${rest.length - 5})` : ""}\n`);
+  }
   // With explicit paths, a view reconcile just rewrote (after a plain git
   // merge/cherry-pick/rebase left it stale — the merge driver keeps one side)
   // is not staged unless named: say so, rather than leave it to drift.
@@ -314,15 +435,18 @@ function main() {
     return;
   }
 
-  const commit=()=>git(['commit','-F','-'],{input:message});
+  // The literal staged list, not the user's pathspec: what the gate and the
+  // lease check saw is exactly what is committed.
+  const commit=()=>git(['commit','-F','-',...(only?['--only','--',...staged.map((f)=>`:(literal)${f}`)]:[])],{input:message});
   let r;
-  try { r = cfg?.vault_path ? withTeamCommitGate(cfg.vault_path,()=>stagedFiles(io),commit,{ artifactPath: story ? join(cfg.vault_path,'epics',story.split('/')[0],'stories',story.split('/').slice(1).join('/')+'.md') : undefined }) : commit(); }
+  try { r = cfg?.vault_path ? withTeamCommitGate(cfg.vault_path,()=>stagedFiles(io,only?pathspec:[]),commit,{ artifactPath: story ? join(cfg.vault_path,'epics',story.split('/')[0],'stories',story.split('/').slice(1).join('/')+'.md') : undefined }) : commit(); }
   catch (e) { die(gateRefusal(e)); }
   process.stdout.write(r.stdout || "");
   if (r.status !== 0) {
     process.stderr.write(r.stderr || "");
     process.exit(r.status || 1);
   }
+  if (busyOp) { const p = gitPath(STARTER); if (p) rmSync(p, { force: true }); }
   const sha = (git(["rev-parse", "--short", "HEAD"]).stdout || "").trim();
   const prov = detectProvider();
   process.stdout.write(`recorded ${sha}  harness=${h}${prov ? ` provider=${prov}` : ""} session=${self}`
@@ -335,17 +459,25 @@ function merge(argv, mi) {
   const ref = argv[mi + 1];
   if (!ref || ref.startsWith("--")) die("--merge takes a branch or commit to merge");
   const opt = (name) => { const i = argv.indexOf(name); return i === -1 ? null : argv[i + 1]; };
+  const op = inProgress();
+  const busy = inProgressRefusal(readConfig(), sessionId(), op);
+  if (busy) die(busy);
+  // A merge already in progress (this session's own, or the check above would
+  // have refused): git will decline to start another.
+  if (op) die(`${op[1]} is already in progress here — finish it with \`waypost commit -m "…"\` first.`);
+  const head = gitPath("MERGE_HEAD");
   const r = git(["merge", "--no-commit", "--no-ff", ref]);
   process.stdout.write(r.stdout || "");
   if (r.stderr) process.stderr.write(r.stderr);
+  // Already up to date: nothing was merged, so nothing is committed — the
+  // index may hold another session's staged work.
+  if (!(head && existsSync(head))) process.exit(r.status || 0);
+  writeFileSync(gitPath(STARTER), JSON.stringify({ session: sessionId(), host: hostId(), head: readFileSync(head, "utf8").trim(), file: statId(head) }) + "\n");
   const unresolved = (git(["diff", "--name-only", "--diff-filter=U"]).stdout || "").split("\n").filter(Boolean);
   if (unresolved.length) {
     process.stderr.write(`waypost commit: ${unresolved.length} file(s) still conflict — resolve them, then run \`waypost commit -m "…"\`:\n`
       + unresolved.map((f) => `  ${f}\n`).join(""));
     process.exit(1);
-  }
-  if (r.status !== 0 && !existsSync(join(projectRoot(), ".git", "MERGE_HEAD"))) {
-    process.exit(r.status || 1);
   }
   // Stage exactly what the merge produced: git's own merge result (already in
   // the index after --no-commit) plus the derived views reconcile had to

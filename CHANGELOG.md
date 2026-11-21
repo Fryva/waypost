@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `waypost commit -- <paths>` commits only those paths. It used to stage them and then commit the whole index, so whatever another session had staged in a shared checkout entered this commit under this session's trailers; it now stays staged and is named. A merge, cherry-pick or revert left in progress in the working tree is no longer completed by another session's commit: `waypost merge` records who started it, and `waypost commit` refuses everyone else before staging anything while that session is still there; a merge, cherry-pick, revert, rebase or `git am` with no recorded starter is refused while another live session works in the same working tree (a linked worktree nested in the checkout is not the same tree). A rename with only one side named is refused; a path already staged as deleted can be named beside others; an ignored path stops the commit; `waypost merge` of a branch already merged commits nothing. The merge-in-progress check finds `MERGE_HEAD` in a linked worktree too (WP-15).
+
 ## [0.17.0] — 2026-11-19
 
 ### Added
