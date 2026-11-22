@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revision 2, 2026-11-22: narrowed by the owner to finding and asking on today's session ids; `--force` unchanged; critic pass 1 on revision 1: needs revision |
+| **Status** | proposed — revision 2, 2026-11-22: narrowed by the owner to finding and asking on today's session ids; `--force` unchanged; critic pass 1 on revision 1: needs revision; critic pass 2 on revision 2: needs revision |
 | **Date** | 2026-11-21 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0006, ADR-0007, ADR-0008, ADR-0010, Session and tree identity (parked), Isolate and land (parked), rule-compliance ADR, team inbox |
@@ -274,6 +274,29 @@ Measurement: `who` with 1 and 50 paths on this repository and the VM mount,
   explicit acks (a subagent's read does not consume the parent's messages),
   cleanup of orphans; "cannot ask for destructive operations" restated as a
   residual; the notice stays out of `--json` and heavy-job output.
+
+- 2026-11-22, revision 2 → critic: needs revision. Blocker: a lease record
+  stores one `path` that is vault-relative inside the vault and
+  project-relative outside it, with no base, so `who` cannot normalise it —
+  reproduced: a lease on `docs/vault/kanban.md` (`"path": "kanban.md"`)
+  refuses another session's lease and commit of a root `kanban.md`; on macOS
+  a lease on `readme.md` does not cover `README.md`; directory leases would
+  show in `who` but do not refuse at commit. These are defects of today's
+  leases, not only of this ADR. Majors: candidates by project-root string
+  miss the same checkout mounted from the VM or Windows, and sibling-worktree
+  leases lost their "merge conflict on its way" label; a release request in
+  one shared tree still asks the holder to commit the asker's hunks (pass 1,
+  not stated); inherited ids (a Codex run from a Claude shell, team peers)
+  not stated, and the live run can pass or fail for the wrong reason; inbox
+  eviction by the sender's clock, no per-sender limit, unbounded output,
+  reading deletes; "changed here" from `diff-files` compares stat, not
+  content (every path on another host; a `touch` reads as changed), and can
+  start `fsmonitor--daemon`. Minors: lease without a presence record, `ask
+  --path` only to live holders, "no harness" label, §3 details, cleanup
+  clocks, AGENTS.md (78 chars left) and routing-block (4 left) budgets,
+  dispatch lives in `bin/waypost.mjs`, measurement threshold, escaping in
+  `who`, symlinked inbox directories, notice under `WAYPOST_NO_BEAT`, `who`
+  beats, `code_refs`, unborn-`HEAD` empty tree per object format.
 
 ## References
 
