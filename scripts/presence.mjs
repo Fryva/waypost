@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { vaultRel, vaultOffset } from "./presence-checkout.mjs";
+import { vaultRel, vaultOffset, leaseKey, sameLease } from "./presence-checkout.mjs";
 export { vaultRel, vaultOffset, sharedTree, SHARED_TREE_ADVICE, sharedWith } from "./presence-checkout.mjs";
 import { peers, prunePresence, CONFLICT_COPY } from "./presence-liveness.mjs";
 export { LIVE_WINDOW_MS, peers, prunePresence, pruneOldPlace } from "./presence-liveness.mjs";
@@ -162,8 +162,8 @@ export function clearPresence(vault, sessionId) {
 // OTHER side's record. One file per (path, session) makes that structurally
 // impossible — a race can now only produce two distinct files, which the
 // settle → re-read → tie-break protocol below is exactly built to resolve.
-const leaseName = (rel, sid) =>
-  `${rel.replace(/[^\w.-]+/g, "_").slice(0, 80)}.${hash(rel)}.${String(sid).replace(/[^\w.-]+/g, "_").slice(0, 40)}.json`;
+const leaseName = (key, sid) =>
+  `${key.path.replace(/[^\w.-]+/g, "_").slice(0, 80)}.${hash(key.base === "vault" ? key.path : `${key.base}:${key.path}`)}.${String(sid).replace(/[^\w.-]+/g, "_").slice(0, 40)}.json`;
 
 function hash(s) {
   let h = 5381;
@@ -214,10 +214,12 @@ export function acquire(vault, paths, { sessionId, harness = null, now = Date.no
   const held = [];
 
   for (const raw of paths) {
-    const rel = vaultRel(raw, vault);
-    const file = join(leaseDir(vault), leaseName(rel, sessionId));
+    const key = leaseKey(raw, vault);
+    const rel = key.path;
+    const file = join(leaseDir(vault), leaseName(key, sessionId));
     const rec = {
       path: rel,
+      base: key.base,
       session: sessionId,
       host: hostname().split(".")[0],
       host_id: hostId(),
@@ -225,7 +227,7 @@ export function acquire(vault, paths, { sessionId, harness = null, now = Date.no
       harness: harness || process.env.WAYPOST_HARNESS || null,
       acquired_at: new Date(now).toISOString(),
     };
-    const rivals = readLeases(vault, { now, self: sessionId }).filter((l) => l.path === rel && !l.mine);
+    const rivals = readLeases(vault, { now, self: sessionId }).filter((l) => sameLease(l, key) && !l.mine);
     const liveRival = rivals.find((l) => l.live);
     if (liveRival && !force) {
       results.push({ path: rel, ok: false, reason: "held", by: liveRival });
@@ -250,7 +252,7 @@ export function acquire(vault, paths, { sessionId, harness = null, now = Date.no
     }
     try { writeFileSync(file, JSON.stringify(rec, null, 2) + "\n", "utf8"); }
     catch (e) { results.push({ path: rel, ok: false, reason: "write failed", error: e.message }); continue; }
-    held.push({ rel, file, rec, forcedOver });
+    held.push({ rel, key, file, rec, forcedOver });
   }
 
   // Settle, then look again: a peer's copy of the same lease may have arrived
@@ -263,7 +265,7 @@ export function acquire(vault, paths, { sessionId, harness = null, now = Date.no
   const after = now + settle;
   for (const h of held) {
     const others = readLeases(vault, { now: after, self: sessionId })
-      .filter((l) => l.path === h.rel && l.session !== sessionId && l.live);
+      .filter((l) => sameLease(l, h.key) && l.session !== sessionId && l.live);
     const rival = others[0];
     if (rival && !force) {
       const win = winnerOf(h.rec, rival);
@@ -294,7 +296,7 @@ export function release(vault, { sessionId, paths = null }) {
   const out = [];
   for (const l of readLeases(vault, { self: sessionId })) {
     if (l.session !== sessionId) continue;
-    if (paths && !paths.map((p) => vaultRel(p, vault)).includes(l.path)) continue;
+    if (paths && !paths.some((p) => sameLease(l, leaseKey(p, vault)))) continue;
     let any = false;
     for (const f of l.files || [l.file]) { try { unlinkSync(f); any = true; } catch {} }
     // Our own copy from the dual-write window, if one is still there.

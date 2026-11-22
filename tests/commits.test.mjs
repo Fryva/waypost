@@ -1075,6 +1075,74 @@ test("a rename is committed whole or not at all, and merging a branch already me
   assert.match(git(proj, ["diff", "--cached", "--name-only"]).stdout, /^other\.txt$/m, "still staged, still theirs");
 });
 
+test("a lease names its base: a vault file and a root file of one name never collide; case follows core.ignorecase", () => {
+  const proj = repo();
+  const leaseDir = () => join(proj, ".git", "waypost", "vault", "leases");
+  writeFileSync(join(proj, "vault", "notes.md"), "vault notes\n");
+  writeFileSync(join(proj, "notes.md"), "root notes\n");
+  writeFileSync(join(proj, "other.md"), "root other\n");
+  writeFileSync(join(proj, "vault", "other.md"), "vault other\n");
+  waypost(proj, ["lease", "vault/notes.md", "other.md"], { harness: "codex", session: "s-a" });
+  const rec = readdirSync(leaseDir()).map((n) => JSON.parse(readFileSync(join(leaseDir(), n), "utf8"))).find((r) => r.path === "notes.md");
+  assert.equal(rec.base, "vault");
+
+  // The vault's notes.md is leased; the root's is not, and the reverse for other.md.
+  assert.match(waypost(proj, ["lease", "notes.md"], { session: "s-b" }).stdout, /notes\.md/);
+  waypost(proj, ["lease", "release"], { session: "s-b" });
+  waypost(proj, ["commit", "-m", "root notes", "--", "notes.md"], { session: "s-b" });
+  waypost(proj, ["commit", "-m", "vault other", "--", "vault/other.md"], { session: "s-b" });
+  const refused = waypost(proj, ["commit", "-m", "vault notes", "--", "vault/notes.md"], { session: "s-b", expectFail: true });
+  assert.match(refused.stderr, /notes\.md — s-a/);
+
+  // A root lease does not refuse a lease of the vault file of that name.
+  assert.equal(waypost(proj, ["lease", "vault/other.md"], { session: "s-b" }).status, 0);
+  waypost(proj, ["lease", "release"], { session: "s-b" });
+
+  // One session may hold both: two records; each file refused to others;
+  // releasing one leaves the other.
+  writeFileSync(join(proj, "both.md"), "root\n"); writeFileSync(join(proj, "vault", "both.md"), "vault\n");
+  waypost(proj, ["lease", "vault/both.md", "both.md"], { harness: "codex", session: "s-a" });
+  assert.equal(readdirSync(leaseDir()).filter((n) => n.startsWith("both.md.") && n.endsWith(".s-a.json")).length, 2);
+  for (const f of ["both.md", "vault/both.md"]) {
+    assert.match(waypost(proj, ["commit", "-m", f, "--", f], { session: "s-b", expectFail: true }).stderr, /both\.md — s-a/);
+  }
+  waypost(proj, ["lease", "release", "vault/both.md"], { harness: "codex", session: "s-a" });
+  waypost(proj, ["commit", "-m", "vault both", "--", "vault/both.md"], { session: "s-b" });
+  assert.match(waypost(proj, ["commit", "-m", "root both", "--", "both.md"], { session: "s-b", expectFail: true }).stderr, /both\.md — s-a/);
+
+  // A record written before leases had a base refuses either spelling, and a
+  // new lease, as before.
+  const legacy = { ...rec, path: "legacy.md" }; delete legacy.base;
+  writeFileSync(join(leaseDir(), "legacy.md.x.s-a.json"), JSON.stringify(legacy));
+  writeFileSync(join(proj, "legacy.md"), "root\n"); writeFileSync(join(proj, "vault", "legacy.md"), "vault\n");
+  for (const f of ["legacy.md", "vault/legacy.md"]) {
+    assert.match(waypost(proj, ["commit", "-m", f, "--", f], { session: "s-b", expectFail: true }).stderr, /legacy\.md — s-a/);
+  }
+  assert.notEqual(waypost(proj, ["lease", "legacy.md"], { session: "s-b", expectFail: true }).status, 0);
+
+  // Case: one file where git says the filesystem ignores case, two where it does not.
+  writeFileSync(join(proj, "README.md"), "r\n");
+  waypost(proj, ["lease", "readme.md"], { harness: "codex", session: "s-a" });
+  git(proj, ["config", "core.ignorecase", "true"]);
+  assert.match(waypost(proj, ["commit", "-m", "readme", "--", "README.md"], { session: "s-b", expectFail: true }).stderr, /readme\.md — s-a/);
+  const r = waypost(proj, ["lease", "README.md"], { session: "s-b", expectFail: true });
+  assert.match(r.stdout + r.stderr, /REFUSED\s+README\.md\s+— held: s-a/);
+  git(proj, ["config", "core.ignorecase", "false"]);
+  assert.equal(waypost(proj, ["lease", "README.md"], { session: "s-b" }).status, 0, "two files where case matters");
+  waypost(proj, ["lease", "release"], { session: "s-b" });
+  waypost(proj, ["commit", "-m", "readme", "--", "README.md"], { session: "s-b" });
+});
+
+test("with the vault bound to the checkout itself, a lease still refuses a commit", () => {
+  const proj = mkdtempSync(join(tmpdir(), "waypost-c-"));
+  git(proj, ["init", "-q", "-b", "main"]); git(proj, ["config", "user.email", "t@example.com"]); git(proj, ["config", "user.name", "T"]);
+  waypost(proj, ["bind", proj]);
+  writeFileSync(join(proj, "x.md"), "x\n"); git(proj, ["add", "-A"]); git(proj, ["commit", "-qm", "base"]);
+  writeFileSync(join(proj, "x.md"), "x2\n");
+  waypost(proj, ["lease", "x.md"], { harness: "codex", session: "s-a" });
+  assert.match(waypost(proj, ["commit", "-m", "over", "--", "x.md"], { session: "s-b", expectFail: true }).stderr, /x\.md — s-a/);
+});
+
 test("a refused commit leaves the shared index exactly as it found it", () => {
   const proj = repo();
   writeFileSync(join(proj, "old.txt"), "o\n"); writeFileSync(join(proj, "a.txt"), "a\n");

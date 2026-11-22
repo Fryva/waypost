@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-11-22T04:12:38.211Z
+generated_at: 2026-11-22T05:38:03.413Z
 
 ---
 
@@ -62,6 +62,7 @@ generated_at: 2026-11-22T04:12:38.211Z
 - [x] [[epics/WP-15/stories/story-coordination-stops-writing-and-reading-the-old-place-prune-sweeps-what-is-left|WP-15: Coordination stops writing and reading the old place; prune sweeps what is left]] #p2 #done
 - [x] [[epics/WP-15/stories/story-waypost-commit-records-only-the-paths-it-was-given-and-never-completes-another-sessions-merge|WP-15: waypost commit records only the paths it was given and never completes another session's merge]] #p2 #done
 - [x] [[epics/WP-15/stories/story-a-beat-from-another-process-under-the-same-id-never-ends-a-live-holders-presence|WP-15: A beat from another process under the same id never ends a live holder's presence]] #p2 #done
+- [x] [[epics/WP-15/stories/story-a-lease-names-its-base-so-a-vault-file-and-a-root-file-of-the-same-name-never-collide|WP-15: A lease names its base, so a vault file and a root file of the same name never collide]] #p2 #done
 - [x] [[epics/WP-15/stories/story-a-refused-waypost-commit-leaves-the-shared-index-as-it-found-it|WP-15: A refused waypost commit leaves the shared index as it found it]] #p2 #done
 - [x] [[epics/WP-15/stories/story-the-test-suite-never-writes-into-the-repositorys-own-coordination-directory|WP-15: The test suite never writes into the repository's own coordination directory]] #p2 #done
 - [x] [[epics/WP-16/stories/story-adr-0011-accepted-guards-and-draftedby-in-adr-frontmatter|WP-16: ADR-0011 accepted: guards and drafted_by in ADR frontmatter]] #p1 #done

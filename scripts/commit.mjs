@@ -55,6 +55,7 @@ import {
 import { detectProvider } from "./agents.mjs";
 import { sessionId, claimsOf, CLAIM_WINDOW_MS } from "./sessions.mjs";
 import { osTag, readLeases, vaultRel, sharedTree, sharedWith, peers } from "./presence.mjs";
+import { leaseKey, sameLease } from "./presence-checkout.mjs";
 import { runReconcile } from "./reconcile.mjs";
 import { hostId } from "./presence-host.mjs";
 
@@ -171,18 +172,16 @@ export function conflicts(story, cfg, self) {
 // Staged paths are repo-relative; leases are vault-relative. When the vault
 // lives inside the repository the two describe the same files, and that is
 // exactly the arrangement where two sessions collide.
+//
+// Each staged path becomes the key a lease on it carries — leaseKey(), the
+// function acquire() uses, so the two can never disagree (a vault bound to the
+// checkout itself makes every path a vault key). A lease written before
+// records had a base matches either spelling, as it always did.
 export function leasesOverStaged(staged, cfg, self) {
   if (!cfg || !cfg.vault_path) return [];
-  const proj = projectRoot();
-  const inRepoVault = pathUnder(cfg.vault_path, proj) || null;
-  const stagedRel = new Set();
-  for (const f of staged) {
-    stagedRel.add(f);
-    const inVault = inRepoVault ? pathUnder(f, inRepoVault) : null;
-    if (inVault) stagedRel.add(inVault);
-  }
+  const keys = staged.map((f) => [leaseKey(f, cfg.vault_path), f]);
   return readLeases(cfg.vault_path, { self })
-    .filter((l) => l.live && !l.mine && stagedRel.has(l.path));
+    .filter((l) => l.live && !l.mine && keys.some(([k, f]) => sameLease(l, k) || (!l.base && sameLease(l, { path: f }))));
 }
 
 function stagedFiles(opts = {}, pathspec = []) {

@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { spawnSync } from "node:child_process";
 import { projectRoot, gitCommonDir, treesOverlap } from "./lib.mjs";
 import { storageOf } from "./presence-storage.mjs";
 import { peers } from "./presence-liveness.mjs";
@@ -13,13 +14,41 @@ import { sameHost } from "./presence-host.mjs";
 // no staged path could ever match.
 const normPath = (s) => String(s || "").replace(/\\/g, "/").replace(/\/+$/, "");
 const underPath = (a, base) => (a === base ? "" : a.startsWith(base + "/") ? a.slice(base.length + 1) : null);
-export const vaultRel = (p, vault) => {
+//
+// The string alone does not say which of the three it is: `kanban.md` is the
+// vault's board and the checkout's root file alike, so a lease on one refused
+// the other and named a holder who never touched it. A lease therefore also
+// records its `base`, and leaseKey() is what both sides compare.
+export const leaseKey = (p, vault) => {
   const abs = normPath(resolve(projectRoot(), String(p)));
   const inVault = underPath(abs, normPath(vault));
-  if (inVault !== null) return inVault;
+  if (inVault !== null) return { base: "vault", path: inVault };
   const inProject = underPath(abs, normPath(projectRoot()));
-  return inProject !== null ? inProject : abs;
+  return inProject !== null ? { base: "project", path: inProject } : { base: "abs", path: abs };
 };
+export const vaultRel = (p, vault) => leaseKey(p, vault).path;
+
+// Whether a lease covers a key. Both with a base: base and path. A record
+// written before `base` existed: path alone, as before. Case-folded when git
+// says this checkout's filesystem ignores case (core.ignorecase, set by git
+// itself at clone/init): there `readme.md` and `README.md` are one file, and
+// a lease on one must cover a commit of the other.
+const foldCache = new Map();
+function ignoresCase(root = projectRoot()) {
+  if (!foldCache.has(root)) {
+    let v = false;
+    try { v = spawnSync("git", ["-C", root, "config", "--bool", "core.ignorecase"], { encoding: "utf8", timeout: 5000 }).stdout.trim() === "true"; } catch { /* no git: exact */ }
+    foldCache.set(root, v);
+  }
+  return foldCache.get(root);
+}
+export function sameLease(lease, key) {
+  if (!lease || !key) return false;
+  if (lease.base && key.base && lease.base !== key.base) return false;
+  const a = String(lease.path), b = String(key.path);
+  // git is asked only when case alone decides it.
+  return a === b || (a.toLowerCase() === b.toLowerCase() && ignoresCase());
+}
 
 // Where the vault sits inside the checkout ("vault", "docs/vault", "." when
 // the vault is the checkout), or null when it lives outside. Every presence

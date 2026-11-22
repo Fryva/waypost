@@ -8,7 +8,7 @@ created: 2026-09-04
 updated: 2026-09-04
 external_refs: {}
 tags: []
-code_refs: ["scripts/presence.mjs", "scripts/presence-storage.mjs", "scripts/presence-liveness.mjs", "scripts/sessions.mjs", "tests/presence.test.mjs", "tests/presence-liveness.test.mjs", "tests/presence-storage.test.mjs", "tests/commits.test.mjs", "scripts/commit.mjs", "scripts/presence-process.mjs", "tests/harness.test.mjs", "tests/launcher.test.mjs", "tests/run-budget.test.mjs", "tests/env.mjs"]
+code_refs: ["scripts/presence.mjs", "scripts/presence-storage.mjs", "scripts/presence-liveness.mjs", "scripts/sessions.mjs", "tests/presence.test.mjs", "tests/presence-liveness.test.mjs", "tests/presence-storage.test.mjs", "tests/commits.test.mjs", "scripts/commit.mjs", "scripts/presence-process.mjs", "tests/harness.test.mjs", "tests/launcher.test.mjs", "tests/run-budget.test.mjs", "tests/env.mjs", "scripts/presence-checkout.mjs", "tests/presence-checkout.test.mjs"]
 review_status: pending
 reviewed_at: null
 ---

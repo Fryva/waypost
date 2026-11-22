@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A refused `waypost commit` no longer leaves what it staged in the shared index. It used to run `git add` first and check afterwards, so a commit refused over another session's live lease, or for a rename named by one side, left those paths staged — for another session's plain `git commit` to take while this one waited. It now stages into a copy of the index, runs every waypost check there, and writes the real index only after they pass — under the team gate, so a held authority lock leaves it untouched as well. A sweep the real index refuses (`index.lock` held) is now a refusal rather than a commit of whatever the index held. A git hook that refuses the commit itself still leaves the named paths staged, as plain git does (WP-15).
 
+- A lease on a vault file no longer refuses another session's lease or commit of a root file with the same relative name, and the reverse: `docs/vault/kanban.md` and a root `kanban.md` were both recorded as `kanban.md`, so the refusal named a holder who never touched the file. A lease now records its base (`vault`, `project` or `abs`). Where git says the filesystem ignores case (`core.ignorecase`), a lease on `readme.md` now covers `README.md`. A lease written before this change matches as it did (WP-15).
+
 ## [0.17.0] — 2026-11-19
 
 ### Added
