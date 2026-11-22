@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A `waypost` command run under a live session's id from another process — a wrapper such as `make` or a git hook, a child CLI that inherited the session variable, `waypost run --heavy -- <cli>` — no longer ends that session. Its presence record used to name only the process that beat last, so once that process exited the holder read as ended while its harness still ran: its story claim disappeared and a third session could take its leases. The record now keeps the earlier processes still alive on this host beside the latest one and ends only when all of them are gone (WP-15).
 
+- A refused `waypost commit` no longer leaves what it staged in the shared index. It used to run `git add` first and check afterwards, so a commit refused over another session's live lease, or for a rename named by one side, left those paths staged — for another session's plain `git commit` to take while this one waited. It now stages into a copy of the index, runs every waypost check there, and writes the real index only after they pass — under the team gate, so a held authority lock leaves it untouched as well. A sweep the real index refuses (`index.lock` held) is now a refusal rather than a commit of whatever the index held. A git hook that refuses the commit itself still leaves the named paths staged, as plain git does (WP-15).
+
 ## [0.17.0] — 2026-11-19
 
 ### Added

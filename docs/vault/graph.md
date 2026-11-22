@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-11-22T02:53:28.595Z
+generated_at: 2026-11-22T04:12:38.479Z
 
 ---
 
@@ -62,6 +62,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-14/stories/story-waypost-skills-install-list-and-uninstall-doctor-staleness-brief-self-install.md | waypost skills install, list and uninstall; doctor staleness; brief self-install | story | done |
 | epics/WP-15/epic.md | Coordination follows the repository, and ready work | epic | planned |
 | epics/WP-15/stories/story-a-beat-from-another-process-under-the-same-id-never-ends-a-live-holders-presence.md | A beat from another process under the same id never ends a live holder's presence | story | done |
+| epics/WP-15/stories/story-a-refused-waypost-commit-leaves-the-shared-index-as-it-found-it.md | A refused waypost commit leaves the shared index as it found it | story | done |
 | epics/WP-15/stories/story-adr-0010-accepted-presence-leases-and-claims-in-the-git-common-dir.md | ADR-0010 accepted: presence, leases and claims in the git common dir | story | done |
 | epics/WP-15/stories/story-blockedby-in-stories-waypost-ready-and-a-board-that-shows-blocked.md | blocked_by in stories, waypost ready, and a board that shows blocked | story | done |
 | epics/WP-15/stories/story-coordination-stops-writing-and-reading-the-old-place-prune-sweeps-what-is-left.md | Coordination stops writing and reading the old place; prune sweeps what is left | story | done |
@@ -390,6 +391,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-14/stories/story-skills-registry-a-skillsdir-per-harness-with-evidence.md | mdlink | epics/WP-14/epic.md |
 | epics/WP-14/stories/story-waypost-skills-install-list-and-uninstall-doctor-staleness-brief-self-install.md | mdlink | epics/WP-14/epic.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-a-beat-from-another-process-under-the-same-id-never-ends-a-live-holders-presence.md |
+| epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-a-refused-waypost-commit-leaves-the-shared-index-as-it-found-it.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-adr-0010-accepted-presence-leases-and-claims-in-the-git-common-dir.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-blockedby-in-stories-waypost-ready-and-a-board-that-shows-blocked.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-coordination-stops-writing-and-reading-the-old-place-prune-sweeps-what-is-left.md |
@@ -404,6 +406,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-15/epic.md | mdlink | adr/0010-coordination-follows-the-repository.md |
 | epics/WP-15/epic.md | mdlink | concepts/waypost-10-the-projects-memory-every-tool-shares-checked-without-a-model.md |
 | epics/WP-15/stories/story-a-beat-from-another-process-under-the-same-id-never-ends-a-live-holders-presence.md | mdlink | epics/WP-15/epic.md |
+| epics/WP-15/stories/story-a-refused-waypost-commit-leaves-the-shared-index-as-it-found-it.md | mdlink | epics/WP-15/epic.md |
 | epics/WP-15/stories/story-adr-0010-accepted-presence-leases-and-claims-in-the-git-common-dir.md | mdlink | epics/WP-15/epic.md |
 | epics/WP-15/stories/story-blockedby-in-stories-waypost-ready-and-a-board-that-shows-blocked.md | mdlink | epics/WP-15/epic.md |
 | epics/WP-15/stories/story-coordination-stops-writing-and-reading-the-old-place-prune-sweeps-what-is-left.md | mdlink | epics/WP-15/epic.md |

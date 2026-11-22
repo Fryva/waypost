@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-11-22T02:53:50.033Z
+generated_at: 2026-11-22T04:12:38.321Z
 
 ---
 
@@ -30,6 +30,7 @@ Regenerate via `waypost codemap`; edit refs via `waypost codemap set`.
 |------|-------|-----------|
 | WP-14 | Live verification: Codex and OpenCode run the whole loop | `harnesses/codex.json`, `harnesses/opencode.json`, `README.md`, `bin/waypost`, `tests/commits.test.mjs`, `tests/presence.test.mjs`, `tests/harness.test.mjs`, `docs/vault/ops/verify-a-harness-live-the-whole-waypost-loop-in-one-session.md` |
 | WP-15 | A beat from another process under the same id never ends a live holder's presence | `scripts/presence.mjs`, `scripts/presence-process.mjs`, `tests/presence.test.mjs` |
+| WP-15 | A refused waypost commit leaves the shared index as it found it | `scripts/commit.mjs`, `tests/commits.test.mjs` |
 | WP-15 | Coordination stops writing and reading the old place; prune sweeps what is left | `scripts/presence.mjs`, `scripts/presence-liveness.mjs`, `scripts/presence-storage.mjs`, `scripts/sessions.mjs`, `tests/presence.test.mjs`, `tests/presence-liveness.test.mjs`, `tests/presence-storage.test.mjs`, `tests/commits.test.mjs` |
 | WP-15 | The test suite never writes into the repository's own coordination directory | `tests/harness.test.mjs`, `tests/launcher.test.mjs`, `tests/run-budget.test.mjs`, `tests/env.mjs` |
 | WP-15 | waypost commit records only the paths it was given and never completes another session's merge | `scripts/commit.mjs`, `tests/commits.test.mjs` |

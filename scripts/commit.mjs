@@ -190,12 +190,13 @@ function stagedFiles(opts = {}, pathspec = []) {
   return (r.stdout || "").split("\0").filter(Boolean);
 }
 
-// A dry run stages into a copy of the real index, in a temporary directory
-// removed when the process exits (die() included), so the preview never
-// leaves files staged behind — where a later plain `git commit` would take
-// them and a plain `git diff` would no longer show them.
+// Every commit first stages into a copy of the real index, in a temporary
+// directory removed when the process exits (die() included), so a preview or
+// a refusal never leaves files staged behind — where a later plain
+// `git commit` would take them and a plain `git diff` would no longer show
+// them.
 function scratchIndex() {
-  const dir = mkdtempSync(join(tmpdir(), "waypost-commit-dry-"));
+  const dir = mkdtempSync(join(tmpdir(), "waypost-commit-index-"));
   process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ } });
   const idx = join(dir, "index");
   const real = gitPath("index");
@@ -364,24 +365,41 @@ function main() {
         + '       Stage explicit paths (waypost commit -m "…" -- <paths>), or re-run with --force.');
     }
   }
-  const io = has("--dry-run") ? { env: { ...process.env, GIT_INDEX_FILE: scratchIndex() } } : {};
-  if (has("--all")) git(["add", "-A", "--", ".", ":!.waypost"], io);
-  if (has("--tracked")) git(["add", "-u"], io);
-  if (pathspec.length) {
-    // `git add` stages nothing at all when one name fails, and exits 1 for an
-    // ignored path, 128 for a name that matches nothing. A name already staged
-    // as a deletion (the old side of a `git mv`, a `git rm`) matches nothing on
-    // disk yet is a fair part of the commit: those are left to the commit's
-    // own pathspec and the rest are added. Anything else stops here.
-    let a = git(["add", "--", ...pathspec], io);
-    if (a.status === 128) {
-      const gone = new Set(pathspec.filter((p) => git(["diff", "--cached", "--name-only", "--diff-filter=D", "--", p], io).stdout.trim()
-        && git(["ls-files", "--error-unmatch", "--", p], io).status !== 0 && !existsSync(join(projectRoot(), p))));
-      const rest = pathspec.filter((p) => !gone.has(p));
-      a = rest.length && gone.size ? git(["add", "--", ...rest], io) : gone.size ? { status: 0 } : a;
+  // Everything is staged first into a copy of the index and checked there;
+  // the real index — shared by every session in this checkout — is written
+  // only once every waypost check has passed, and then under the team gate,
+  // so the gate's own refusal (a held authority lock) leaves it untouched too.
+  // A refusal after a real `git add` left the paths staged, for another
+  // session's plain `git commit` to take while this one waited out a lease.
+  // A git hook that refuses the commit itself still leaves them staged, as
+  // plain git would. stage() returns git's refusal instead of exiting: under
+  // the gate an exit would skip the lock's release.
+  const io = { env: { ...process.env, GIT_INDEX_FILE: scratchIndex() } };
+  const stage = (io) => {
+    const sweeps = [has("--all") && ["add", "-A", "--", ".", ":!.waypost"], has("--tracked") && ["add", "-u"]].filter(Boolean);
+    // A sweep's exit 1 is git noting an ignored path it skipped (`.waypost/`
+    // in a linked worktree); only a fatal error (a held index.lock) refuses.
+    for (const s of sweeps) { const a = git(s, io); if (a.status !== 0 && a.status !== 1) return a; }
+    if (pathspec.length) {
+      // `git add` exits 1 for an ignored path (having staged the other names)
+      // and 128 for a name that matches nothing (having staged none). A name
+      // already staged as a deletion (the old side of a `git mv`, a `git rm`)
+      // matches nothing on disk yet is a fair part of the commit: those are
+      // left to the commit's own pathspec and the rest are added. Anything
+      // else stops here.
+      let a = git(["add", "--", ...pathspec], io);
+      if (a.status === 128) {
+        const gone = new Set(pathspec.filter((p) => git(["diff", "--cached", "--name-only", "--diff-filter=D", "--", p], io).stdout.trim()
+          && git(["ls-files", "--error-unmatch", "--", p], io).status !== 0 && !existsSync(join(projectRoot(), p))));
+        const rest = pathspec.filter((p) => !gone.has(p));
+        a = rest.length && gone.size ? git(["add", "--", ...rest], io) : gone.size ? { status: 0 } : a;
+      }
+      if (a.status !== 0) return a;
     }
-    if (a.status !== 0) die(`git add refused: ${(a.stderr || "").trim()}`);
-  }
+    return null;
+  };
+  const refusedAdd = (a) => `git add refused: ${(a.stderr || "").trim()}`;
+  { const a = stage(io); if (a) die(refusedAdd(a)); }
   // Explicit paths alone say what this session's commit is: whatever else sits
   // in the index (another session's `git add`, in a shared checkout) stays
   // staged and out of it. Inside one's own merge git refuses a partial commit,
@@ -437,9 +455,11 @@ function main() {
 
   // The literal staged list, not the user's pathspec: what the gate and the
   // lease check saw is exactly what is committed.
-  const commit=()=>git(['commit','-F','-',...(only?['--only','--',...staged.map((f)=>`:(literal)${f}`)]:[])],{input:message});
+  // The real index is staged here, inside the gate (see stage()).
+  const commit=()=>{ const a = stage({}); if (a) return { status: a.status || 1, stdout: "", stderr: refusedAdd(a) + "\n" };
+    return git(['commit','-F','-',...(only?['--only','--',...staged.map((f)=>`:(literal)${f}`)]:[])],{input:message}); };
   let r;
-  try { r = cfg?.vault_path ? withTeamCommitGate(cfg.vault_path,()=>stagedFiles(io,only?pathspec:[]),commit,{ artifactPath: story ? join(cfg.vault_path,'epics',story.split('/')[0],'stories',story.split('/').slice(1).join('/')+'.md') : undefined }) : commit(); }
+  try { r = cfg?.vault_path ? withTeamCommitGate(cfg.vault_path,()=>staged,commit,{ artifactPath: story ? join(cfg.vault_path,'epics',story.split('/')[0],'stories',story.split('/').slice(1).join('/')+'.md') : undefined }) : commit(); }
   catch (e) { die(gateRefusal(e)); }
   process.stdout.write(r.stdout || "");
   if (r.status !== 0) {

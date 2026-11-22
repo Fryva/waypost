@@ -1075,6 +1075,59 @@ test("a rename is committed whole or not at all, and merging a branch already me
   assert.match(git(proj, ["diff", "--cached", "--name-only"]).stdout, /^other\.txt$/m, "still staged, still theirs");
 });
 
+test("a refused commit leaves the shared index exactly as it found it", () => {
+  const proj = repo();
+  writeFileSync(join(proj, "old.txt"), "o\n"); writeFileSync(join(proj, "a.txt"), "a\n");
+  git(proj, ["add", "old.txt", "a.txt"]); git(proj, ["commit", "-qm", "files"]);
+  writeFileSync(join(proj, "theirs.txt"), "another session's\n"); git(proj, ["add", "theirs.txt"]);
+  const index = () => git(proj, ["ls-files", "--stage"]).stdout + git(proj, ["diff", "--cached", "--name-status"]).stdout;
+  const bytes = () => readFileSync(join(proj, ".git", "index")).toString("base64");
+
+  // A live foreign lease on a path we name.
+  waypost(proj, ["lease", "a.txt"], { harness: "codex", session: "s-holder" });
+  writeFileSync(join(proj, "a.txt"), "a, half-done\n");
+  writeFileSync(join(proj, "mine.txt"), "ours\n");
+  const before = index(), raw = bytes();
+  const named = waypost(proj, ["commit", "-m", "over a lease", "--", "a.txt", "mine.txt"], { session: "s-me", expectFail: true });
+  assert.match(named.stderr, /leased by another live session/);
+  assert.equal(index(), before, "nothing this run staged is left in the index");
+  assert.equal(bytes(), raw, "byte for byte");
+
+  // The team gate's refusal (an authority lock still held) comes after every
+  // waypost check: the real index is staged only inside it.
+  waypost(proj, ["lease", "release"], { harness: "codex", session: "s-holder" });
+  const coord = join(proj, ".git", "waypost");
+  const lock = join(coord, readdirSync(coord)[0], "teams", "authority", "lock");
+  mkdirSync(lock, { recursive: true });
+  const gated = waypost(proj, ["commit", "-m", "gated", "--", "mine.txt"], { session: "s-me", expectFail: true });
+  assert.match(gated.stderr, /authority-locked/);
+  assert.equal(index(), before, "the gate's refusal leaves the index alone too");
+  rmSync(lock, { recursive: true, force: true });
+
+  // A one-sided rename, refused after staging.
+  git(proj, ["mv", "old.txt", "new.txt"]);
+  assert.doesNotMatch(git(proj, ["diff", "--cached", "--name-only"]).stdout, /mine\.txt/);
+  const renamed = index();
+  const half = waypost(proj, ["commit", "-m", "half", "--", "new.txt", "mine.txt"], { session: "s-me", expectFail: true });
+  assert.match(half.stderr, /name both paths, or neither/);
+  assert.equal(index(), renamed, "mine.txt is not left staged by the refused run");
+
+  // What passes stages and records as before.
+  waypost(proj, ["commit", "-m", "mine", "--", "mine.txt"], { session: "s-me" });
+  assert.deepEqual(git(proj, ["show", "--name-only", "--format=", "HEAD"]).stdout.trim().split("\n"), ["mine.txt"]);
+  assert.match(git(proj, ["diff", "--cached", "--name-only"]).stdout, /^theirs\.txt$/m, "still staged, still theirs");
+
+  // A sweep the real index refuses (a lock another git holds) is a refusal,
+  // not a commit of whatever the index happened to hold.
+  writeFileSync(join(proj, "later.txt"), "later\n");
+  const head = git(proj, ["rev-parse", "HEAD"]).stdout;
+  writeFileSync(join(proj, ".git", "index.lock"), "");
+  const locked = waypost(proj, ["commit", "-m", "sweep", "--all", "--force"], { session: "s-me", expectFail: true });
+  rmSync(join(proj, ".git", "index.lock"), { force: true });
+  assert.match(locked.stderr, /git add refused/);
+  assert.equal(git(proj, ["rev-parse", "HEAD"]).stdout, head, "nothing committed");
+});
+
 test("a session in a linked worktree nested in the checkout does not share the checkout's merge", () => {
   const proj = repo();
   conflicting(proj);
@@ -1102,4 +1155,5 @@ test("a rename named by its old side alone is refused; a deletion named beside o
   writeFileSync(join(proj, "b.txt"), "b\n"); writeFileSync(join(proj, "x.log"), "l\n");
   const ignored = waypost(proj, ["commit", "-m", "x", "--", "b.txt", "x.log"], { expectFail: true });
   assert.match(ignored.stderr, /git add refused/);
+  assert.equal(git(proj, ["diff", "--cached", "--name-only"]).stdout, "", "b.txt, which git staged beside the ignored name, is not left in the index");
 });
