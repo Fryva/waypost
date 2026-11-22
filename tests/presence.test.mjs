@@ -1077,6 +1077,70 @@ test("a beat records the harness process; on this host a gone process ends the s
   });
 });
 
+test("a beat under the same id from a process that exits never ends the live holder; once every process is gone, it ends", () => {
+  if (platform() === "win32") return; // no process table: the counter rules, unchanged
+  const { proj, vault } = project();
+  const table = processTable();
+  const runner = table.get(process.pid);
+  const holder = { pid: runner.pid, started: runner.started, ticks: runner.ticks ?? null, comm: "claude" };
+  const past = "Thu Sep 3 00:00:00 2026";
+  const child = { pid: 4194001, started: past, ticks: null, comm: "make" };
+  const saved = process.env.WAYPOST_PROC;
+  const as = (proc) => { process.env.WAYPOST_PROC = JSON.stringify(proc); };
+  try {
+    withProject(proj, () => {
+      as(holder);
+      beat(vault, "holder", { harness: "claude", claim: { story: "E1/story-x" } });
+      assert.equal(acquire(vault, ["a.md"], { sessionId: "holder", settleMs: 0 }).results[0].ok, true);
+      as(child);
+      const rec = beat(vault, "holder", { harness: "claude" });
+      assert.deepEqual(rec.procs.map((q) => q.pid), [holder.pid, child.pid], "the harness stays recorded beside the wrapper");
+      assert.equal(rec.proc.pid, holder.pid, "older readers see the long-lived process");
+      const h = peers(vault, { self: "third" }).peers.find((p) => p.session === "holder");
+      assert.equal(h.ended, false, "the holder's harness still runs");
+      assert.equal(h.live, true);
+      assert.equal(acquire(vault, ["a.md"], { sessionId: "third", settleMs: 0 }).results[0].ok, false, "its lease still refuses a third session");
+      assert.ok(readLeases(vault).some((l) => l.session === "holder"), "and was not deleted");
+      assert.ok(claimsOf(vault).some((c) => c.session === "holder"), "its claim is still seen");
+      assert.equal(prunePresence(vault, { self: "third", dryRun: true, now: Date.now() + 48 * 3600 * 1000 }), 0, "and nothing reaps it");
+
+      // The holder beats again while another recorded process is alive: it
+      // keeps its place, so `proc` (all an older reader sees) stays the holder.
+      const shellRow = table.get(process.ppid);
+      const wrapper = { pid: shellRow.pid, started: shellRow.started, ticks: shellRow.ticks ?? null, comm: "make" };
+      as(wrapper); beat(vault, "holder", {});
+      as(holder);
+      const back = beat(vault, "holder", {});
+      assert.deepEqual(back.procs.map((q) => q.pid), [holder.pid, wrapper.pid]);
+      assert.equal(back.proc.pid, holder.pid);
+
+      // processGone over `procs`: alive when any is, gone when all are,
+      // undecided without a table.
+      const here = { host: hostname().split(".")[0] };
+      const goneA = { ...child, pid: 4194003 };
+      assert.equal(processGone({ ...here, proc: goneA, procs: [goneA, holder] }, table), false);
+      assert.equal(processGone({ ...here, proc: goneA, procs: [goneA, child] }, table), true);
+      assert.equal(processGone({ ...here, proc: goneA, procs: [goneA, holder] }, null), null);
+      writeFileSync(join(pdir(vault), "mixed.json"), JSON.stringify({ session: "mixed", ...here, seq: 1, at: new Date().toISOString(), started_at: new Date().toISOString(), proc: goneA, procs: [goneA, holder] }));
+      const m = peers(vault, { self: "third" }).peers.find((p) => p.session === "mixed");
+      assert.equal(m.ended, false);
+      assert.equal(m.process_alive, true);
+
+      // Every recorded process gone: ended, as before.
+      as(child);
+      writeFileSync(join(pdir(vault), "gone.json"), JSON.stringify({ session: "gone", host: hostname().split(".")[0], seq: 1, at: new Date().toISOString(), started_at: new Date().toISOString(), proc: { ...child, pid: 4194002 }, procs: [{ ...child, pid: 4194002 }, child] }));
+      const g = peers(vault, { self: "third" }).peers.find((p) => p.session === "gone");
+      assert.equal(g.ended, true);
+      // A gone earlier process is dropped, not carried forward.
+      const again = beat(vault, "gone", {});
+      assert.equal(again.procs, undefined);
+      assert.equal(again.proc.pid, child.pid);
+    });
+  } finally {
+    if (saved === undefined) delete process.env.WAYPOST_PROC; else process.env.WAYPOST_PROC = saved;
+  }
+});
+
 // ─── one session, one id ───────────────────────────────────────────────
 
 test("one session gets one id whether or not the harness was pinned before the id was derived", () => {

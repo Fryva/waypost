@@ -113,7 +113,23 @@ export function startTicks(pid) {
 
 // true: gone; false: alive; null: not decidable here (another host, no
 // process recorded, no process table).
+//
+// A record may name several processes (`procs`, written by beat() when a
+// wrapper or a child under the same id beat while the harness still ran): it
+// is gone only when every one of them is provably gone, alive when any one is,
+// and undecided otherwise.
 export function processGone(rec, table) {
+  if (rec && Array.isArray(rec.procs) && rec.procs.length) {
+    if (!sameHost(rec)) return null;
+    if (table === undefined) table = processTable();
+    let undecided = false;
+    for (const p of rec.procs) {
+      const v = processGone({ ...rec, procs: undefined, proc: p }, table);
+      if (v === false) return false;
+      if (v === null) undecided = true;
+    }
+    return undecided ? null : true;
+  }
   const proc = rec && rec.proc;
   if (!proc || !proc.pid || !sameHost(rec)) return null;
   if (table === undefined) table = processTable();

@@ -6,8 +6,8 @@ export { LIVE_WINDOW_MS, peers, prunePresence, pruneOldPlace } from "./presence-
 import { storageOf, coordinationDirs, presenceDir, leaseDir, legacyPresenceDir, legacyLeaseDir } from "./presence-storage.mjs";
 import { leaseRunEnd } from "./presence-lease-groups.mjs";
 export { storageOf, coordinationDirs, presenceDir, leaseDir, hostSlug } from "./presence-storage.mjs";
-import { harnessProcess } from "./presence-process.mjs";
-import { hostId } from "./presence-host.mjs";
+import { harnessProcess, processTable, processGone } from "./presence-process.mjs";
+import { hostId, sameHost } from "./presence-host.mjs";
 export { processTable, harnessProcess, argv0Of, startTicks, processGone } from "./presence-process.mjs";
 // waypost — presence.mjs
 // Who is working right now, from which device, OS and harness — across a vault
@@ -90,10 +90,12 @@ export function beat(vault, sessionId, { harness = null, doing = null, claim = n
   const p = join(presenceDir(vault), `${sessionId}.json`);
   let prev = null;
   try { prev = JSON.parse(readFileSync(p, "utf8")); } catch {}
+  const procs = procsAfterBeat(prev, harnessProcess());
   const rec = {
     ...selfDescriptor(sessionId, harness || (prev && prev.harness)),
     vault_rel: vaultOffset(vault),
-    proc: harnessProcess(),
+    proc: procs[0] || null,
+    ...(procs.length > 1 ? { procs } : {}),
     seq: ((prev && Number(prev.seq)) || 0) + 1,
     at: new Date().toISOString(),
     started_at: (prev && prev.started_at) || new Date().toISOString(),
@@ -102,6 +104,37 @@ export function beat(vault, sessionId, { harness = null, doing = null, claim = n
   };
   writeFileAtomic(p, JSON.stringify(rec, null, 2) + "\n");
   return rec;
+}
+
+// The processes a record names after this beat. A wrapper (`make`, a git
+// hook, `waypost run --heavy -- <cli>`) or a child that inherited the session
+// variable beats under the same id from a process that exits a moment later;
+// recording only that process made the live holder read as `ended`, so its
+// claim vanished and a third session's acquire deleted its lease. Earlier
+// processes still alive on this host are kept in the order they were first
+// recorded — this process keeps its place, so `proc` stays the oldest, for
+// readers that know only that field; gone ones are dropped. The process table
+// is read only when the record names another process, and without one
+// (Windows) the record names this process alone, as before. Over the cap, the
+// newest other process goes.
+const MAX_PROCS = 4;
+const sameProc = (a, b) => Boolean(a && b) && Number(a.pid) === Number(b.pid)
+  && (a.ticks != null && b.ticks != null ? a.ticks === b.ticks : (a.started || null) === (b.started || null));
+function procsAfterBeat(prev, mine) {
+  const earlier = prev && sameHost(prev)
+    ? (Array.isArray(prev.procs) ? prev.procs : prev.proc ? [prev.proc] : []).filter((q) => q && q.pid)
+    : [];
+  if (!earlier.some((q) => !sameProc(q, mine))) return mine ? [mine] : [];
+  const table = processTable();
+  if (!table) return mine ? [mine] : [];
+  const out = [];
+  for (const q of earlier) {
+    if (sameProc(q, mine)) out.push(mine);
+    else if (processGone({ ...prev, procs: undefined, proc: q }, table) === false) out.push(q);
+  }
+  if (mine && !out.includes(mine)) out.push(mine);
+  while (out.length > MAX_PROCS) out.splice(out.findLastIndex((q) => q !== mine), 1);
+  return out;
 }
 
 // The old place (ADR-0010 addendum 2026-11-06) is neither written nor read any

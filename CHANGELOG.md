@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `waypost commit -- <paths>` commits only those paths. It used to stage them and then commit the whole index, so whatever another session had staged in a shared checkout entered this commit under this session's trailers; it now stays staged and is named. A merge, cherry-pick or revert left in progress in the working tree is no longer completed by another session's commit: `waypost merge` records who started it, and `waypost commit` refuses everyone else before staging anything while that session is still there; a merge, cherry-pick, revert, rebase or `git am` with no recorded starter is refused while another live session works in the same working tree (a linked worktree nested in the checkout is not the same tree). A rename with only one side named is refused; a path already staged as deleted can be named beside others; an ignored path stops the commit; `waypost merge` of a branch already merged commits nothing. The merge-in-progress check finds `MERGE_HEAD` in a linked worktree too (WP-15).
 
+- A `waypost` command run under a live session's id from another process — a wrapper such as `make` or a git hook, a child CLI that inherited the session variable, `waypost run --heavy -- <cli>` — no longer ends that session. Its presence record used to name only the process that beat last, so once that process exited the holder read as ended while its harness still ran: its story claim disappeared and a third session could take its leases. The record now keeps the earlier processes still alive on this host beside the latest one and ends only when all of them are gone (WP-15).
+
 ## [0.17.0] — 2026-11-19
 
 ### Added
