@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revision 3, 2026-11-22, after critic pass 2; scope set by the owner: finding and asking on today's session ids, no authentication, `--force` unchanged |
+| **Status** | proposed — revision 3, 2026-11-22; critic pass 3 on revision 3: needs revision (no blocker); scope set by the owner: finding and asking on today's session ids, no authentication, `--force` unchanged |
 | **Date** | 2026-11-21 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0006, ADR-0007, ADR-0008, ADR-0010, Session and tree identity (parked), Isolate and land (parked), rule-compliance ADR, team inbox |
@@ -358,6 +358,29 @@ reported apart from node start-up, or this ADR is revised.
   step, no fsmonitor, object-format-aware empty tree; `who` does not beat;
   dispatch and budgets placed in §4, AGENTS.md and routing block untouched;
   measurement threshold restored.
+- 2026-11-22, revision 3 → critic: needs revision, no blocker. Majors:
+  places — a lease records no root, so `unrecorded` holders have no place;
+  `sharesThisTree`'s path fallback calls a deleted nested worktree `this
+  tree`; the sibling rule is unnamed (ADR-0010's "same common dir, other
+  root" would call deleted scratch worktrees siblings); and the owner's
+  VM/Windows sessions on the main checkout land in `other root` with dead
+  trees, although today's records already identify the main checkout
+  (`common_dir == project_root + "/.git"`, reproduced); the notice's
+  10-minute rate limit is spent by subagents sharing the id and by internal
+  `waypost team` runs whose stderr nobody reads, it never prints after a
+  refusal (`process.exit`), and revision 2's subagent sentence was dropped;
+  `--changed` lost staged changes (`diff-index --cached` removed, the empty
+  tree now unused) — a path another session staged reads as unchanged.
+  Minors: refusals print the vault-relative key, which `who` resolves from
+  the project root (no round trip); `who` without persisted observations is
+  stuck on first sight (D-3); no per-recipient message cap and `--all`
+  unbounded; `bin/waypost.mjs` has 59 bytes for ~230–350 needed, routing
+  block 3 characters left; "index last written from another host" and
+  blind-spot triggers have no mechanism; a sibling's live lease hides this
+  tree's sessions; orphaned leases (no presence record, 376 h in this
+  repository) are never pruned, so the inbox rule "no lease left" never
+  fires; live-run gaps (Windows, OpenCode, a Codex holder cannot hold a
+  lease in its sandbox); escaping list incomplete.
 
 ## References
 
