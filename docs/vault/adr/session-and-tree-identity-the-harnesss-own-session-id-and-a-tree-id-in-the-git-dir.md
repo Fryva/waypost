@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revision 3, 2026-11-21; critic pass 3: needs revision; goal narrowed by the owner to collision avoidance, no authentication; first of three ADRs split from the "Who edits what" draft |
+| **Status** | proposed — **parked 2026-11-22 by the owner**; revision 3, 2026-11-21; critic pass 3: needs revision; goal narrowed by the owner to collision avoidance, no authentication; first of three ADRs split from the "Who edits what" draft |
 | **Date** | 2026-11-21 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0006, ADR-0007 (amended), ADR-0010 (amended), cleanup ADR, disk-space ADR, rule-compliance ADR, WP-19; "Find and ask" and "Isolate and land" depend on this |
@@ -382,6 +382,7 @@ upgrade mid-session; Windows; the Linux VM mount.
   the index as it was). Pass 3's blocker B1 (a keyless child's beat ending
   the holder) is closed by 15eb6fe; its merge of a keyless child into the
   parent's id is not.
+- 2026-11-22: parked by the owner, status stays proposed: Find and ask revision 2 no longer depends on it; the parts still worth doing — a child harness never taking its parent's id, one id derivation for every entry point — are to be small WP-15 stories, each with its own reviewer pass.
 
 ## References
 

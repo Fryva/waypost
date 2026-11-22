@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — third of three ADRs split from the "Who edits what" draft (revision 3), 2026-11-21; critic pass 1: needs revision |
+| **Status** | proposed — **parked 2026-11-22 by the owner**; third of three ADRs split from the "Who edits what" draft (revision 3), 2026-11-21; critic pass 1: needs revision |
 | **Date** | 2026-11-21 |
 | **Authors** | Ivan Morozov |
 | **Related** | Session and tree identity (required), Find and ask, ADR-0010, merge-driver ADR, heavy-work and disk-space ADRs |
@@ -204,6 +204,7 @@ A; `doctor` clean on `main`; then from the Linux VM with a host-local clone.
   definition and `main` is hard-coded; the advice flickers with the 150 s
   window and goes to sessions that cannot isolate; a guest clone has no way
   to land; worktrees need `--lock`; step order and re-entry.
+- 2026-11-22: parked by the owner, status stays proposed: native worktrees in Claude Code and Codex already give a session its own tree; Waypost's own `isolate`/`land` needs session identity first and carries three reproduced blockers.
 
 ## References
 
