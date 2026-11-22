@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-11-22T04:12:38.479Z
+generated_at: 2026-11-22T04:15:47.058Z
 
 ---
 
@@ -37,8 +37,10 @@ full typed neighborhood, both directions, in one call.
 | adr/disk-hygiene-by-discovery-a-toolchain-registry-a-machine-and-project-profile-and-cleanup-only-after-a-yes.md | Disk hygiene by discovery: a toolchain registry, a machine and project profile, and cleanup only after a yes | adr | accepted |
 | adr/disk-space-for-heavy-work-a-free-space-floor-at-admission-idle-linked-worktrees-on-the-automatic-path.md | Disk space for heavy work: a free-space floor at admission, idle linked worktrees on the automatic path | adr | proposed |
 | adr/enforce-the-owners-token-budget-for-live-runs-across-teams.md | Enforce the owner's token budget for live runs across teams | adr | accepted |
+| adr/find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step.md | Find and ask: waypost who, a peer inbox, and refusals that name the holder and the next step | adr | proposed |
 | adr/harness-tool-surfaces-bound-by-evidence-instead-of-an-empty-tool-list.md | Harness tool surfaces bound by evidence instead of an empty tool list | adr | accepted |
 | adr/heavy-work-sized-to-the-machine-waypost-capacity-a-machine-wide-slot-and-a-rule-to-check-first.md | Heavy work sized to the machine: waypost capacity, a machine-wide slot, and a rule to check first | adr | accepted |
+| adr/isolate-and-land-a-worktree-per-concurrent-writing-session-entered-and-landed-by-waypost.md | Isolate and land: a worktree per concurrent writing session, entered and landed by Waypost | adr | proposed |
 | adr/memory-for-heavy-work-half-the-memory-up-to-2-gb-macos-without-claimed-pages-no-new-agents-beside-a-job.md | Memory for heavy work: half the memory up to 2 GB, macOS by pressure level, no agents beside a job | adr | accepted |
 | adr/model-aware-teams-across-harness-sessions-with-one-authority-and-independent-review.md | Model-aware teams across harness sessions with one authority and independent review | adr | accepted |
 | adr/native-configuration-profiles-ranked-by-fresh-role-specific-calibration.md | Native configuration profiles ranked by fresh role-specific calibration | adr | accepted |
@@ -47,6 +49,7 @@ full typed neighborhood, both directions, in one call.
 | adr/portable-handoff-packets-as-explicit-file-snapshots-not-model-memory.md | Portable handoff packets as explicit file snapshots, not model memory | adr | proposed |
 | adr/project-memory-one-directory-for-every-harness-measured-on-request.md | Project Memory: one directory for every harness, measured on request | adr | accepted |
 | adr/record-the-operating-system-of-a-commit-in-a-waypost-os-trailer.md | Record the operating system of a commit in a Waypost-OS trailer | adr | accepted |
+| adr/session-and-tree-identity-the-harnesss-own-session-id-and-a-tree-id-in-the-git-dir.md | Session and tree identity: the harness's own session id and a tree id in the git dir | adr | proposed |
 | adr/setup-asks-the-running-harness-not-only-the-projects-files.md | setup asks the running harness, not only the project's files | adr | proposed |
 | adr/solo-entry-without-a-profile-an-external-task-trailer-doctor-on-a-vault-path-a-vault-level-opt-out-from-self-install.md | Solo entry without a profile: an external task trailer, doctor on a vault path, a vault-level opt-out from self-install | adr | accepted |
 | adr/subscription-cli-token-accounting-with-separate-strict-billing-enforcement.md | Subscription CLI token accounting with separate strict billing enforcement | adr | accepted |

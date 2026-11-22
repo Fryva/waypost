@@ -55,6 +55,9 @@ Waypost's own decisions, as vault artifacts checked by `waypost doctor`
 | [the-merge-driver-keeps-our-side-of-a-derived-view-regeneration-happens-after-the-merge](./the-merge-driver-keeps-our-side-of-a-derived-view-regeneration-happens-after-the-merge.md) | The merge driver keeps our side of a derived view; regeneration happens after the merge | accepted | 2026-11-06 |
 | [a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md) | A story's scope and protected zones: a reminder at every entry, a refusal at commit | proposed | 2026-11-07 |
 | [project-memory-one-directory-for-every-harness-measured-on-request](./project-memory-one-directory-for-every-harness-measured-on-request.md) | Project Memory: one directory for every harness, measured on request | accepted | 2026-11-13 |
+| [find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step](./find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step.md) | Find and ask: waypost who, a peer inbox, and refusals that name the holder and the next step | proposed | 2026-11-21 |
+| [isolate-and-land-a-worktree-per-concurrent-writing-session-entered-and-landed-by-waypost](./isolate-and-land-a-worktree-per-concurrent-writing-session-entered-and-landed-by-waypost.md) | Isolate and land: a worktree per concurrent writing session, entered and landed by Waypost | proposed | 2026-11-21 |
+| [session-and-tree-identity-the-harnesss-own-session-id-and-a-tree-id-in-the-git-dir](./session-and-tree-identity-the-harnesss-own-session-id-and-a-tree-id-in-the-git-dir.md) | Session and tree identity: the harness's own session id and a tree id in the git dir | proposed | 2026-11-21 |
 
 ---
 
