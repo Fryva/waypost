@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revision 4, 2026-11-22, after critic pass 3 on revision 3 (no blocker); scope set by the owner: finding and asking on today's session ids, no authentication, `--force` unchanged |
+| **Status** | proposed — revision 4, 2026-11-22; critic pass on revision 4: needs revision; scope set by the owner: finding and asking on today's session ids, no authentication, `--force` unchanged |
 | **Date** | 2026-11-21 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0006, ADR-0007, ADR-0008, ADR-0010, Session and tree identity (parked), Isolate and land (parked), rule-compliance ADR, team inbox |
@@ -472,6 +472,29 @@ reported apart from node start-up, or this ADR is revised.
   ignores orphaned leases (their own pruning is a separate story); live run
   adds Windows and OpenCode and marks `not yet` as model behaviour; escaping
   covers every self-reported field.
+- 2026-11-22, revision 4 → critic: needs revision. Blocker: "main checkout
+  ⇔ `common_dir == project_root/.git`" compares a raw string (`projectRoot()`
+  is the environment, `--project` or cwd) with git's canonical path; it fails
+  on macOS for a root given through a symlink (`/var` vs `/private/var`, as
+  every presence and commit test sets it) or in another case, for a submodule
+  and `--separate-git-dir` (reproduced), and on Windows — five win32 commits
+  in this repository carry a `-wt` session id from the main checkout, i.e.
+  `isLinkedWorktree()` misjudged it there. Fix proposed: record git's own
+  `--absolute-git-dir`; main checkout ⇔ `git_dir == common_dir`; a linked
+  worktree's name `relative(common_dir, git_dir)` is host-independent, which
+  also replaces `git worktree list` and the "guest worktree reads as gone"
+  limit. Majors: ids derived from a parent pid are one-shot — `ask` accepts
+  them and nobody reads; "reading changes nothing" contradicts the beat and
+  the 7-day cleanup in `waypost inbox`. Minors: what the notice counts
+  (skipped files), no mechanism for "not inside heavy output" (`run.mjs`
+  passes its environment), `handoff-prepare.mjs` missing from the internal
+  launchers, exit-path write must be best-effort; the 200 cap lets a broken
+  sender block an inbox (`--ack-all` needed); `gone tree` beside `prunable`
+  invites pruning a guest's live worktree; `who` and today's `sharedTree` /
+  merge-starter refusal will disagree about the VM (a separate story, the
+  owner's call); `git ls-files` rejects `--ignore-submodules`, porcelain
+  `diff --cached` handles an unborn HEAD; first-seen ties and state file;
+  no output cap for `who`; the waypost-commit skill should name `who`/`ask`.
 
 ## References
 
