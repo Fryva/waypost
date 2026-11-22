@@ -75,6 +75,9 @@ function waypost(proj, args, { expectFail = false, session = null, env = {} } = 
   const r = spawnSync(process.execPath, [Waypost, ...args], {
     encoding: "utf8", cwd: proj, timeout: 30000,
     env: { ...ambientEnv(), WAYPOST_PROJECT_DIR: proj, WAYPOST_HOME: REPO,
+      // On the repository itself a beat would land in its real coordination
+      // directory, as a live-looking fragment of the developer's own session.
+      ...(proj === REPO ? { WAYPOST_NO_BEAT: "1" } : {}),
       ...withoutHarnessEvidence(), ...(session ? { WAYPOST_SESSION_ID: session } : {}), ...env },
   });
   if (!expectFail) assert.equal(r.status, 0, `${args.join(" ")}\n${r.stderr}${r.stdout}`);
@@ -1110,7 +1113,19 @@ test("doctor: instruction-file hygiene — length is a warning, and Claude gets 
   assert.ok(size && size.level === "warn" && /AGENTS\.md is \d+ lines/.test(size.message), JSON.stringify(size));
 
   // No false positive on this repository: .claude/CLAUDE.md is `@../AGENTS.md`.
-  const here = JSON.parse(waypost(REPO, ["doctor", "--install", "--json"], { expectFail: true }).stdout);
+  // Under a probe id of its own, so another session beating in a shared
+  // checkout meanwhile cannot fail it; the vault is named directly, so an
+  // unbound checkout (CI runs the suite before `bind`) would beat too.
+  const probe = `no-beat-probe-${process.pid}`;
+  const common = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: REPO, encoding: "utf8" }).stdout.trim();
+  const traces = () => [join(common, "waypost"), join(REPO, "docs", "vault", ".projectstore")].flatMap((root) => {
+    const dirs = [join(root, "presence"), join(root, "leases"),
+      ...(existsSync(root) ? readdirSync(root).flatMap((v) => [join(root, v, "presence"), join(root, v, "leases")]) : [])];
+    return dirs.flatMap((d) => { try { return readdirSync(d).filter((f) => f.includes(probe)).map((f) => join(d, f)); } catch { return []; } });
+  });
+  const here = JSON.parse(waypost(REPO, ["doctor", "--install", "--json"],
+    { expectFail: true, session: probe, env: { WAYPOST_VAULT: join(REPO, "docs", "vault") } }).stdout);
+  assert.deepEqual(traces(), [], "a check run on this repository leaves its real coordination directory alone");
   assert.ok(!here.some((f) => /^(claude-bridge|claude-import-missing|instructions-size)$/.test(f.check)),
     JSON.stringify(here.filter((f) => /claude-bridge|claude-import-missing|instructions-size/.test(f.check))));
 });

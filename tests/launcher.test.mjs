@@ -117,7 +117,7 @@ test("paths with spaces and quotes survive the shim", { skip: !POSIX }, () => {
 test("`waypost launcher` is routed through bin/waypost", { skip: !POSIX }, () => {
   const REPO = dirname(dirname(new URL(import.meta.url).pathname));
   // A PATH with node and nothing else: no launcher of ours on it, so no risk, whatever the machine.
-  const env = { ...ambientEnv(), PATH: dirname(process.execPath) };
+  const env = { ...ambientEnv(), PATH: dirname(process.execPath), WAYPOST_NO_BEAT: "1" };
   const run = spawnSync(process.execPath, [join(REPO, "bin", "waypost"), "launcher", "--json"], { encoding: "utf8", env });
   assert.equal(run.status, 0, run.stderr);
   const report = JSON.parse(run.stdout);

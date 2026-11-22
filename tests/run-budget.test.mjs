@@ -167,7 +167,7 @@ test("the holder of an entry is this live process", async (t) => {
 test("team budget: consent is required, set/status/clear work, and the state lives in the machine state directory", (t) => {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "wp-run-budget-cli-")));
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  const env = { ...ambientEnv(), HOME: home, USERPROFILE: home, XDG_STATE_HOME: home, LOCALAPPDATA: home };
+  const env = { ...ambientEnv(), HOME: home, USERPROFILE: home, XDG_STATE_HOME: home, LOCALAPPDATA: home, WAYPOST_NO_BEAT: "1" };
   const cli = (...args) => spawnSync(process.execPath, [WAYPOST, "team", "budget", ...args], { env, cwd: home, encoding: "utf8" });
   const refused = cli("set", "--name", "n", "--cap", `${SCHEMA}=100`);
   assert.notEqual(refused.status, 0);
