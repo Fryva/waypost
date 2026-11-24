@@ -346,6 +346,8 @@ Decision drivers:
      exits with the command's code.
 
      *Amended by [Memory for heavy work](memory-for-heavy-work-half-the-memory-up-to-2-gb-macos-without-claimed-pages-no-new-agents-beside-a-job.md) (2026-11-05): on Linux only the job gets `oom_score_adj` 1000 (the wrapper writes its own value back after the spawn); under a reachable systemd user manager the job runs in a scope of its own (`systemd-run --user --scope`); a command not on `PATH` still exits 127; the record names the job's pid and stays live while the job runs.*
+
+     *Amended by [A heavy job that stops using CPU is killed](a-heavy-job-that-stops-using-cpu-is-killed-with-its-diagnostics-and-the-agent-is-told.md) (2026-11-24): a job that stops using CPU is killed after `--stall` (5 min by default); the wrapper then releases the slot after a bounded wait for the process set to disappear, and exits 124 instead of the command's code.*
    - **One table per machine.** The table lives per host in the machine
      state directory, and every session in any harness and any project,
      Waypost's own jobs included, shares it.

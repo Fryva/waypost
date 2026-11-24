@@ -137,6 +137,8 @@ fallback exists"; the "81 %" figures; Owner's decisions item 1.
    OOM killer has to act, the build dies, not the harness. (Owner,
    2026-10-13 after the Linux VM pass, and 2026-11-05 after the second
    critic pass.)
+
+   *Amended by [A heavy job that stops using CPU is killed](a-heavy-job-that-stops-using-cpu-is-killed-with-its-diagnostics-and-the-agent-is-told.md) (2026-11-24): after a stall kill the wrapper releases the slot after the bounded wait even when a survivor remains, which the stall record names. A job that outlives a wrapper killed by SIGKILL is not watched and keeps its slot until it exits or `capacity --release --force`.*
 6. **No agents beside a heavy job, in either order.** The routing block's
    rule becomes "Heavy work: `waypost run --heavy -- <cmd>`; no agents beside
    it." (block v3; the line is unchanged in v4). `prompts/heavy.md` step 6

@@ -255,6 +255,7 @@ Three facts about the owner's own monorepo shaped the design:
      - `run --heavy` exits with the wrapped command's status. A signal
        that arrives during the cleanup ends the process at once, with
        128+n; renaming first keeps that safe.
+       *Amended by [A heavy job that stops using CPU is killed](a-heavy-job-that-stops-using-cpu-is-killed-with-its-diagnostics-and-the-agent-is-told.md) (2026-11-24): a stall or overrun kill exits 124, not the wrapped command's status; like a signal it triggers no cleanup.*
      - The cleanup reports briefly on stderr: items renamed for removal and
        their size, what stayed and why, or why it was skipped.
      - Its failures are reported and logged, and never change the command's
