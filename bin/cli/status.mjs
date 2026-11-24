@@ -127,7 +127,10 @@ async function cleanupStatusLine() {
 async function heavyStatusLines() {
   try {
     const heavy = await import(SCRIPT_URL("heavy-jobs"));
-    return heavy.liveHeavyJobs().map((h) => `heavy   ${heavy.heavyJobLine(h)} — no agents beside it\n`).join("");
+    const live = heavy.liveHeavyJobs().map((h) => `heavy   ${heavy.heavyJobLine(h)} — no agents beside it\n`).join("");
+    const presence = await import(SCRIPT_URL("presence"));
+    const stall = (await import(SCRIPT_URL("stall-record"))).latestStallLine(presence.hostSlug());
+    return live + (stall ? `stalled ${stall}\n` : "");
   } catch { return ""; }
 }
 

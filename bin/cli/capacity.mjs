@@ -4,6 +4,8 @@ import { askYesNo, ensureMachineStateDir, machineStateDir, readDiskFloor, writeF
 import { legacySlotsDirs, slotsDir } from "./slots.mjs";
 import { appendCleanLog } from "./remove.mjs";
 import { peerLine, peersDir, readPeers } from "../../scripts/heavy-jobs.mjs";
+import { readStallRecords, readStallSetting, stallLine } from "../../scripts/stall-record.mjs";
+import { parseDuration } from "./slots.mjs";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 
@@ -28,6 +30,12 @@ async function handleCapacity(args) {
     return;
   }
 
+  const stallArg = args.findIndex((a) => a === "--stall");
+  if (stallArg >= 0) {
+    await handleCapacityStall(args[stallArg + 1], presence, flag(args, "--json"));
+    return;
+  }
+
   const releaseId = opt(args, "--release");
   if (releaseId != null) {
     await handleCapacityRelease(capacity, presence, releaseId, flag(args, "--force"), flag(args, "--json"));
@@ -40,6 +48,7 @@ async function handleCapacity(args) {
   catch { holders = { live: [], stale: [] }; }
 
   const peers = readPeers({ authority: bootAuthority(capacity) }).live;
+  const stalls = readStallRecords(presence.hostSlug());
 
   let m;
   try {
@@ -48,7 +57,7 @@ async function handleCapacity(args) {
   warnIfProbed(m);
 
   if (flag(args, "--json")) {
-    process.stdout.write(JSON.stringify({ ...m, holders_live: holders.live.map(holderSummary), agents_live: peers.map((p) => ({ ...holderSummary(p), pid: p.proc && p.proc.pid })) }, null, 2) + "\n");
+    process.stdout.write(JSON.stringify({ ...m, holders_live: holders.live.map(holderSummary), agents_live: peers.map((p) => ({ ...holderSummary(p), pid: p.proc && p.proc.pid })), stalls: stalls.map(({ file, ...r }) => r) }, null, 2) + "\n");
     return;
   }
 
@@ -74,6 +83,50 @@ async function handleCapacity(args) {
     process.stdout.write("\nagents live (waypost team) — run --heavy refuses beside them:\n");
     for (const p of peers) process.stdout.write(`  ${peerLine(p)}\n`);
   }
+  if (stalls.length) {
+    process.stdout.write("\nstall watchdog records (last 24 h):\n");
+    for (const r of stalls) process.stdout.write(`  ${stallLine(r)}\n    diagnostics: ${r.file.replace(/\.json$/, ".txt")}\n`);
+  }
+  const standing = readStallSetting(presence.hostSlug());
+  if (standing) process.stdout.write(`\nstall watchdog: ${standing.off ? "off (owner's setting)" : `${Math.round(standing.stall_ms / 1000)} s (owner's setting)`}\n`);
+}
+
+// waypost capacity --stall <Ns|Nm|off>: the owner's standing value for the
+// stall watchdog. Weakening it (off, or longer than the standing value) is the
+// owner's alone: refused under a harness and without a terminal, asked y/N.
+async function handleCapacityStall(spec, presence, json) {
+  const host = presence.hostSlug();
+  const cur = readStallSetting(host);
+  const curMs = cur && cur.off ? null : cur ? cur.stall_ms : 5 * 60_000;
+  let next;
+  if (spec === "off") next = { off: true };
+  else {
+    const ms = spec ? parseDuration(spec) : null;
+    if (ms == null || ms < 30_000) fail("capacity --stall: expects off or <N>s/<N>m of at least 30s");
+    next = { stall_ms: ms };
+  }
+  const weakens = next.off ? curMs != null : curMs != null && next.stall_ms > curMs;
+  let answer = null, gate = null;
+  if (weakens) {
+    let err = null;
+    try {
+      const agents = await import(SCRIPT_URL("agents"));
+      gate = agents.gateCheck({ env: process.env, dirs: [join(ROOT, "harnesses"), join(projectRoot(), ".waypost", "harnesses")] });
+    } catch (e) { err = e.message; }
+    const refuse = gate && gate.harness ? `a harness (${gate.harness}) is running — only the owner, in their own terminal, may weaken the stall watchdog`
+      : err ? `could not confirm whether a harness is running — refused (${err})`
+      : !process.stdin.isTTY ? "no interactive terminal — only the owner, in their own terminal, may weaken the stall watchdog" : null;
+    if (refuse) { process.stderr.write(`waypost capacity --stall: ${refuse}\n`); process.exitCode = 2; return; }
+    answer = await askYesNo(`Set the stall watchdog to ${spec}? [y/N] `, { timeoutMs: 60000 });
+    if (!answer) { process.stderr.write("waypost capacity --stall: not set\n"); process.exitCode = 1; return; }
+  }
+  try {
+    ensureMachineStateDir();
+    writeFileAtomic(join(machineStateDir(), `stall.${host}.json`), JSON.stringify({ v: 1, ...next, set_at: new Date().toISOString(), by: { session: process.env.WAYPOST_SESSION_ID || null }, gate: weakens ? { harness: gate ? gate.harness : null, answer } : null }, null, 2) + "\n");
+  } catch (e) { fail(`capacity --stall: could not write the setting: ${e.message}`); }
+  try { appendCleanLog(host, JSON.stringify({ v: 1, kind: "stall-setting", at: new Date().toISOString(), host, session: process.env.WAYPOST_SESSION_ID || null, from: cur, to: next, gated: weakens, gate: { harness: gate ? gate.harness : null, via: gate ? gate.via : null, tty: Boolean(process.stdin.isTTY), answer } })); } catch (e) { process.stderr.write(`waypost capacity --stall: log not written: ${e.message}\n`); }
+  if (json) process.stdout.write(JSON.stringify({ ok: true, stall: next }, null, 2) + "\n");
+  else process.stdout.write(`stall watchdog set to ${next.off ? "off" : spec}\n`);
 }
 
 function holderSummary(h) {

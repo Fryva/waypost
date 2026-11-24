@@ -1,11 +1,15 @@
 // Waypost CLI: run.
-import { ensureMachineStateDir, stateWriteHint } from "../../scripts/lib.mjs";
+import { askYesNo, ensureMachineStateDir, stateWriteHint } from "../../scripts/lib.mjs";
 import { autoCleanup } from "./auto-clean.mjs";
-import { INHERITED_HARNESS, INHERITED_PROC, INHERITED_SESSION_ID, SCRIPT_URL, fail, flag, opt, splitAtTerminator } from "./core.mjs";
+import { INHERITED_HARNESS, INHERITED_PROC, INHERITED_SESSION_ID, ROOT, SCRIPT_URL, fail, flag, opt, projectRoot, splitAtTerminator } from "./core.mjs";
+import { appendCleanLog } from "./remove.mjs";
 import { EX_TEMPFAIL, REASON_PRINT_MS, WAIT_POLL_MS, claimSlot, delay, parseDuration, recordAuthority, recordJob, shellQuote, signalNumber, slotWhere, slotsDir } from "./slots.mjs";
+import { DEFAULT_STALL_MS, SAMPLE_MS, Watch, diagnostics, killJob, redact, sample, scopeOf, treeLines } from "../../scripts/watchdog.mjs";
+import { readStallSetting, writeStallRecord } from "../../scripts/stall-record.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants as fsConstants, readFileSync, statSync, writeFileSync } from "node:fs";
-import { constants as osConstants, setPriority } from "node:os";
+import { performance } from "node:perf_hooks";
+import { constants as osConstants, platform as osPlatform, setPriority } from "node:os";
 import { join } from "node:path";
 
 // Lowers waypost's own priority first, so the command and everything it
@@ -36,7 +40,60 @@ function onPath(cmd, env) {
   return (env.PATH || "").split(":").some((dir) => dir && isExec(join(dir, cmd)));
 }
 
-async function runHeavy(argv, claim, where, mods) {
+// The watchdog loop (ADR "A heavy job that stops using CPU is killed…"). One
+// sample per interval, asynchronous, never reading the job's stdio. Resolves
+// with { cause, survivors } once it has killed the job, or null when stopped.
+async function watchJob(child, claim, opts, mods, state) {
+  const host = mods.presence.hostSlug();
+  const command = redact(opts.command || "");
+  const sampleMs = Math.min(SAMPLE_MS, Math.max(1000, Math.floor(opts.stallMs / 3)));
+  const w = new Watch({ stallMs: opts.stallMs, sampleMs });
+  const t0 = performance.now();
+  const watching = opts.stallMs != null && osPlatform() !== "win32";
+  let scope = null, procs = [], failures = 0, everOk = false, said = false, record = null, lastRec = null;
+  if (opts.stallMs != null && !watching) process.stderr.write("waypost run --heavy: not watched for stalls on this platform (no process table); --max-time still applies\n");
+  const note = (cause, extra = []) => {
+    const lines = [`waypost run --heavy: job ${cause === "overrun" ? "OVERRAN --max-time" : `STALLED — no CPU, output or new process for ${Math.round(opts.stallMs / 1000)} s`}${opts.onStall === "kill" ? "; killed (exit 124)" : "; left running (--on-stall report)"}`,
+      `  command: ${command}`, ...(procs.length ? ["  idle processes:", ...treeLines(procs, 5).map((l) => `    ${l}`)] : []), ...extra,
+      cause === "overrun" ? "  rule: report the overrun to the owner; it is not a hang to fix."
+        : "  rule: do not rerun the same command outside waypost; find why it hangs (full diagnostics: record below).",
+      ...(record ? [`  record: ${record}`] : [])];
+    return lines.slice(0, 20).join("\n") + "\n";
+  };
+  for (;;) {
+    await new Promise((r) => setTimeout(r, sampleMs).unref());
+    if (state.stopped) return null;
+    let cause = null;
+    if (opts.maxMs != null && performance.now() - t0 >= opts.maxMs) cause = "overrun";
+    if (watching && !cause) {
+      if (!scope && osPlatform() === "linux" && state.scoped) scope = await scopeOf(child.pid);
+      const s = await sample(child.pid, scope);
+      if (s.ok) { everOk = true; failures = 0; procs = s.procs; } else failures++;
+      if (!everOk && failures >= 3 && !said) { said = true; process.stderr.write("waypost run --heavy: not watched for stalls (no usable process table); --max-time still applies\n"); }
+      const v = w.feed(everOk || s.ok ? s : { ok: false }, performance.now());
+      if (state.reported && s.ok && v.recent && !v.idle) { try { writeStallRecord(host, claim.id, { ...lastRec, resumed: true, resumed_at: new Date().toISOString() }); } catch {} state.reported = false; record = null; }
+      if (v.idle && !state.reported) cause = "stalled";
+    }
+    if (!cause) continue;
+    if (cause === "overrun" && watching) { const s = await sample(child.pid, scope); if (s.ok) procs = s.procs; }
+    if (state.stopped) return null;
+    const id = claim.id;
+    const rec = { cause, command, stall_ms: opts.stallMs, on_stall: opts.onStall, session: process.env.WAYPOST_SESSION_ID || null, harness: process.env.WAYPOST_HARNESS || null, host, switches: opts.switches || null, tree: treeLines(procs, 30) };
+    try {
+      record = writeStallRecord(host, id, rec);
+      writeFileSync(record.replace(/\.json$/, ".txt"), `${command}\n\n${await diagnostics(procs)}`, { mode: 0o600 });
+    } catch (e) { process.stderr.write(`waypost run --heavy: stall record not written: ${e.message}\n`); }
+    if (state.stopped) return null;
+    if (opts.onStall === "report" && cause === "stalled") { state.reported = true; lastRec = rec; process.stderr.write(note(cause)); w.rebase(); continue; }
+    state.killing = true;
+    const set = procs.map((p) => ({ pid: p.pid, key: p.key }));
+    const { survivors } = await killJob(child.pid, set, scope);
+    try { writeStallRecord(host, id, { ...rec, survivors }); } catch {}
+    return { cause, survivors, block: note(cause, survivors.length ? [`  survivors (not gone after SIGKILL): ${survivors.map((x) => `${x.pid} state ${x.state}`).join(", ")}`] : []) };
+  }
+}
+
+async function runHeavy(argv, claim, where, mods, opts = { stallMs: null, maxMs: null, onStall: "kill" }) {
   try { setPriority(osConstants.priority.PRIORITY_BELOW_NORMAL); }
   catch { /* best-effort: a restricted sandbox must not block the run */ }
   // Linux: if memory runs out anyway, the kernel's OOM killer takes this job
@@ -80,6 +137,7 @@ async function runHeavy(argv, claim, where, mods) {
   // does not take the job it runs inside for one beside it (liveHeavyJobs).
   childEnv.WAYPOST_HEAVY_SLOT = [childEnv.WAYPOST_HEAVY_SLOT, claim.id].filter(Boolean).join(",");
 
+  let scoped = false;
   let [cmd, ...cmdArgs] = argv;
   const useShell = process.platform === "win32" && /\.(cmd|bat)$/i.test(cmd);
   // Linux under a systemd user manager: the job gets a scope of its own. The
@@ -92,6 +150,7 @@ async function runHeavy(argv, claim, where, mods) {
   if (process.platform === "linux" && onPath(cmd, childEnv) && ownScopeAvailable(childEnv)) {
     cmdArgs = ["--user", "--scope", "--quiet", "--collect", "--", cmd, ...cmdArgs];
     cmd = "systemd-run";
+    scoped = true;
   }
 
   // A signal THIS wrapper itself caught — set the moment it arrives, so a
@@ -107,20 +166,31 @@ async function runHeavy(argv, claim, where, mods) {
   process.on("SIGTERM", onSigterm);
 
   let spawnFailed = false;
+  let killed = null;
   let code = null;
   let signal = null;
   try {
     child = spawn(cmd, cmdArgs, { stdio: "inherit", shell: useShell, env: childEnv });
     restoreAdj();
     if (child.pid) recordJob(claim.file, child.pid, mods.presence);
-    [code, signal] = await new Promise((res) => {
-      child.on("exit", (c, s) => res([c, s]));
+    const state = { stopped: false, reported: false, scoped };
+    const exited = new Promise((res) => {
+      child.on("exit", (c, s) => { if (!state.killing) state.stopped = true; res([c, s]); });
       child.on("error", (e) => {
         spawnFailed = true;
         process.stderr.write(`waypost run --heavy: ${e.message}\n`);
         res([127, null]);
       });
     });
+    const watched = child.pid && (opts.stallMs != null || opts.maxMs != null)
+      ? watchJob(child, claim, opts, mods, state).catch((e) => { process.stderr.write(`waypost run --heavy: watchdog failed: ${e.message}\n`); return null; }) : null;
+    const first = await Promise.race([exited, ...(watched ? [watched.then((k) => (k ? { killed: k } : new Promise(() => {})))] : [])]);
+    // The job's own exit can arrive while the watchdog is still killing it:
+    // that run is a kill, so wait for the sequence to finish.
+    const k = first && first.killed ? first.killed : state.killing && watched ? await watched : null;
+    state.stopped = true;
+    if (k) { killed = k; code = 124; }
+    else [code, signal] = first;
   } catch (e) {
     restoreAdj();
     spawnFailed = true;
@@ -135,12 +205,12 @@ async function runHeavy(argv, claim, where, mods) {
   process.removeListener("SIGINT", onSigint);
   process.removeListener("SIGTERM", onSigterm);
 
-  const status = signal ? 128 + signalNumber(signal) : (code == null ? 1 : code);
+  const status = killed ? (interrupted === "SIGINT" ? 130 : 124) : signal ? 128 + signalNumber(signal) : (code == null ? 1 : code);
   process.exitCode = status;
 
   try {
     await autoCleanup({
-      claim, where, ended: { status, signal, interrupted, spawnFailed },
+      claim, where, ended: { status, signal, interrupted: interrupted || (killed ? "stall" : null), spawnFailed },
       capacity: mods.capacity, presence: mods.presence,
     });
   } catch (e) {
@@ -149,6 +219,8 @@ async function runHeavy(argv, claim, where, mods) {
     claim.release();
   }
   process.exitCode = status;
+  // A killed job may leave a survivor that would keep Node alive.
+  if (killed) { if (killed.block) process.stderr.write(killed.block); process.exit(status); }
 }
 
 // waypost run --heavy [--wait <Ns|Nm>] [--beside-agents] -- <argv…>. No wait: refuse at once,
@@ -156,6 +228,52 @@ async function runHeavy(argv, claim, where, mods) {
 // retries every 5 seconds until the deadline, repeating the reason every 30.
 // How long a disk refusal waits for the deleter of what its own cleanup renamed.
 const DELETER_GRACE_MS = 30000;
+
+// --stall <dur>|off, --on-stall kill|report, --max-time <dur>. The standing
+// value is the owner's (`capacity --stall`); a switch that weakens the watchdog
+// (off, report, a longer window) is the owner's too: refused under a harness
+// and without a terminal, asked y/N in the owner's own terminal (Decision 9).
+async function watchOptions(args, argv, presence) {
+  const host = presence.hostSlug();
+  const standing = readStallSetting(host);
+  const base = standing && standing.off ? null : standing && standing.stall_ms ? standing.stall_ms : DEFAULT_STALL_MS;
+  const out = { stallMs: base, maxMs: null, onStall: "kill", command: argv.map(shellQuote).join(" "), switches: null };
+  const stallSpec = opt(args, "--stall"), onSpec = opt(args, "--on-stall"), maxSpec = opt(args, "--max-time");
+  if (maxSpec != null) {
+    out.maxMs = parseDuration(maxSpec);
+    if (out.maxMs == null) return { refused: `--max-time expects <N>s or <N>m, got "${maxSpec}"` };
+  }
+  const weakens = [];
+  if (stallSpec != null) {
+    if (stallSpec === "off") { out.stallMs = null; weakens.push("--stall off"); }
+    else {
+      const ms = parseDuration(stallSpec);
+      if (ms == null || ms < 6000) return { refused: `--stall expects off or <N>s/<N>m of at least 6s, got "${stallSpec}"` };
+      if (base == null || ms > base) weakens.push(`--stall ${stallSpec}`);
+      out.stallMs = ms;
+    }
+  }
+  if (onSpec != null) {
+    if (onSpec !== "kill" && onSpec !== "report") return { refused: `--on-stall expects kill or report, got "${onSpec}"` };
+    if (onSpec === "report") weakens.push("--on-stall report");
+    out.onStall = onSpec;
+  }
+  if (!weakens.length) return out;
+  let gate = null, err = null;
+  try {
+    const agents = await import(SCRIPT_URL("agents"));
+    gate = agents.gateCheck({ env: process.env, dirs: [join(ROOT, "harnesses"), join(projectRoot(), ".waypost", "harnesses")] });
+  } catch (e) { err = e.message; }
+  const what = weakens.join(" ");
+  if (gate && gate.harness) return { refused: `${what}: a harness (${gate.harness}) is running — only the owner, in their own terminal, may weaken the stall watchdog` };
+  if (err) return { refused: `${what}: could not confirm whether a harness is running — refused (${err})` };
+  if (!process.stdin.isTTY) return { refused: `${what}: no interactive terminal — only the owner, in their own terminal, may weaken the stall watchdog` };
+  const answer = await askYesNo(`Weaken the stall watchdog for this run (${what})? [y/N] `, { timeoutMs: 60000 });
+  try { appendCleanLog(host, JSON.stringify({ v: 1, kind: "stall-switch", at: new Date().toISOString(), host, session: process.env.WAYPOST_SESSION_ID || null, switches: weakens, answer: Boolean(answer), gate: { harness: gate ? gate.harness : null, via: gate ? gate.via : null, tty: true } })); } catch { /* log is best-effort */ }
+  if (!answer) return { refused: `${what}: not confirmed` };
+  out.switches = { weakened: weakens, answered: true, gate: { harness: gate ? gate.harness : null, via: gate ? gate.via : null } };
+  return out;
+}
 
 async function handleRun(args) {
   if (!flag(args, "--heavy")) fail('run: only "run --heavy -- <argv…>" is supported (see `waypost help`)');
@@ -175,6 +293,9 @@ async function handleRun(args) {
     presence = await import(SCRIPT_URL("presence"));
   } catch (e) { fail(`run --heavy: ${e.message}`); }
 
+  const watch = await watchOptions(args, argv, presence);
+  if (watch.refused) { process.stderr.write(`waypost run --heavy: ${watch.refused}\n`); process.exitCode = 2; return; }
+
   const dir = slotsDir(presence);
   try { ensureMachineStateDir(dir); } catch (e) { fail(`run --heavy: ${stateWriteHint(dir, e)}`); }
   const besideAgents = flag(args, "--beside-agents");
@@ -192,7 +313,7 @@ async function handleRun(args) {
     const claim = await claimSlot(dir, argv, capacity, presence, where, { agents: true, beside: besideAgents });
     if (claim.ok) {
       recordAuthority(claim.file, capacity);
-      await runHeavy(argv, claim, where, { capacity, presence });
+      await runHeavy(argv, claim, where, { capacity, presence }, watch);
       return;
     }
     // Refused for disk: run the automatic cleanup once, with no slot held,

@@ -4,6 +4,7 @@ import { acquireLock, releaseLock } from "../../scripts/machine-lock.mjs";
 import { bootAuthority, warnIfProbed } from "./core.mjs";
 import { hostId } from "../../scripts/presence-host.mjs";
 import { peerLine, readPeers } from "../../scripts/heavy-jobs.mjs";
+import { sweepStallRecords } from "../../scripts/stall-record.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { hostname, constants as osConstants, uptime as osUptime } from "node:os";
@@ -118,6 +119,7 @@ async function claimSlot(dir, argv, capacity, presence, where = null, { agents =
   try {
     const holders = capacity.readHolders({ dir, dirs: legacySlotsDirs(presence), authority: bootAuthority(capacity) });
     for (const rec of holders.stale) { try { unlinkSync(rec.file); } catch {} }
+    sweepStallRecords(presence.hostSlug());
     let besideNamed = null;
     if (agents) {
       const peers = readPeers({ authority: bootAuthority(capacity) });

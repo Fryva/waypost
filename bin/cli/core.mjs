@@ -113,7 +113,7 @@ function readConfig() {
 // boolean flag was written before it.
 const VALUED = new Set(["--harness", "--layout", "--lang", "--only", "--id",
   "--budget", "--project", "--since", "--for", "--kind", "--limit", "--message",
-  "--story", "--merge", "--session", "--provider", "--os", "--older-than", "--wait", "--release", "--reason", "--self-install"]);
+  "--story", "--merge", "--session", "--provider", "--os", "--older-than", "--wait", "--stall", "--on-stall", "--max-time", "--release", "--reason", "--self-install"]);
 
 // The literal `--` stops flag parsing, same as most POSIX CLIs: everything
 // after it is positional even if it is spelled like a flag (`waypost search --

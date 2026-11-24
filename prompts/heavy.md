@@ -38,6 +38,17 @@ this is not scoped to the current project.
    it, runs with stdio inherited, and releases the slot on exit — whatever
    the exit code.
 
+   A job that stops using CPU, writing output and starting processes for 5
+   minutes is killed (exit **124**), and a block on stderr names the command
+   and what was idle. **On 124, read that block** (a command can return 124
+   on its own; without the block it is the command's code). Do not rerun the
+   same command outside waypost: find why it hangs (diagnostics path in the
+   block, `waypost capacity` lists the last 24 h). `--max-time <Nm>` kills
+   after a duration as "overrun": report that, it is not a hang. `--stall off`,
+   `--on-stall report` and a longer `--stall` are the owner's call, refused
+   to an agent. Do not poll a running job: use the harness's completion
+   notice, or `waypost capacity` where it has none.
+
 3. **Long work goes in the harness's background mode.** A heavy job can run
    well past a tool call's own timeout (Claude Code's shell tool, for
    example, times out after about two minutes by default). Start it in the

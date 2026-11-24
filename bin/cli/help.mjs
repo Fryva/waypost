@@ -189,6 +189,10 @@ PROCEDURES
                            reason and the retry command); refused beside
                            live waypost team peers too, unless the owner
                            passes [--beside-agents]
+                           [--stall <dur>|off] [--on-stall kill|report]
+                           [--max-time <dur>]: a job idle for --stall (5m)
+                           is killed, exit 124
+  capacity --stall <dur>|off  the owner's standing stall window
 
 HARNESS-AGNOSTIC
   No hooks, no status line, no slash commands: the CLI is the interface, and

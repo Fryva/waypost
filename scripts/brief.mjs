@@ -22,6 +22,7 @@ import { sessionId } from "./sessions.mjs";
 import { formatLimit, formatOutcome } from "./cleanup.mjs";
 import { teamOrientation } from "./team-diagnostics.mjs";
 import { liveHeavyJobs, heavyJobLine } from "./heavy-jobs.mjs";
+import { latestStallLine } from "./stall-record.mjs";
 
 export async function brief(cfg, opts = {}) {
   const facts = await gatherVaultFacts(cfg, opts);
@@ -33,7 +34,13 @@ export async function brief(cfg, opts = {}) {
   if (changes) facts.vault_changes = changes.facts;
   const heavy = (opts.heavyJobs || liveHeavyJobs)();
   if (heavy.length) facts.heavy_jobs = heavy.map((h) => ({ id: h.id, command: h.command, host: h.host, since: h.started_at }));
-  return { facts, text: (opts.full ? full : condense(full)) + others(cfg, opts) + heavyLine(heavy) + (changes ? changes.text : "") + teams.text + cleanupLine(opts.full) };
+  return { facts, text: (opts.full ? full : condense(full)) + others(cfg, opts) + heavyLine(heavy) + stallBriefLine() + (changes ? changes.text : "") + teams.text + cleanupLine(opts.full) };
+}
+
+// The last heavy job the watchdog killed in the past 24 h (ADR "A heavy job
+// that stops using CPU is killed…"). Silent when there is none.
+function stallBriefLine() {
+  try { const l = latestStallLine(hostSlug()); return l ? `\nheavy job killed by the watchdog: ${l} (waypost capacity)\n` : ""; } catch { return ""; }
 }
 
 // A live heavy job on this machine (ADR "Memory for heavy work"): the one
