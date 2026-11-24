@@ -30,11 +30,11 @@ plan_updated_at: null
 
 ## Description
 
-A hung test or build run through `waypost run --heavy` waits forever: the harness never learns it is stuck and the job keeps its machine-wide slot. Implements the watchdog decided in [the ADR](../../../adr/a-heavy-job-that-stops-using-cpu-is-killed-with-its-diagnostics-and-the-agent-is-told.md) (proposed). `waypost ready` holds the story back until the ADR is accepted, through the spec.
+A hung test or build run through `waypost run --heavy` waits forever: the harness never learns it is stuck and the job keeps its machine-wide slot. Implements the watchdog decided in [the ADR](../../../adr/a-heavy-job-that-stops-using-cpu-is-killed-with-its-diagnostics-and-the-agent-is-told.md) (accepted 2026-11-24). `waypost ready` still holds the story back until the spec is active.
 
 ## Decomposition
 
-- [ ] Verification: record fd 1/2 per harness, measure the idle rate and mtime behaviour on macOS and Linux; fix the default `--stall` and rate, or fall back to `report`
+- [ ] Verification: record fd 1/2 per harness, measure the idle rate and mtime behaviour on macOS and Linux; confirm the default `--stall` and rate; failures are fixed by data or an amendment, the default stays `kill`
 - [ ] Sampler (async, timeout): Linux scope `cpu.stat` or `/proc` deltas, macOS `ps` deltas, output `fstat` size/mtime; unknown on failure; monotonic clock; fail open without a process table
 - [ ] Kill by the sampled set and the scope, no detach; SIGSTOP and re-list; bounded wait; explicit exit 124; skip automatic cleanup after a stall
 - [ ] Stall record store outside the slot table (0600, 24 h sweep); show in `capacity`, `brief`, `status`
@@ -51,7 +51,7 @@ A hung test or build run through `waypost run --heavy` waits forever: the harnes
 - [ ] An idle tree is killed, the slot is freed, exit 124, automatic cleanup skipped
 - [ ] A harness-style kill (SIGKILL to the wrapper's process group; SIGTERM then SIGKILL 50 ms later) leaves no process of the job running and the slot free, on macOS and Linux
 - [ ] A quiet CPU-busy command, a tree of sub-second children, and a job with idle CPU but changing stdout (file or pipe) are not killed within 2x `--stall`
-- [ ] A job that only starts a short child every few seconds (100 ms of CPU every 5 s) is not marked stalled on macOS, or on Linux without a scope
+- [ ] A job whose node parent starts a 100 ms child every 5 s from a timer (no `sleep` child) is not marked stalled on macOS, or on Linux without a scope; a hung `cargo test` is killed with 124 on macOS and Linux
 - [ ] `--max-time 1m` kills a CPU-busy job after about a minute as "overrun" (exit 124); without it duration never kills
 - [ ] A failed sample is not idle; without a process table the run says "not watched" once and is never killed
 - [ ] A sample gap restarts the count; a stopped tree is not stalled; state R is busy
