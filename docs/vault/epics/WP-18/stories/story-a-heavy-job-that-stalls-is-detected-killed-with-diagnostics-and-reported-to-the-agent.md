@@ -51,6 +51,7 @@ A hung test or build run through `waypost run --heavy` waits forever: the harnes
 - [ ] An idle tree is killed, the slot is freed, exit 124, automatic cleanup skipped
 - [ ] A harness-style kill (SIGKILL to the wrapper's process group; SIGTERM then SIGKILL 50 ms later) leaves no process of the job running and the slot free, on macOS and Linux
 - [ ] A quiet CPU-busy command, a tree of sub-second children, and a job with idle CPU but changing stdout (file or pipe) are not killed within 2x `--stall`
+- [ ] A job that only starts a short child every few seconds (100 ms of CPU every 5 s) is not marked stalled on macOS, or on Linux without a scope
 - [ ] `--max-time 1m` kills a CPU-busy job after about a minute as "overrun" (exit 124); without it duration never kills
 - [ ] A failed sample is not idle; without a process table the run says "not watched" once and is never killed
 - [ ] A sample gap restarts the count; a stopped tree is not stalled; state R is busy
