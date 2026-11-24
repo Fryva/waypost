@@ -106,6 +106,35 @@ Open question for the owner: no concrete hang incident (which tool, how long) is
 
 Record what fd 1 and 2 are per harness and mode (Claude Code foreground/background, Codex exec/unified exec, OpenCode), and mtime behaviour of pipes and ttys on Linux. Measure the idle rate on macOS and a Linux VM for: a hung node test, a hung JVM/Gradle test, a Gradle client in a quiet phase, `xcodebuild test` waiting for a simulator, docker CLI during a long RUN, `claude -p` awaiting a long answer, cargo waiting on a file lock, a build under nice on a loaded machine, and one 100 ms child every 5 s on macOS (`ps` shows no CPU of exited children). Acceptance requires, for each case, that its quietest legitimate 2x`--stall` window stays above the chosen rate or shows output, or is covered by a `watch.helpers` entry. A case that cannot be told from a hang makes `--on-stall report` the default (for it, or overall). Also confirm `ps -A` works under a Codex macOS sandbox, and how Claude Code and OpenCode kill a timed-out call.
 
+## Verification results
+
+**2026-11-24. Partial: the cases below are measured, the rest are open. macOS: Darwin 27.2, machine under load ~40, 15 s samples over 3 min.**
+
+| Case | Result |
+|---|---|
+| Hung node (`setTimeout(()=>{},1e9)`; listening server + `new Promise(()=>{})`) | +10 ms CPU in 3 min (3 ms/min), one 10 ms tick in 12 steps, state S. "No growth over 5 min" would often be false; a rate threshold (tens of ms/min) classifies it as idle. |
+| 100 ms busy child every 5 s (churn) | True CPU about 3.5 s over 3 min; the sampler saw 110 ms (about 3%), states S/R. Per-process CPU alone puts it at 37 ms/min, near a hung node; a rate threshold cannot separate them safely. Exited children's CPU is invisible to `ps`. |
+| CPU-busy job under `nice -n 10` at load 40 | 159 s CPU in 180 s (53 s/min), state R: not starved, never idle. |
+| fd 1/2 in Claude Code foreground | regular files; fd 0 is `/dev/null` (character device). |
+| FIFO (shell pipe) | mtime moves on every write; size shows only unread bytes. |
+| Node-spawned stdio pipe | a unix socket: `mtime` stays 0, no output signal. |
+
+**Linux (Debian 13.6 arm64 VM under Parallels, kernel 6.12, cgroup v2, root, system `systemd-run --scope`; 4 cores, load ~1; 15 s samples over 3 min):**
+
+| Case | Result |
+|---|---|
+| Hung node (timer; server + `new Promise`) | scope `cpu.stat`: +9..10 ms in 3 min (3 ms/min), one increasing step in 12; `/proc` per-process: 0..10 ms. Same as macOS. |
+| Churn (100 ms child every 5 s) | scope `cpu.stat`: **3844 ms** (true about 3.5 s), increasing in 12 of 12 steps (1281 ms/min); `/proc` per-process: 10 ms, 14 distinct pids. The scope counter sees what `/proc` and macOS `ps` cannot. |
+| Busy under `nice -n 10` | 180.5 s in 180 s, state R. |
+| Output signal | FIFO mtime moves on every write (as on macOS). |
+| `cgroup.kill` on a scope | 2 processes before, 0 after 1.5 s. |
+
+Consequences for the decision: the Linux scope counter separates the churn case from a hang by three orders of magnitude, so on Linux a scope is required for the CPU signal (the `/proc` fallback has the macOS weakness and needs the new-process rule). Untested: `--user` scope as an unprivileged user (permission to write `cgroup.kill` in a delegated cgroup), cgroup v1, kernels before 5.14.
+
+Consequences for the decision (macOS and general): (1) the CPU rate must be a rate over a window, not "no growth"; (2) on macOS a rate alone cannot protect the churn case, so **a new process started within the window counts as progress** (to be added to the signal and tested), and output mtime covers files and FIFOs but not sockets; (3) state R stays "busy".
+
+**Not measured, still blocking acceptance:** JVM/Gradle (no JDK on the Mac or the Linux guest), `xcodebuild test`, docker (absent), `claude -p`, cargo file-lock wait, tty mtime, an unprivileged `--user` scope, and fd types for Codex and OpenCode.
+
 ## Review history
 
 - Revision 1 critic: revise (signal undefined, out-of-tree work, clocks, kill method, record erased by release).
