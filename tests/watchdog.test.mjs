@@ -68,7 +68,7 @@ test("stall record: 0600, live for 24 h, swept after", () => {
   const prev = process.env.HOME; process.env.HOME = home;
   try {
     const file = writeStallRecord("h", "id1", { cause: "stalled", command: "sleep 1" });
-    assert.equal(statSync(file).mode & 0o777, 0o600);
+    if (process.platform !== "win32") assert.equal(statSync(file).mode & 0o777, 0o600); // no mode bits on Windows
     assert.equal(readStallRecords("h").length, 1);
     assert.equal(readStallRecords("h", Date.now() + 25 * 3600_000).length, 0);
     sweepStallRecords("h", Date.now() + 25 * 3600_000);
