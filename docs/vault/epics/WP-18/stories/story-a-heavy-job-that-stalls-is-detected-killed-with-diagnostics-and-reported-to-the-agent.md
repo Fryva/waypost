@@ -7,7 +7,7 @@ status: done
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-11-24
-updated: 2026-11-24
+updated: 2026-11-25
 external_refs: {}
 tags: []
 code_refs: ["bin/cli/run.mjs", "scripts/watchdog.mjs", "scripts/stall-record.mjs", "tests/watchdog.test.mjs"]
@@ -64,9 +64,9 @@ A hung test or build run through `waypost run --heavy` waits forever: the harnes
 
 ## Final Summary
 
-Implemented in c658345 (`scripts/watchdog.mjs`, `scripts/stall-record.mjs`, wiring in `bin/cli/run.mjs`, `capacity --stall`, `capacity`/`brief`/`status` lines, `prompts/heavy.md`). Checked on macOS only, with `tests/watchdog.test.mjs` (14 tests): a hung `sleep` is killed (124), a child that ignores SIGTERM and lost its parent is killed, a CPU-busy job and a job writing to a file are not, `--max-time` kills as overrun, a harness cannot weaken the watchdog.
+Implemented in c658345 (`scripts/watchdog.mjs`, `scripts/stall-record.mjs`, wiring in `bin/cli/run.mjs`, `capacity --stall`, `capacity`/`brief`/`status` lines, `prompts/heavy.md`). Checked on macOS and, from 2026-11-25, on Linux (Debian 13.6 aarch64 VM; see below), with `tests/watchdog.test.mjs` (14 tests): a hung `sleep` is killed (124), a child that ignores SIGTERM and lost its parent is killed, a CPU-busy job and a job writing to a file are not, `--max-time` kills as overrun, a harness cannot weaken the watchdog.
 
-Closed at the owner's request with these acceptance items **not met** (left unchecked): the harness-style group kill (AC3), the timer-driven parent and a hung `cargo test` (AC5), "not watched" once (AC7), no cgroup write without a user manager and the double-forked child with a scope (AC9, Linux), the `lsof` timeout and the process-tree format (AC11), survivor naming (AC13), the Windows VM check (AC14). Linux was not run. Spec contract 21 (`watch.helpers`) is not implemented. Follow-up needed: a Linux VM pass, a Windows pass, the measurements listed in the ADR's Verification section.
+Closed at the owner's request with these acceptance items **not met** (left unchecked): the harness-style group kill (AC3), the timer-driven parent and a hung `cargo test` (AC5), "not watched" once (AC7), no cgroup write without a user manager and the double-forked child with a scope (AC9, Linux), the `lsof` timeout and the process-tree format (AC11), survivor naming (AC13), the Windows VM check (AC14). Linux pass of 2026-11-25 (Parallels VM, kernel with cgroup v2): all 14 tests of `tests/watchdog.test.mjs` pass as root without a user manager (no scope, `/proc` sampling); with `loginctl enable-linger` and a user scope, a hung job with a `setsid` double-forked child that ignores SIGTERM is killed (124) and no process is left. That run found a defect: scope members were not in the live set, so the escapee survived and the record said `survivors: []`; fixed in ecfc5de. Still unchecked on Linux: a hung `cargo test`, AC3, AC7, AC11, AC13, and AC9's "double-forked *busy* child keeps the job alive" half; no regression test for the scope case (needs a user systemd session). Spec contract 21 (`watch.helpers`) is not implemented. Follow-up needed: the Linux items above, a Windows pass, the measurements listed in the ADR's Verification section.
 
 ## Technical Notes
 
@@ -82,4 +82,4 @@ No stdio interception (pipe breaks colours/buffering, no pty without a dependenc
 
 ---
 
-*Last updated: 2026-11-24*
+*Last updated: 2026-11-25*
