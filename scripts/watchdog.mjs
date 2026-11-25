@@ -217,6 +217,9 @@ export async function killJob(jobPid, set, scope, { grace = TERM_GRACE_MS, waitG
       grew = false;
       for (const p of table.values()) if (!known.has(p.pid) && live.has(p.ppid)) { known.set(p.pid, p.key); live.add(p.pid); grew = true; }
     }
+    // Members of the job's own scope are the job's whatever their parent: a
+    // setsid double fork never shows up as a descendant of the root.
+    if (scope) for (const pid of await scopePids(scope)) live.add(pid);
     lastLive = [...live];
     return lastLive;
   };
