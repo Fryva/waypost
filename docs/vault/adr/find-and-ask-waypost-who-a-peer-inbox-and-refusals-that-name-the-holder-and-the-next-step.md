@@ -769,6 +769,29 @@ on a mount revises this ADR.
   notice after its list; the inbox reader imported before the exit hook;
   notice cost on SMB; `safe.directory` in the Windows check; References
   corrected.
+- 2026-11-27, revision 7 → targeted critic: needs revision (small), no
+  blockers; D-3, `NO_NOTICE` strip, relative `gitdir`, one-shot fields,
+  `mv`/`locked`, References and most minors closed. Should fix: a bare `--`
+  is likely eaten by PowerShell when `waypost` is the npm `.ps1` shim
+  (npm/cli#7375), so every printed `ask … -- "…"` line would be refused —
+  carry the text in a valued flag (`-m`) or print `'--'`, and check through
+  the npm-installed `waypost` on Windows; the "safe" bare set is not
+  shell-neutral (zsh expands a leading `=`; PowerShell splats a leading `@`,
+  splits on `,`, `--%` stops parsing) and a leading `-` is read by
+  `asksHelp`/`sessionIdFlag` in `bin/waypost.mjs` before `inbox.mjs` —
+  bare only for `^[A-Za-z0-9._/][A-Za-z0-9._/+-]*$`, `./` before a leading
+  `-`; inbox budgets still do not follow (20 × 3 fields × 300 characters >
+  8 KiB, bytes vs characters, `sender.*` untruncated, DEL/C1/Cf grow up to
+  6× on screen) — a running byte budget on escaped output; Codex team peers
+  do get a read-only shell and the lead's `WAYPOST_SESSION_ID`
+  (`team-transport.mjs` `processPeer`), so "never run `waypost`" is wrong —
+  strip the id from the peer env or restate. Minors: test the lines through
+  `bin/waypost.mjs`; global `--id` and `--help` before the own grammar;
+  missing `safe.directory` moves coordination to `<vault>/.projectstore`,
+  not just unknown places; `worktree add --relative-paths` writes the
+  extension too; "any character §3 escapes", not only control characters;
+  no cmd.exe form; NFC/NFD in `sameLease`; an unparsable `at`; a long
+  observation gap under D-3 (open).
 
 ## References
 
