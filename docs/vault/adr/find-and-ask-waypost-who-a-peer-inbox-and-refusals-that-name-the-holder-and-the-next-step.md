@@ -12,7 +12,7 @@ superseded_by: null
 review_status: pending
 reviewed_at: null
 drafted_by: {"harness":"claude","provider":null,"date":"2026-11-21"}
-code_refs: ["scripts/commit.mjs", "scripts/presence.mjs", "scripts/presence-checkout.mjs", "scripts/presence-liveness.mjs", "scripts/presence-storage.mjs", "scripts/sessions.mjs", "scripts/lib-session-identity.mjs", "scripts/agents-detection.mjs", "scripts/team-mcp.mjs", "scripts/team-host.mjs", "bin/cli/handoff-process.mjs", "scripts/lib-atomic-write.mjs", "bin/waypost.mjs", "bin/cli/core.mjs", "docs/cli-reference.md", "tests/commits.test.mjs", "tests/presence.test.mjs", "tests/harness.test.mjs", "bin/cli/who.mjs (planned)", "bin/cli/inbox.mjs (planned)", "tests/who.test.mjs (planned)", "tests/inbox.test.mjs (planned)"]
+code_refs: ["scripts/commit.mjs", "scripts/lib.mjs", "scripts/presence.mjs", "scripts/presence-checkout.mjs", "scripts/presence-liveness.mjs", "scripts/presence-storage.mjs", "scripts/sessions.mjs", "scripts/lib-session-identity.mjs", "scripts/agents-detection.mjs", "scripts/team-mcp.mjs", "scripts/team-host.mjs", "scripts/lib-atomic-write.mjs", "bin/waypost.mjs", "bin/cli/core.mjs", "bin/cli/run.mjs", "bin/cli/handoff-process.mjs", "bin/cli/handoff-prepare.mjs", "skills/waypost-commit/SKILL.md", "docs/cli-reference.md", "tests/commits.test.mjs", "tests/presence.test.mjs", "tests/harness.test.mjs", "bin/cli/who.mjs (planned)", "bin/cli/inbox.mjs (planned)", "tests/who.test.mjs (planned)", "tests/inbox.test.mjs (planned)"]
 related: "ADR-0006 (commit protocol), ADR-0007 (presence and leases), ADR-0008 (token budget), ADR-0010 (coordination follows the repository), Session and tree identity (proposed, parked 2026-11-22), Isolate and land (proposed, parked 2026-11-22), the rule-compliance-at-control-points ADR (proposed), the cooperative team inbox (team-mcp); split from the unaccepted 'Who edits what' draft"
 guards: []
 ---
@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revision 4, 2026-11-22; critic pass on revision 4: needs revision; scope set by the owner: finding and asking on today's session ids, no authentication, `--force` unchanged |
+| **Status** | proposed — revision 5, 2026-11-27, after the critic pass on revision 4; scope set by the owner: finding and asking on today's session ids, no authentication, `--force` unchanged |
 | **Date** | 2026-11-21 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0006, ADR-0007, ADR-0008, ADR-0010, Session and tree identity (parked), Isolate and land (parked), rule-compliance ADR, team inbox |
@@ -42,11 +42,15 @@ Fixed in code on the way, without an ADR (all WP-15): a `-- <paths>` commit
 taking the whole shared index and completing another session's merge
 (562b697); a beat under the same id ending a live holder (15eb6fe); tests
 beating into the repository's own coordination directory (d7fce9c); a refused
-commit leaving its paths staged (84f0a7e); a lease without a base, so a vault
-file and a root file of one name collided and case was ignored where the
-filesystem ignores it (a2790f1, `leaseKey`/`sameLease`). Found and not yet
-fixed: leases whose holder has no presence record are never pruned (five such
-leases, 376 h old, in this repository) — a separate story.
+commit leaving its paths staged (84f0a7e); a lease without a base (a2790f1,
+`leaseKey`/`sameLease`). Found and not fixed here, each its own story:
+leases whose holder has no presence record are never pruned (five, 376 h
+old, in this repository); `isLinkedWorktree()` compares a raw root with git's
+canonical path, so a main checkout reached through a symlink, in another
+case, as a submodule or on Windows gets a `-wt` session id (five win32
+commits here) — fixing it changes ids, the owner's call while identity is
+parked; `sharedTree()` and the merge-starter refusal do not see a guest on the
+main checkout, so they will disagree with `who` about it.
 
 **Not decided here** (owner, 2026-11-21/22): Waypost does not authenticate
 sessions — a borrowed id acts as that session, a stated residual; `--force`
@@ -56,99 +60,116 @@ keeps its meaning; session identity and worktree isolation are parked.
 
 - One checkout is reached under several roots: the main checkout on the Mac,
   the same files mounted in the Linux VM (`/media/psf/…`) and Windows, linked
-  worktrees — one coordination directory (`<common dir>/waypost/`, ADR-0010).
-  A presence record carries `project_root` and `common_dir`; for the main
-  checkout `common_dir` is `project_root/.git` under every mount, which is how
-  the main checkout is recognised from any host without a new identity scheme.
-- A session id can be inherited (a Codex or OpenCode run from a Claude Code
-  shell takes the Claude session's id; team peers get the lead's environment)
-  and fragmented (`-wt<hash>` in a linked worktree, harness prefix present or
-  not). Subagents of Claude Code share their parent's id.
-- Codex's default sandbox cannot write `.git`: it leaves no presence and holds
-  no lease.
-- Internal runs of `waypost` (team MCP calls, team host reconcile, handoff
-  drivers) set
-  `WAYPOST_NO_BEAT` and discard stderr.
+  worktrees — one coordination directory, inside the git common dir
+  (ADR-0010). Every record in it is of this repository; what differs is which
+  working tree a record's session is in.
+- A record's `project_root` is a raw string (`WAYPOST_PROJECT_DIR`,
+  `CLAUDE_PROJECT_DIR` or cwd); `common_dir` is git's canonical path. Paths of
+  two origins cannot be compared. Two paths git canonicalises the same way
+  can: `git rev-parse --absolute-git-dir` and `--git-common-dir` are equal in
+  the main working tree (including `--separate-git-dir` and a submodule), and
+  in a linked worktree the git dir is `<common dir>/worktrees/<name>` — a
+  `<name>` the same on every host (verified 2026-11-27 on git 2.54 for main,
+  linked, separate-git-dir, submodule and a symlinked root).
+- A session id can be inherited (a run from another harness's shell; team
+  peers get the lead's environment), fragmented (`-wt`, a harness prefix
+  present or not) and **one-shot**: an id derived from a parent pid
+  (`<harness>-<host>-<ppid>`) changes on the next command. Subagents of Claude
+  Code share their parent's id.
+- Codex's default sandbox cannot write `.git`: no presence, no lease.
+- Internal runs of `waypost` set `WAYPOST_NO_BEAT` and discard stderr.
 
 ## Decision
 
-### 1. `waypost who <path…>`
+### 1. Where a record's session works
 
-Writes nothing to the coordination directory: it does not beat. It persists
-its observations in the machine-local state file `peers` already uses
+Every new presence record and lease records `git_dir` beside `common_dir`,
+from the same `rev-parse` call (`gitCommonDir()` in `scripts/lib.mjs` gains
+`--absolute-git-dir`). From these two paths, both canonical from the writer's
+side, a record's **tree** is:
+
+- `main` when `git_dir == common_dir`;
+- `worktree <name>` when `git_dir` is `<common_dir>/worktrees/<name>`;
+- `unknown` for a record without `git_dir` (an older Waypost) or a moved
+  `coordination_dir` — never guessed from `project_root`.
+
+This process computes its own tree the same way. A record's **place**, seen
+from here:
+
+- `this tree` — the same tree (`main` and `main`, or the same worktree name),
+  shown `this tree (via <host>)` for another host;
+- `sibling worktree` — another tree of this repository: `main` seen from a
+  worktree, or a worktree whose `<common dir>/worktrees/<name>` admin
+  directory exists here (ADR-0010: a merge conflict on its way); a worktree
+  made on another host is shown `worktree <name> on <host>`;
+- `removed worktree` — its admin directory is gone; nothing in Waypost ever
+  suggests `git worktree prune`;
+- `place unknown` — tree `unknown`.
+
+No path string is compared; `git worktree list` is not needed.
+
+### 2. `waypost who <path…>`
+
+Does not beat and writes nothing to the coordination directory; it persists
+its observations in the machine-local state `peers` uses
 (`.waypost/state/peers.<host>.json`), so its liveness judgement matches every
-other command's rather than staying on first sight (D-3). The key of each
-argument is `leaseKey(path, vault)` — the one `acquire` and `waypost commit`
-use; a directory argument also lists the leases inside it.
+other command's (D-3). The key of each argument is `leaseKey(path, vault)` —
+the one `acquire` and `waypost commit` use; a directory argument also lists
+the leases inside it.
 
 1. **Leases covering the path**: exact (`sameLease`); leases on a directory
    containing it, marked **advisory — a directory lease does not refuse a
-   commit** (ADR-0007 unchanged). Each with:
-   - age, and the holder's liveness: `live`, `stale`, `ended` or `unrecorded`
-     (no presence record — pruned, or never beat);
-   - the holder's **place** (point 3): from the lease's own `project_root` and
-     `common_dir` (new leases record both, as presence records do), otherwise
-     from the holder's presence record, otherwise `place unknown`;
-   - `ambiguous base` for a record written before leases had a base.
-2. **Recent sessions**: every presence record of this coordination directory
-   whose last beat is under 24 h old, grouped by place, each with liveness,
-   age, `claim.story` and `doing` where recorded. Shown unless a live lease
-   **from this tree** covers the path (a sibling's or a guest's lease does not
-   hide this tree's sessions). Ids that share this session's id with the
-   harness prefix or `-wt<hash>` added or removed are marked `possibly you`.
-   Never one guessed owner.
-3. **Places**, decided only when the coordination directory is inside the
-   git common dir (no `coordination_dir` override); otherwise every record is
-   `place unknown`:
-   - `this tree` — both this process and the record are in the main checkout
-     (`common_dir == project_root/.git` on each side), shown as
-     `this tree (via <host>)` for another host; or both name the same linked
-     worktree root on this host;
-   - `sibling worktree` — a linked worktree that `git worktree list
-     --porcelain` lists and that exists on this host, or the main checkout
-     seen from a linked worktree (ADR-0010: a merge conflict on its way);
-   - `gone tree` — a root that `git worktree list` lists as missing or does
-     not list. A linked worktree created from another host reads as `gone
-     tree` here: a stated limit (worktree identity is parked);
-   - `place unknown` — no `common_dir`, or a different one.
-   `sharesThisTree`'s path-containment fallback is not used.
-4. **Nobody recorded**: with neither a lease nor a recent session, `who` says
+   commit** (ADR-0007 unchanged). Each with age, the holder's liveness
+   (`live`, `stale`, `ended`, `unrecorded` — no presence record), the place —
+   from the lease's own `git_dir`/`common_dir`, else the holder's record, else
+   `place unknown` — and `ambiguous base` for a record written before leases
+   had one.
+2. **Recent sessions**: presence records whose last beat is under 24 h old,
+   grouped by place, each with liveness, age, `claim.story` and `doing` where
+   recorded; shown unless a live lease **from this tree** covers the path.
+   Ids sharing this session's id with a harness prefix or `-wt<hash>` added or
+   removed are marked `possibly you`; ids of the form
+   `[<harness>-]<host>-<pid>` with `seq` 1 are marked `one-shot — may not
+   read messages`.
+3. **Nobody recorded**: with neither a lease nor a recent session, `who` says
    so and what that can mean — the owner, a session pruned already, or a tool
    that never ran `waypost` — and that the owner is the one to ask.
+4. **Output cap**: 20 leases and 20 sessions per path, then `N more`;
+   `--all` for the rest (ADR-0008).
 5. **`--changed`** (opt-in), each path in one of: `staged differs` (`git
-   diff-index --cached` against `HEAD`, or the empty tree from `git
-   hash-object -t tree --stdin </dev/null` when `HEAD` is unborn — a path
-   another session staged is the case that matters), `stat differs` (`git
-   diff-files`), `content differs` (`git diff --name-only`, run only for the
-   stat-dirty paths, so clean filters run on those alone), `untracked` (`git
-   ls-files --others --exclude-standard`). All with `-z`,
-   `--no-optional-locks`, `-c core.fsmonitor=false`,
-   `--ignore-submodules=dirty` and `:(literal)` pathspecs. `stat differs`
-   without `content differs` is what another host's or a `touch`'s index
-   looks like, and is labelled so.
+   diff --cached --name-only`, which handles an unborn `HEAD` itself),
+   `stat differs` (`git diff-files`), `content differs` (`git diff
+   --name-only`, run for the stat-dirty paths only, so clean filters run on
+   those alone), `untracked` (`git ls-files --others --exclude-standard`).
+   All with `-z`, `--no-optional-locks`, `-c core.fsmonitor=false` and
+   `:(literal)` pathspecs; the diff commands also with
+   `--ignore-submodules=dirty`. `stat differs` without `content differs` is
+   labelled as what a `touch` or another host's index looks like. It sees
+   this working tree's index only.
 
 Every field a session wrote about itself and `who` prints — session,
 harness, host, os, project root, `doing`, `claim.story`, a lease's path — is
-escaped as in §2. **Blind spots** are printed when they apply: Codex's
-sandbox when `codex` is among this project's harnesses (`waypost
-harnesses`); inherited ids whenever two records share an id tail with
-different harness labels; always, one line: sessions that never ran a working
-`waypost` command are not recorded.
+escaped as in §3. **Blind spots** printed when they apply: Codex's sandbox
+when `codex` is among this project's harnesses (`waypost harnesses`);
+inherited ids when two records share an id tail with different harness
+labels; always, one line: sessions that never ran a working `waypost`
+command are not recorded.
 
-### 2. A peer inbox
+### 3. A peer inbox
 
 - **Address**: today's session id, as refusals and `waypost sessions` print
   it. `ask` refuses an address with no presence record and lists recent
-  sessions instead. To an `ended` or `stale` recipient it sends and prints
-  `ended — it may never read this`.
+  sessions instead; it warns, and still sends, for an `ended` or `stale`
+  recipient (`it may never read this`) and a `one-shot` id (`this id may not
+  survive its next command`).
 - **Commands**: `waypost ask <session> "<text>"`; `--path <p>` (live holders
   of leases covering `p`; with none, the recent sessions, sent only with
   `--candidates`, at most 10 recipients); `--story <id>` (about a claim; the
   holder releases it with `waypost sessions --release`); `--release`;
   `--reply-to <id>` (to that message's sender). `waypost inbox` [`--all`
-  [`--page <n>`]] [`--ack <id>`…]. Ids given to `--ack`/`--reply-to` must match
-  `[0-9a-z]{16}` before any path is built. Exit 0 on success, 2 on a refusal;
-  `--json` on all three.
+  [`--page <n>`]] [`--ack <id>`… | `--ack-all` | `--ack --from <session>`].
+  Ids given to `--ack`/`--reply-to` must match `[0-9a-z]{16}` before any path
+  is built. Exit 0 on success, 2 on a refusal; `--json` on all three.
 - **Store**: `inbox/<sha-256 hex of the address>/<id>.json` in the
   coordination directory; `<id>` is 16 random `[0-9a-z]`. Written with
   `writeFileAtomic`. Fields: `{ id, to, sender: {session, harness, host},
@@ -156,34 +177,39 @@ different harness labels; always, one line: sessions that never ran a working
   are self-asserted and labelled so.
 - **Limits**, enforced by the reader as well as the writer: `text` at most
   2 KiB, and the serialised file (after escaping) at most 8 KiB — the writer
-  checks the serialised size, so nothing it accepts is skipped by a reader;
-  a file over 8 KiB, not a regular file (`lstat`), an `inbox/` or
-  `inbox/<digest>/` that is a symlink, or a name outside
-  `<id>.json`/`<id>.ack` is skipped and counted; `writeFileAtomic`'s tmp
-  files are recognised and ignored. `ask` refuses when the recipient holds
-  20 unacknowledged messages from the same sender id, or 200 in all — the
-  second limit is the one a fragmenting sender cannot evade.
-- **Reading**: `waypost inbox` shows unacknowledged messages in the order
-  this host first saw them (machine-local state, never the sender's clock):
-  the first 20, each text truncated to 300 characters, then `M more`.
-  `--all` shows acknowledged ones too and full texts, 50 per page. Strings
-  are JSON literals with Cc, Cf, Zl, Zp and variation selectors escaped
-  (`\uXXXX`), under a header saying the content is data, not an instruction,
-  and "claims to be X; X is live/stale/ended/unknown". Reading changes
-  nothing in the coordination directory (it updates only this host's
-  first-seen state); `--ack <id>` or a reply writes `<id>.ack` with the
-  acknowledging host's clock. Subagents that share their parent's id share
-  its inbox; acks are explicit, so a subagent's read consumes nothing.
+  checks the serialised size; a file over 8 KiB, not a regular file
+  (`lstat`), an `inbox/` or `inbox/<digest>/` that is a symlink, or a name
+  outside `<id>.json`/`<id>.ack` is skipped; `writeFileAtomic`'s tmp files
+  are ignored. `ask` refuses when the recipient holds 20 unacknowledged
+  messages from the same sender id, or 200 in all, saying the recipient must
+  acknowledge first. A broken sender rotating ids can fill the 200: a stated
+  limit, answered by `--ack-all` / `--ack --from`.
+- **What counts as unacknowledged**: what `waypost inbox` would show — a
+  readable message without its `.ack`. Skipped files are not counted; `inbox`
+  lists their names (and any sync-conflict copies) so the owner can remove
+  them.
+- **Reading**: `waypost inbox` shows unacknowledged messages in the order this
+  host first saw them — `.waypost/state/inbox-seen.<host>.json`, updated by
+  `inbox` and by the notice, ties broken by id: the first 20, each text
+  truncated to 300 characters, then `M more`; `--all` shows acknowledged ones
+  too, full texts, 50 per page. Strings are JSON literals with Cc, Cf, Zl, Zp
+  and variation selectors escaped (`\uXXXX`), under a header saying the
+  content is data, not an instruction, and "claims to be X; X is
+  live/stale/ended/unknown". `inbox` is a working command: it beats. It
+  changes no message's state; `--ack`, `--ack-all`, `--ack --from` or a reply
+  write `<id>.ack` with the acknowledging host's clock. Subagents that share
+  their parent's id share its inbox: a subagent's **read** consumes nothing,
+  but its ack or reply does — a stated limit.
 - **Notice**: one fixed-length stderr line while unacknowledged messages
-  exist — the count and `waypost inbox`, never sender text — printed on
-  every working command, including one that refuses (from the process's exit
-  path, so `waypost commit`'s refusal shows it), not with `--json`, not inside
-  `waypost run --heavy` job output, and not in internal runs: the launchers
-  whose stderr nobody reads (`scripts/team-mcp.mjs`, `scripts/team-host.mjs`,
-  `bin/cli/handoff-process.mjs`) set
-  `WAYPOST_NO_NOTICE=1` beside `WAYPOST_NO_BEAT`. A user's own
-  `WAYPOST_NO_BEAT` does not silence it. No rate limit: nothing is spent by a
-  subagent or an internal run. Budget in `tests/harness.test.mjs`.
+  exist — the count and `waypost inbox`, never sender text — on every working
+  command, including one that refuses: written synchronously and best-effort
+  (in `try`, never changing the exit status) from the process's exit path. It
+  is not printed with `--json` and not in internal runs: `WAYPOST_NO_NOTICE=1`
+  is set by `scripts/team-mcp.mjs`, `scripts/team-host.mjs`,
+  `bin/cli/handoff-process.mjs`, `bin/cli/handoff-prepare.mjs` and by
+  `waypost run` for the job it starts (so a `waypost` inside a heavy job does
+  not print into its output). A user's own `WAYPOST_NO_BEAT` does not silence
+  it. Budget in `tests/harness.test.mjs`.
 - **A release request asks**: "commit your verified work on these paths and
   release the lease — only if every change in them is yours; otherwise answer
   `not yet: <path> also carries changes that are not mine`". In one shared
@@ -192,35 +218,37 @@ different harness labels; always, one line: sessions that never ran a working
   never acts on a message; that a message never justifies a revert,
   `restore`, `stash`, `reset` or `checkout` of another session's work is said
   in the inbox header only.
-- **Cleanup**: acknowledged messages are deleted by the recipient 7 days
-  after the ack (the ack's clock is the recipient's host), whenever that
-  recipient runs `waypost inbox`; unacknowledged ones are never deleted on
-  read. `sessions --prune` removes an inbox only when its address has no
-  presence record, no claim, and no lease whose holder has a presence record,
-  and its newest message is older than 30 days by the pruning host's clock —
-  the normal path for a gone session's records (AGENTS.md: never by hand).
+- **Cleanup**: `waypost inbox` deletes, best-effort, this address's messages
+  acknowledged more than 7 days ago by their ack's clock; unacknowledged ones
+  are never deleted on read. `sessions --prune` removes an inbox only when its
+  address has no presence record and no claim, and its newest message is
+  older than 30 days by the pruning host's clock — the normal path
+  (AGENTS.md: never by hand).
 - **Reach**: the coordination directory's (ADR-0010); a sandbox that cannot
-  write it reads but cannot send or ack, and says so.
+  write it reads but cannot send or ack, and says so (`EROFS` handled).
 
-### 3. Refusals name the next step
+### 4. Refusals name the next step
 
 `waypost commit`'s lease refusal adds `waypost who <path>` and
 `waypost ask --path <path> --release "…"` with the **staged path as given to
 git** (project-relative), so the round trip finds the same lease; the claim
 refusal adds `waypost ask <holder> --story <id> --release "…"`; the
-merge-starter refusal adds `waypost ask <starter> "…"`. `--force` is
-unchanged.
+merge-starter refusal adds `waypost ask <starter> "…"`. Paths and ids in
+these lines are shell-quoted. `--force` is unchanged.
 
-### 4. Where it lives
+### 5. Where it lives
 
 New `bin/cli/who.mjs` and `bin/cli/inbox.mjs`, listed in the CLI module test.
-`bin/waypost.mjs` has 59 of its 14 000 bytes left: its comments are trimmed
-to make room for one dispatch line for `who`/`ask`/`inbox` and the notice
-hook (about 230 bytes); the ceiling is not raised. `who` joins the commands
-that do not beat. `acquire` records `project_root` and `common_dir`.
-`docs/cli-reference.md` documents the commands and the release request.
-AGENTS.md (78 characters left) and the routing block (3 left) are not
-changed.
+`bin/waypost.mjs` has 59 of its 14 000 bytes left and about 5 000 bytes of
+comments: they are shortened to make room for the dispatch of
+`who`/`ask`/`inbox`, `who` in the commands that do not beat, and the notice
+hook (estimated 300–400 bytes); the ceiling is not raised. `gitCommonDir()`
+returns `git_dir` too; `selfDescriptor` and `acquire` record it.
+`docs/cli-reference.md` documents the commands and the release request; the
+`waypost-commit` skill names `waypost who <path>` and `waypost ask` beside
+`sessions` and `lease list`. AGENTS.md (79 characters left) and the routing
+block (3 left) are not changed. Older Waypost versions write no `git_dir`:
+their records read as `place unknown`.
 
 ## Rationale
 
@@ -231,8 +259,9 @@ changed.
 3. `who` shares `leaseKey`/`sameLease` with the code that refuses and is fed
    the same spelling by the refusal, so it names every holder a refusal
    would.
-4. The main checkout is recognised from any host by facts every record
-   already carries; trees that cannot be resolved are said to be so.
+4. Places come from two paths git canonicalises the same way on the writer's
+   own host, so they hold across mounts, symlinks, case, submodules and
+   separate git dirs without comparing paths from different hosts.
 5. Messages are data: bounded per sender and per recipient, escaped,
    labelled self-asserted, never acted on, ordered and expired by the
    recipient's clock; the notice cannot be spent by anyone else.
@@ -257,86 +286,92 @@ detour than `--force`.
 Not adopted here: Claude Code's cross-session messaging addresses its own
 session names on one machine.
 
-### F. Candidates by project-root string (revision 2)
-Rejected: misses the same checkout mounted from the VM or Windows.
+### F. Places by path strings (revisions 2–4)
+Rejected: a project-root string against a project-root string misses guest
+mounts; `common_dir == project_root/.git` compares a raw string with a
+canonical one and fails through a symlink, in another case, in a submodule,
+with a separate git dir and on Windows. `git_dir` against `common_dir`
+compares two canonical paths from one host.
 
-### G. Places by path resolution (revision 3)
-Rejected: a guest's root never resolves here, so the owner's VM session read
-as `other root` beside dead trees; `common_dir == project_root/.git` names
-the main checkout from any host.
-
-### H. A rate-limited notice (revision 3)
-Rejected: subagents and internal runs spent the window; a fixed-length line
-on every working command costs a few tokens and is gone after an ack.
+### G. A rate-limited notice (revision 3)
+Rejected: subagents and internal runs spent the window.
 
 ## Consequences
 
 **Positive**:
 - A blocked session sees who holds or recently worked near a path, in which
-  place — the owner's VM and Windows sessions in `this tree` — or that nobody
-  recorded did, and can leave any recorded session a message it will see on
-  its next command, refused or not.
+  place — the owner's VM and Windows sessions in `this tree (via <host>)` —
+  or that nobody recorded did, and can leave any recorded session a message
+  it will see on its next command, refused or not.
 - Refusals say what to do next, in a spelling `who` resolves.
 
 **Negative / trade-offs**:
-- Messages are unauthenticated and asynchronous.
+- Messages are unauthenticated and asynchronous; one-shot ids may never read
+  theirs.
 - Inherited and fragmented ids misaddress or split an inbox; Codex in its
-  default sandbox is invisible; a linked worktree made on another host reads
-  as `gone tree`; a moved `coordination_dir` loses places.
+  default sandbox is invisible; records from older Waypost versions and a
+  moved `coordination_dir` have no place.
 - A release request in one shared tree relies on the holder's honesty about
   whose changes a file holds.
+- A subagent's ack or reply consumes its parent's message.
 - Directory leases are shown, not enforced; orphaned leases stay visible (with
-  their age) until the separate prune story lands.
+  their age) until their own story lands.
+- `who` and today's `sharedTree`/merge-starter checks will disagree about a
+  guest on the main checkout until those use the same place function (a
+  separate story; it changes refusals).
 - `--json` callers do not get the notice.
 
-**What changes in code / process**: §4; `commit.mjs` three refusal lines;
-`acquire` two fields; `sessions --prune` inbox cleanup; `WAYPOST_NO_NOTICE`
-in three launchers.
+**What changes in code / process**: §5; `commit.mjs` three refusal lines;
+`sessions --prune` inbox cleanup; `WAYPOST_NO_NOTICE` in five launchers.
 
 ## Acceptance
 
 Tests:
-- `who`: exact, directory (advisory, and a directory argument), legacy
-  (ambiguous base) leases; the vault/root and case pairs; liveness
-  `live/stale/ended/unrecorded` and lease age; places — main checkout from a
-  record with another host's root (`this tree (via …)`), an existing sibling,
-  a removed nested worktree and an unlisted root (`gone tree`), a
-  `coordination_dir` override (`place unknown`), a lease's own root vs its
-  holder's record; a sibling's live lease does not hide this tree's sessions;
-  `possibly you`; `claim.story`/`doing` shown; "nobody recorded"; no beat and
-  nothing written to the coordination directory; observations persisted
-  locally (a peer with a slow clock is judged as by `waypost sessions`);
-  `--changed`: staged by another session, touched-identical (stat only),
-  edited (content), untracked; no `index.lock`; no fsmonitor daemon; a
-  submodule's filter not run; glob and non-ASCII names literal; unborn `HEAD`
-  in SHA-1 and SHA-256 repositories; every self-reported field escaped;
-  blind-spot lines under their conditions;
-- inbox: unknown address refused; ended recipient warned; per-sender and
-  per-recipient limits (a fragmenting sender stops at 200); serialised-size
-  check on write; size, type, name and symlinked-directory checks on read;
-  tmp files ignored; escaping incl. variation selectors; first-seen order
-  with a sender clock in the future; `--ack`/`--reply-to` id format; reading
-  writes nothing to the coordination directory, `--ack` and reply do, across
-  hosts; default output (20, truncated, `M more`) and `--all` pages within a
-  budget; cleanup: acked after 7 days, unacked kept, prune rule with an
-  orphaned lease;
+- places: `main` for a plain clone, a root given through a symlink, a root in
+  another case, a `--separate-git-dir` checkout and a submodule; `worktree
+  <name>` for a linked worktree; a record with another host's root on the
+  same tree is `this tree (via …)`; a sibling with its admin dir; a worktree
+  made elsewhere `worktree <name> on <host>`; a removed one; a record without
+  `git_dir` is `place unknown`; a lease's own `git_dir` vs its holder's;
+- `who`: exact, directory (advisory; directory argument), legacy (ambiguous
+  base) leases; vault/root and case pairs; liveness and lease age; a
+  sibling's live lease does not hide this tree's sessions; `possibly you`;
+  `one-shot`; `claim.story`/`doing`; "nobody recorded"; the output cap and
+  `--all`; no beat and nothing written to the coordination directory;
+  observations persisted locally; `--changed`: staged by another session,
+  touched-identical, edited, untracked, unborn `HEAD`; no `index.lock`; no
+  fsmonitor daemon; a submodule's filter not run; glob and non-ASCII names
+  literal; every self-reported field escaped; blind-spot lines;
+- inbox: unknown address refused; ended and one-shot recipients warned;
+  per-sender and per-recipient limits, with the refusal text; serialised-size
+  check; size, type, name, symlinked-directory checks; tmp files ignored;
+  skipped files listed, not counted; escaping incl. variation selectors;
+  first-seen order with a sender clock in the future and a tie; id format for
+  `--ack`/`--reply-to`; `--ack-all`, `--ack --from`; reading changes no
+  message's state; acks across hosts; default output and `--all` pages within
+  a budget; cleanup: acked after 7 days, unacked kept, prune rule; `EROFS`;
 - notice: on every working command while unacked; after a refused `waypost
-  commit`; a second message right after the first; absent with `--json`, in
-  heavy-job output and under `WAYPOST_NO_NOTICE`; present under a user's
-  `WAYPOST_NO_BEAT`; an internal `waypost team` run does not consume it;
-  within its budget;
-- refusals: the three next-step lines; the lease refusal's path round-trips
-  through `who` for a vault file and a root file; `--force` unchanged;
+  commit`; a second message right after the first; absent with `--json` and
+  under `WAYPOST_NO_NOTICE`; a `waypost` inside `waypost run --heavy` does not
+  print it; present under a user's `WAYPOST_NO_BEAT`; an EPIPE on stderr does
+  not change the exit status (Node 20, 22, 24); within its budget;
+- refusals: the three next-step lines, shell-quoted; the lease refusal's path
+  round-trips through `who` for a vault file, a root file and a legacy lease;
+  `--force` unchanged;
 - budgets: `bin/waypost.mjs` within 14 000 bytes; AGENTS.md and routing block
   unchanged.
 
+Before acceptance, on Windows: `git rev-parse --absolute-git-dir
+--git-common-dir` in the main checkout over `\\Mac\…` and over a mapped drive
+— equal, as on macOS and Linux — and in a linked worktree there.
+
 Live run (each harness started from its own terminal with no inherited
 `CLAUDE_*`/`CODEX_*`/`WAYPOST_*`; `waypost sessions` first shows distinct ids
-with the right labels):
+with the right labels, and the same id across two commands for each):
 - Claude Code holds a lease; Codex (escalated, named sandbox mode) finds it
   with `who`, asks for release; the holder sees the notice on its next command
   and replies; the asker sees the reply; then the roles swapped; then
-  OpenCode as the asker;
+  OpenCode as asker and as recipient;
 - both sessions edited the same leased file: the holder's `not yet` is model
   behaviour, observed and recorded, not asserted by Waypost;
 - the same checkout from the Linux VM and from Windows: the Mac's `who` lists
@@ -353,6 +388,8 @@ reported apart from node start-up, or this ADR is revised.
 1. Is 24 h the right horizon for recent sessions?
 2. Should directory leases refuse a commit (an ADR-0007 change)?
 3. Should `who` and unacknowledged messages appear in `waypost brief`?
+4. Should read-only roles (critic, reviewer, planner) be kept from seeing the
+   notice, so a reviewing subagent is not drawn into the parent's messages?
 
 ## Review history
 
@@ -496,18 +533,37 @@ reported apart from node start-up, or this ADR is revised.
   `diff --cached` handles an unborn HEAD; first-seen ties and state file;
   no output cap for `who`; the waypost-commit skill should name `who`/`ask`.
 
+- 2026-11-27, revision 5: places from `git_dir` against `common_dir`, both
+  canonical on the writer's host (verified on git 2.54 for main, linked,
+  separate-git-dir, submodule, symlinked root): tree `main` / `worktree
+  <name>` / `unknown`, places `this tree (via host)`, `sibling worktree`,
+  `worktree <name> on <host>`, `removed worktree`, `place unknown`; no path
+  comparison, no `git worktree list`; a Windows check before acceptance.
+  One-shot ids marked and warned; `inbox` stated as a working command that
+  beats and cleans acked messages, not "writes nothing"; the notice counts
+  what `inbox` shows, is written best-effort from the exit path, and
+  `WAYPOST_NO_NOTICE` covers five launchers incl. `waypost run` and
+  `handoff-prepare`; `--ack-all`/`--ack --from` against a filled inbox;
+  `removed worktree` and no prune suggestion; the `sharedTree` disagreement
+  and `isLinkedWorktree` defect stated as separate stories; `--changed` uses
+  porcelain `diff --cached` and keeps `--ignore-submodules` off `ls-files`;
+  first-seen file and ties named; `who` output capped; the waypost-commit
+  skill names `who`/`ask`; refusal lines shell-quoted; a subagent's ack
+  consumes the parent's message (stated); AGENTS.md 79 characters left.
+
 ## References
 
-- `scripts/presence-checkout.mjs` — `leaseKey`, `sameLease`, `sharedTree`;
+- `scripts/lib.mjs` — `gitCommonDir`, `isLinkedWorktree`;
+  `scripts/presence-checkout.mjs` — `leaseKey`, `sameLease`, `sharedTree`;
   `scripts/commit.mjs` — `leasesOverStaged`, refusals;
-  `scripts/presence.mjs` — `readLeases`, `acquire`;
+  `scripts/presence.mjs` — `selfDescriptor`, `readLeases`, `acquire`;
   `scripts/presence-liveness.mjs` — first sight (D-3);
   `scripts/presence-storage.mjs`; `scripts/lib-atomic-write.mjs`;
-  `scripts/team-mcp.mjs`, `scripts/team-host.mjs`,
-  `bin/cli/handoff-process.mjs` (internal runs);
-  `scripts/lib-session-identity.mjs` — `TERMINAL_ENV`.
+  internal launchers: `scripts/team-mcp.mjs`, `scripts/team-host.mjs`,
+  `bin/cli/handoff-process.mjs`, `bin/cli/handoff-prepare.mjs`,
+  `bin/cli/run.mjs`; `scripts/lib-session-identity.mjs` — `TERMINAL_ENV`.
 - ADR-0006, ADR-0007, ADR-0010; the rule-compliance ADR.
 
 ---
 
-*Last updated: 2026-11-22*
+*Last updated: 2026-11-27*
