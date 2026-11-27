@@ -927,6 +927,33 @@ on a mount revises this ADR.
   first entry always shown, `at`/`reply_to` cut, 20 `about.paths`, skipped
   list 10 + `K more` within 8 KiB, cut marker, shifting pages stated. Open
   question 6 corrected (the larger age, and its cost).
+- 2026-11-27, revision 9 → targeted critic: needs revision (small), no
+  blockers; the peer id, the kept scans, `./-x.md`, the inbox minors and
+  open question 6 closed. Should fix: "normalised as `leaseKey`" yields a
+  vault-relative path for vault files and `\` on Windows — use
+  `normPath(relative(root, resolve(root, arg)))`, test a vault file and
+  `docs\x.md`; `--no-renames` is needed in every `git diff` of `--changed`
+  (`staged differs` drops the old side of `git mv`, reproduced); Acceptance
+  lists `=x.md` and `@types/x.ts` in both forms where §4 gives `./…`; the
+  `./` rule wrongly covers a leading `/` (refusal paths are never absolute)
+  and misses a leading `-` with another unsafe character — prefix `./` on any
+  first-character failure and quote the whole if the rest fails;
+  `sessionIdFlag` takes any token after `--id` (`--id -m` → `-m`) and the
+  beat writes a presence record before `inbox.mjs` refuses — have
+  `sessionIdFlag` reject a value starting with `-`, refuse a repeated `--id`,
+  `--id=` and a bare `--`, and send as the pinned sanitised id; a background
+  agent under `run --heavy` inherits `TERMINAL_ENV` and markers
+  (`run.mjs` strips only invented `WAYPOST_*`), so "a session of its own" is
+  not guaranteed — state it and test it; skipped-file names are uncut, so
+  the 8 KiB is not provable — escape and cut each name to 300 bytes, order
+  header → first entry → skipped list → rest; the Windows commit check
+  needs another path staged first, and the commit defect has no story yet —
+  open one and link it. Minors: a peer test replacing a lead's
+  `WAYPOST_SESSION_ID`/`WAYPOST_PROC` (catches `??=`); the cut marker in
+  `--all` points at itself, an escaped entry can exceed a 32 KiB page, over
+  20 `about.paths` skip-or-cut unstated, "cut further" without a rule;
+  PowerShell 5.1 embedded `"` expected to fail; `team-quota-native.mjs`
+  also starts Codex with `process.env` (harmless, no turn).
 
 ## References
 
