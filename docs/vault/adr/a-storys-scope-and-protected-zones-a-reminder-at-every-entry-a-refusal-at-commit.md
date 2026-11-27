@@ -12,7 +12,7 @@ superseded_by: null
 review_status: pending
 reviewed_at: null
 drafted_by: {"harness":"claude","provider":null,"date":"2026-11-07"}
-code_refs: ["scripts/commit.mjs", "scripts/doctor.mjs", "scripts/lib-frontmatter.mjs", "scripts/lib.mjs", "scripts/story-section.mjs", "scripts/sessions.mjs", "scripts/reconcile.mjs", "scripts/team-legacy.mjs", "scripts/team-integration.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "agents/reviewer.md", "docs/cli-reference.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", "scripts/scope.mjs (planned)", "scripts/lib-controls.mjs (planned)", "scripts/hooks.mjs (planned)", "tests/scope.test.mjs (planned)", ".github/workflows/scope-audit.yml (planned)"]
+code_refs: ["scripts/commit.mjs", "scripts/agents-detection.mjs", "bin/cli/run.mjs", "bin/cli/capacity.mjs", "bin/cli/clean.mjs", "package.json", "scripts/doctor.mjs", "scripts/lib-frontmatter.mjs", "scripts/lib.mjs", "scripts/story-section.mjs", "scripts/sessions.mjs", "scripts/reconcile.mjs", "scripts/team-legacy.mjs", "scripts/team-integration.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "agents/reviewer.md", "docs/cli-reference.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", "scripts/scope.mjs (planned)", "scripts/lib-controls.mjs (planned)", "scripts/hooks.mjs (planned)", "tests/scope.test.mjs (planned)", ".github/workflows/scope-audit.yml (planned)"]
 related: "ADR-0001 (harness-agnostic core), ADR-0006 (commit protocol; amended here), ADR-0007 (presence and leases), ADR-0008 (token budget), ADR-0009 (artifact integrity), ADR-0010 (coordination follows the repository), ADR-0011 (guards), solo-entry ADR (task trailer), rule-compliance ADR (proposed; shared hook host)"
 protect: [{"paths": [".github"], "allow": [], "why": "the audit definition and CI change only with the owner's approval"}]
 guards: []
@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised sixteen times (2026-11-07 … 2026-11-27) after fresh-context critic passes |
+| **Status** | proposed — revised seventeen times (2026-11-07 … 2026-11-27) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR |
@@ -165,7 +165,8 @@ protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"
   subset of the old one; a `why` change alone is tightening. Tightening needs
   nothing. Every other change to a candidate active or unreadable in the
   base — deletion, a move out of `adr/`, a lowered status, a reader failure
-  — is a **fence crossing**.
+  — is a **fence crossing**. A change to a path inside an active zone is a
+  **zone edit**; the two terms are kept apart throughout.
 - **Activation is the owner's.** A candidate that becomes active — a new
   file already `accepted`, a `proposed` one accepted, or an `accepted` ADR
   that gains `protect` — is also a fence
@@ -179,7 +180,9 @@ protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"
 - **Exempt paths**: `kanban.md`, `graph.md` and `code-map.md` at the root of
   each of the base's vaults — fixed names, since the layout is machine-local
   binding data and CI has no binding. Index READMEs carry human prose and are
-  not exempt.
+  not exempt. A new candidate in the range exempts nothing, with one
+  exception: a fence commit may also change these three names at the root of
+  the vault its own candidates sit in (the first candidate of a vault).
 - **Which story counts for `allow`**: exactly one `Waypost-Story` on the
   commit (none or several: no story). With zones, `waypost commit` writes it
   from `--story`, else from the session's live claim, also beside `--task`
@@ -189,7 +192,7 @@ protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"
   `done` there. A story created in the same range lands first; a story
   closed on the base before its branch lands no longer counts.
 - **Loosening lands first**: zones and `allow` come from the base. A loosened
-  `allow` in the same range grants nothing; a crossing in that range needs
+  `allow` in the same range grants nothing; a zone edit in that range needs
   the base's `allow` or an owner approval of its own.
 - **A vault in another repository, or outside git**, has no candidates in the
   code repository's tree; its zones do not apply there. `doctor` says so.
@@ -220,7 +223,9 @@ rename count) that lies in an active zone, one holds:
 - (i) every non-merge commit in `b..h` whose diff against its first parent
   (renames as delete plus add) touches `p` carries a story in the `allow` of
   every zone over `p`, and at least one such commit exists. A commit
-  discarded by a merge (`-s ours`) still counts — conservative; or
+  discarded by a merge (`-s ours`) still counts — conservative. A fence
+  commit fresh for `p` (below; in the required check, owner-signed) counts
+  as carrying an allowed story; or
 - (ii) a commit `A` in `b..h` carries `Waypost-Scope-Approval` and
   `Waypost-Scope-Base: <X>`, where `X` is a full object id on the first-parent
   line of `b` (`rev-list --first-parent b` contains it), `p` lies in an
@@ -228,21 +233,40 @@ rename count) that lies in an active zone, one holds:
   diffed against its first parent), and `h:p == A:p`; in the required check
   `A` is also owner-signed.
 
-For each candidate `F` whose change `b:F → h:F` is a fence crossing, an
-owner-signed **fence commit** `L` in `b..h` — changing only `<vault>/adr/*.md`
-and exempt paths, carrying `Waypost-Scope-Fence` and `Waypost-Scope-Base: <X>`
-with `X` on the first-parent line of `b` and no first-parent step in `X..b`
-changing `F` — has `h:F == L:F`. Moreover, every **candidate** `q` (a
-candidate in `b` or in `L`: a superseded ADR, its successor, a split) that a
-fence commit in `b..h` changes is pinned to a *maximal* such commit — one
-with no later fence commit in `b..h` changing `q`: `h:q == L:q` for that
-`L`. Other paths an `L` changes (`adr/README.md`, ADR bodies outside the
-candidates, exempt views) are not pinned and may be reconciled or edited
-afterwards. For every path `q` an `L` changes, `L` is a basis under any zone
-(including the every-path zone of an unreadable candidate) only when `h:q ==
-L:q` and no first-parent step in `X..b` changed `q` — the same freshness
-check as for approvals. So one fence commit repairs, loosens, activates or
-supersedes; a later fence commit may revise it; a further tightening goes in
+A **fence commit** `L` is a commit in `b..h` changing, against its first
+parent, only *fence-commit paths* — `<vault>/adr/*.md` and the exempt names
+(§2, with their first-candidate exception) — and carrying `Waypost-Scope-Fence`
+and `Waypost-Scope-Base: <X>` with `X` on the first-parent line of `b`; in
+the required check it counts only owner-signed. `L` is **fresh** for a path
+`q` when no first-parent step in `X..b` changed `q` (the freshness check of
+approvals). What `L` signs is its net change `diff(X, L)` restricted to
+fence-commit paths, which `--sign` prints in full (§4) — including changes
+of earlier commits it carries.
+
+- **Crossings.** For each candidate `F` whose change `b:F → h:F` is a fence
+  crossing, some fence commit `L` fresh for `F` has `h:F == L:F`. `L` need
+  not change `F` itself.
+- **Pins.** A candidate `q` active or unreadable in `b`, or in a fence commit
+  that changes it (a superseded ADR, its successor, a split), is pinned when
+  a fence commit fresh for `q` changes it. Then a fence commit `L*` fresh for
+  `q` that is, or descends from, every fresh fence commit changing `q` must
+  have `h:q == L*:q`. `L*` may change nothing: after an "update branch"
+  merge the owner re-signs the merge's tree with an empty fence commit. Among
+  incomparable fence commits (a branch with an older signed one merged in)
+  only a commit descending from all of them settles `q`. A fence commit not
+  fresh for `q` neither pins `q` nor is a basis for it. A candidate inactive
+  in `b` and in every fence commit changing it is not pinned, so editing a
+  `proposed` candidate still needs nothing. Other paths (`adr/README.md`,
+  ADR bodies outside the candidates, exempt views) are not pinned and may be
+  reconciled or edited afterwards.
+- **Basis.** For each fence-commit path `q` in `diff(X, L)`, `L` is a basis
+  under any zone (including the every-path zone of an unreadable candidate)
+  when `L` is fresh for `q` and `h:q == L:q`. A fence commit is never a
+  basis for a path outside the fence-commit paths; those need (i) or an
+  approval.
+
+So one fence commit repairs, loosens, activates or supersedes; a later or
+empty fence commit may revise or re-sign it; a further tightening goes in
 the next range, where it is free. An approval never covers a fence crossing.
 
 Merge commits are not judged one by one; recombinations and `-s ours`
@@ -252,9 +276,11 @@ least one allowed commit on `p` must exist, so an empty `allow` admits none).
 A branch merged into the base after an approval does not void it unless the
 base's first-parent step changed `p`.
 
-Cost: one `rev-list`, one `diff-tree --stdin`, one `cat-file --batch` and one
-`interpret-trailers` over `b..h`, and per distinct `X` one walk over the
-first-parent steps of `X..b` — not one call per path or per commit.
+Cost: one `rev-list`, one `diff-tree --stdin` and one `cat-file --batch`
+over `b..h`; `interpret-trailers` in command-line-sized batches; in the
+required check one `verify-commit` per commit carrying a fence or approval
+trailer; per distinct `X` one walk over the first-parent steps of `X..b`.
+The count grows with batches and trailered commits, never per path.
 
 **How a change without a story basis is made.** The agent commits it with
 plain git (`waypost commit` refuses it) and CI stays red until the owner
@@ -269,11 +295,14 @@ tree: `waypost commit --approve --base <b> <h>` runs `git -c safe.directory=
 -S` with `Waypost-Scope-Approval` and `Waypost-Scope-Base: <b>`, prints the
 diff `b:p → h:p` for every zone path the range changes; when `<h>` is the
 current branch's tip and the index's `write-tree` equals `<h>^{tree}`, it
-moves the branch (`update-ref HEAD <new> <h>`); otherwise it prints the `git
+moves the branch (`update-ref -m "waypost: owner approval" HEAD <new> <h>`);
+otherwise it prints the `git
 push` that adds it to the pull request's branch (a plain push fails if the
 branch moved). Approving a commit the hook kept off the branch is the hook
 story's.
-`safe.directory=` refuses a repository owned by another user. An approval
+`safe.directory=` refuses a repository owned by another user; every git call
+of `--approve` and `--sign` (the printed diff, `write-tree`, `commit-tree`,
+`update-ref`) carries it. An approval
 adds no content, so it takes no leases or claims.
 Approvals cover zone paths only. Any later edit of `p` voids (ii), so an
 approval lands before further work on the path, or is repeated. Closing a
@@ -336,7 +365,7 @@ zones of `B`.
   environment — so local, include and environment configuration cannot
   change the parse. Locally and in CI the parse can still differ by git
   version (a residual). Trailer keys are compared ASCII-case-insensitively
-  everywhere: in the refusal, in reading approvals and fences, and in counting
+  everywhere: in the refusal, in reading approvals and fence commits, and in counting
   `Waypost-Story`. `waypost log` keeps `git log`, with `--no-show-signature`.
 - **With zones**, `waypost commit` parses the **assembled** message with that
   parser and refuses it unless its `Waypost-*` trailers are exactly the ones
@@ -357,16 +386,21 @@ zones of `B`.
   key: such an agent can sign with plain `git commit-tree -S` (precondition 2).
   `--sign` adds content, so it runs the checks `waypost commit` runs —
   foreign leases, claims, the team gate — inside `withTeamCommitGate`.
-- `waypost commit --sign --base <b>` (owner, fence commits): refuses when the
-  working tree differs from the index for any staged path, when the index
-  holds anything beyond fence-commit paths, on an unborn `HEAD`, and during a
-  merge, cherry-pick, revert or rebase; prints **every** changed path of the index
-  against `HEAD` and the diff of each candidate; signs the
+- `waypost commit --sign --base <b>` (owner, fence commits): refuses when
+  `<b>` is not an ancestor of `HEAD`, when the working tree differs from the
+  index for any staged path, when the index differs from `HEAD` beyond
+  fence-commit paths, on an unborn `HEAD`, and during a merge, cherry-pick,
+  revert or rebase. Before `[y/N]` it prints what the commit will be a basis
+  for: the net diff `<b>:q → index:q` of every fence-commit path `q` in
+  `diff(<b>, index)` — every candidate among them, and every such path in a
+  zone of `<b>` — whether this commit or an earlier one changed it, then the
+  names of the remaining changed paths. It signs the
   index's tree with `git -c safe.directory= -c gpg.format=ssh -c
   gpg.ssh.program=ssh-keygen commit-tree -S` with `Waypost-Scope-Fence` and
   `Waypost-Scope-Base: <b>`; moves the branch with `git update-ref -m
   "waypost: signed fence commit" HEAD <new> <old>`; on a detached `HEAD` it
-  prints the push to `refs/heads/<branch>` instead.
+  prints the push to `refs/heads/<branch>` instead. With an index equal to
+  `HEAD` it makes the empty fence commit that re-signs a merged tree.
 - **Superseding a fenced ADR** is one fence commit: the old ADR's `status`
   changes, the successor is added, with `adr/README.md`.
 - `scripts/lib-controls.mjs` holds the single-line text set: an allowlist of
@@ -381,11 +415,11 @@ zones of `B`.
 | Repositories without zones | When neither the base nor the commit holds a candidate, `waypost commit` and `waypost merge` behave as today: no story from the claim, no trailer refusal, no evaluation. The cost is finding that out: computing the bases and one cached `ls-tree` per base tree. `doctor`'s existing collision check is unchanged; the fold is used only by the zone checks. A candidate blob missing locally (a partial clone offline) is a warning; CI decides |
 | Local base | For an evaluated commit `c`: the remote default refs are, for every remote, each existing `refs/remotes/<r>/<n>` with `<n>` the target of `refs/remotes/<r>/HEAD`, `main` or `master`. The bases are the maximal ones (`git merge-base --independent`) among `merge-base --all c R`. Zones are the union of the zones of every base. The rule passes if it passes against any base under those zones. Without such a ref or base (no remote, a shallow clone), `b = c^1` with the zones of `c^1`. A refusal names the base |
 | Local verdict | `waypost commit` refuses every zone path in `diff(c^1, c)` without a basis in `c`; zone paths without a basis that `c` does not touch are printed as warnings. CI judges the whole range |
-| `waypost commit` with zones | As today, staging happens in the scratch copy of the index. The rule runs on the tree the commit will have, by mode: with `-- <paths>` (`git commit --only`), a temporary index from `read-tree HEAD` plus `update-index --add --remove -- <paths>` from the working tree, as `--only` itself takes them — others' staged paths are not judged; in every other mode (a bare commit, `--all`, `--tracked`, a merge, a cherry-pick, revert or rebase in progress), `write-tree` of the index that will be committed, others' staged paths included; an index with unmerged entries is left to git's own refusal. It uses the pending trailers and `MERGE_HEAD` (through `git rev-parse --git-path`). A refusal exits 4 before `git commit`, leaving the real index as it was. Then the usual `git commit` — every hook, `commit.gpgSign`, merge state and reflog behave as in git; the team gate wraps it as today. Afterwards the commit git reports (its id from git's output, its first parent equal to the expected one), its tree and its parsed `Waypost-*` trailers are compared with what was evaluated, and `HEAD` is compared with that id: if `HEAD` does not contain it (a post-commit hook amended it), the rule runs on `<expected parent>..HEAD`; if `HEAD` contains it, a commit on top is someone else's and left alone. If anything differs, the rule runs again, and a refusal then exits 4 with the commit's id and leaves the commit in place (locally nothing is trusted; CI refuses it). `--dry-run` evaluates and prints. The refusal names the ADR, its quoted `why`, its `allow`, the commits without a basis, the base, and the ways out: restore `p` to the base's content, rebase the commits away, or ask the owner to approve — for a fence crossing, a signed fence commit instead |
+| `waypost commit` with zones | As today, staging happens in the scratch copy of the index. The rule runs on the tree the commit will have, by mode: with `-- <paths>` (`git commit --only`), a temporary index from `read-tree HEAD` plus `update-index --add --remove -- <paths>` from the working tree, as `--only` itself takes them — others' staged paths are not judged; in every other mode (a bare commit, `--all`, `--tracked`, a merge, a cherry-pick, revert or rebase in progress), `write-tree` of the index that will be committed, others' staged paths included; an index with unmerged entries is left to git's own refusal. It uses the pending trailers and `MERGE_HEAD` (through `git rev-parse --git-path`). A refusal exits 4 before `git commit`, leaving the real index as it was. Then the usual `git commit` — every hook, `commit.gpgSign`, merge state and reflog behave as in git; the team gate wraps it as today. Afterwards the commit git reports — the abbreviated id in its summary line, resolved with `rev-parse --verify <hex>^{commit}`; a summary that does not parse exits 4 — must have the expected first parent; its tree and parsed `Waypost-*` trailers are compared with what was evaluated, and `HEAD` with that id: if `HEAD` does not contain it (a post-commit hook amended it) and the expected parent is an ancestor of `HEAD`, the rule runs on `<expected parent>..HEAD`; if the expected parent is not an ancestor (the branch was switched under it), exit 4 naming both ids; if `HEAD` contains it, a commit on top is someone else's and left alone. If anything differs, the rule runs again, and a refusal then exits 4 with the commit's id and leaves the commit in place (locally nothing is trusted; CI refuses it). `--dry-run` evaluates and prints. The refusal names the ADR, its quoted `why`, its `allow`, the commits without a basis, the base, and the ways out: restore `p` to the base's content, rebase the commits away, or ask the owner to approve — for a fence crossing, a signed fence commit instead |
 | `waypost merge` with zones | `git merge --no-commit` brings the merged artifacts onto disk first; then as `waypost commit`. A refusal leaves the merge in progress, names the zone paths and the ways out — `git restore --source=<b> --staged --worktree -- <p>` (which also removes a path the merged branch added, and drops this side's own change of `p` too — the refusal says so) then `waypost commit`, or ask the owner — and never suggests `git merge --abort`, which also unstages and resets what other sessions staged (`scripts/commit.mjs`). Forwards `--story` and `--task` |
-| `waypost scope check [--story <s>] <path…>` | Before editing: per path `ok`, `allowed`, `outside (story scope)`, `protected (ADR id, why)`, `protected (fence, ADR id)`. Exit 0 all ok/allowed, 3 some outside and none protected, 4 some protected, 2 usage error |
+| `waypost scope check [--story <s>] <path…>` | Before editing: per path `ok`, `allowed`, `outside (story scope)`, `protected (ADR id, why)` for a zone path, `protected (candidate, ADR id)` for a candidate whose change would be a fence crossing. Exit 0 all ok/allowed, 3 some outside and none protected, 4 some protected, 2 usage error |
 | `waypost scope audit --range <b>..<h> [--keys <file>]` | The rule as the required check runs it. Exit 4 on a missing basis or a candidate unreadable in `h`; 2 on an unknown range, a base that is not an ancestor of the head, or missing keys in CI |
-| `doctor` | Validates fences and scopes, `allow` entries resolving to nothing (a dangling entry admits whoever creates it), a missing or too-long `why`, a zone selecting no tracked file (`warn`), a zone entry inside a submodule, a bound vault whose zones cannot apply, a folded collision under a zone entry among tracked files. No history walk, no graph edge |
+| `doctor` | Validates zones and story scopes, `allow` entries resolving to nothing (a dangling entry admits whoever creates it), a missing or too-long `why`, a zone selecting no tracked file (`warn`), a zone entry inside a submodule, a bound vault whose zones cannot apply, a folded collision under a zone entry among tracked files. No history walk, no graph edge |
 | `waypost-reviewer` | Receives the story's scope and the zones its diff touched |
 | CI | Enforces zones only. Refusing untrailered commits is the rule-compliance ADR's matter, not this audit's |
 | Team publications | `publishCandidate` writes `refs/waypost/teams/…` with `commit-tree`; it is not checked. The owner's merge of it is a pull request judged by the required check |
@@ -501,14 +535,16 @@ revisions.
 - **Merge resolutions** on an allowed branch are not attributed.
 - **Approvals and fence commits persist** until the base's first-parent line
   changes the path or the key rotates; closing a pull request does not revoke
-  them; any later edit of the path voids them.
+  them. A later edit of an approved path voids the approval; a later edit of
+  a pinned candidate is refused until a fence commit signs it again.
 - **Agents' changes without a story basis** go through plain git and a red
   CI until the owner approves.
 - **Diverged remotes, locally**: a stale base may classify a fence change
   differently from an up-to-date one; CI decides.
-- **Published package**: Waypost's npm package excludes `docs/vault`, so its
-  own `protect` over `.github` never becomes a zone in a consumer's
-  `node_modules`.
+- **Published package**: today `package.json` `files` ships `docs` whole;
+  narrowing it to exclude `docs/vault` is one of the changes made before
+  acceptance, so this ADR's `protect` over `.github` never becomes a zone in
+  a consumer's `node_modules`.
 - **Discarded commits count**: a commit dropped by `-s ours` still needs a
   basis in CI.
 - **Story lands first; a closed story stops counting.**
@@ -536,13 +572,17 @@ revisions.
 - **Fail-closed** on an unreadable candidate of any status in the base blocks
   the repository until a signed fence commit repairs it.
 - **The owner gate is about drift**: an agent holding the owner's key can
-  sign with plain `git commit-tree -S`; only precondition 2 prevents it. On
-  Windows `gateCheck` has no process table and decides by environment markers
-  only (as the rule-compliance ADR records); IDE terminals that export such
-  markers, and terminals without a TTY (Git Bash under mintty), refuse the
-  owner too — the owner then signs with plain `git commit-tree -S` and the
-  trailers the docs give. One owner-gate helper is shared by `run`,
-  `capacity`, `clean` and these flags.
+  sign with plain `git commit-tree -S`; only precondition 2 prevents it.
+  `gateCheck` decides by environment markers on every OS (`CODEX_HOME`,
+  `OPENCODE_CONFIG` and the like, often exported from a shell profile), and
+  by those alone where the process table is unavailable (`processTable()`
+  returns null: Windows, a missing or empty `ps`), as the rule-compliance ADR
+  records. Such markers, IDE terminals that export them, and terminals
+  without a TTY (Git Bash under mintty) refuse the owner too — the owner then
+  unsets the marker, or signs with plain `git commit-tree -S` and the
+  trailers the docs give.
+- **A post-commit hook that commits on top** of Waypost's commit is taken
+  for someone else's commit and not checked locally; CI decides.
 - **Locally, signatures are not verified** — neither for approvals nor for
   fence commits; CI decides.
 - **Version skew**: the local reader and the pinned CI version may disagree;
@@ -558,22 +598,28 @@ revisions.
 - New `lib-controls.mjs`, `scope.mjs` (fold, prefix match, strict reader,
   rule, `scope check`, `scope audit`); later `hooks.mjs`.
 - `commit.mjs`: with zones only — evaluation of the tree each commit mode
-  will commit before `git commit`, a tree, parent and trailer check after it, `--git-path` merge
+  will commit before `git commit`, a tree, parent and trailer check after it
+  with the reported id resolved and compared with `HEAD`, `--git-path` merge
   state, the assembled-message trailer check with an isolated parser and a
   parser-decided append in `composeMessage`, `--sign` (inside the team gate)
   and `--approve` through `commit-tree -S` behind `gateCheck` and `[y/N]`,
   `Waypost-Story` from the claim; `merge` forwards flags and never suggests
   `git merge --abort`; `waypost log` gains `--no-show-signature`.
+- `agents-detection.mjs`: one `ownerGate` helper (`gateCheck`, an
+  interactive terminal, `[y/N]`, the evidence in the refusal) used by
+  `--approve`, `--sign` and, replacing their copies, `bin/cli/run.mjs`,
+  `bin/cli/capacity.mjs` and `bin/cli/clean.mjs`.
 - `lib-frontmatter.mjs`: the scalar step exported for the strict reader.
 - `story-section.mjs`, `bin/cli/artifacts.mjs`, `bin/cli/core.mjs`: `story
   scope add`.
 - `lib-frontmatter.mjs`: bracket-aware comment cut.
 - `agents/reviewer.md`, `docs/cli-reference.md` (preconditions checklist,
   GitHub recipe, adoption, break-glass, approval, pin-upgrade review).
-- `package.json` `files`: `docs` without `docs/vault` and `docs/.waypost`.
-- This repository: `scope-audit.yml`; read-only `permissions:` and
-  `fetch-depth: 0` in `ci.yml`; protected release tags; a tag ruleset — all
-  before acceptance, then this ADR's `protect` over `.github` takes effect.
+- This repository: `package.json` `files` with `docs` but without
+  `docs/vault` and `docs/.waypost`; `scope-audit.yml`; read-only
+  `permissions:` and `fetch-depth: 0` in `ci.yml`; protected release tags; a
+  tag ruleset — all before acceptance, then this ADR's `protect` over
+  `.github` takes effect.
 - ADR-0006 gains "Amended by" on acceptance.
 
 ## Open questions for the owner
@@ -640,12 +686,31 @@ Automated, in `tests/scope.test.mjs`, each with its expected outcome:
   `--sign` under a harness, also with `WAYPOST_HARNESS=unknown` set — exit 2
   with the evidence named; a plain terminal — `[y/N]`.
 - **After a fence commit**: `adr/README.md` and the derived views reconciled
-  after `L` — pass; a second fence commit changing the same candidate — the
-  later one is pinned, pass; "update branch" after another pull request
-  changed `graph.md` — pass; a merged abandoned `L_old` rolling back a path
-  the base changed after its `X` — refused.
+  after `L` — pass with `adr/README.md` outside every zone; with a zone over
+  `adr/` and `allow: ["WP-25"]`, an allowed WP-25 commit reconciling README
+  after `L` — pass (the fresh `L` counts in (i)); the same after an "update
+  branch" that changed README on the base — `L` stale, the agent's commit
+  alone, pass only if it is allowed; a second fence commit changing the same
+  candidate — the descendant settles it, pass; "update branch" after another
+  pull request changed `graph.md` — pass; "update branch" after the base
+  tightened a candidate `L` loosened — `L` stale, refused until an empty
+  fence commit re-signs the merge, then pass; two incomparable signed fence
+  commits on one candidate — refused until a commit descending from both;
+  a merged abandoned `L_old` rolling back a path the base changed after its
+  `X` — refused; a `proposed` candidate changed by `L` and edited after it —
+  pass; the first candidate of a vault with its `graph.md`, `kanban.md` and
+  `code-map.md` in the fence commit — signed, pass; a fence commit changing
+  a path in a zone outside the fence-commit paths — not a fence commit.
+- **What `--sign` shows**: an agent's earlier commit adding an `allow` entry
+  to a candidate, then the owner's fence commit for another ADR — the
+  agent's change is printed in the net diff before `[y/N]`; an agent's
+  earlier edit of README prose under a zone over `adr/`, then a fence commit
+  updating README's index rows — the prose change printed; `--base` not an
+  ancestor of `HEAD` — refused; an index equal to `HEAD` — an empty fence
+  commit.
 - **Trailer keys**: `waypost-scope-approval : yes` in `-m` — refused; an
-  approval written in lowercase — read as an approval in CI only when signed.
+  approval written in lowercase — read as an approval in CI only when signed;
+  `Waypost-Story` and `waypost-story` on one commit — two stories, no story.
 - **Fold**: under `src/access`, `src/acceẞ/a` — in; under `src`, `ſrc/a` — in;
   under `src/kit`, `src/Kit/a` — in; under `src/świat`, `src/ſ́wiat/a` —
   in; an Asomtavruli and a Mkhedruli spelling — one name; NFC and NFD forms
@@ -660,7 +725,7 @@ Automated, in `tests/scope.test.mjs`, each with its expected outcome:
   claim — the refusal names `--story`.
 - **Classification**: tightening — a path added, an `allow` entry removed,
   `why` changed, zones reordered; fence crossing — `proposed` → `accepted`, a
-  new `accepted` candidate, a path entry changed, a zone split, a path moved
+  new `accepted` candidate, an `accepted` ADR gaining `protect`, a path entry changed, a zone split, a path moved
   to another ADR, an `allow` entry added, `accepted` → `superseded`,
   deletion, a move out of `adr/`, a `type` change, a duplicate key, a
   block-form or empty `protect:`.
@@ -672,7 +737,7 @@ Automated, in `tests/scope.test.mjs`, each with its expected outcome:
   with non-ASCII names and `log.showSignature=true` set — same verdict.
 - **Rule against merges**: `-s ours` revert — refused; recombination —
   refused; "update branch" twice — no spurious refusal; a loosened `allow`
-  and a crossing relying on it in one range — refused.
+  and a zone edit relying on it in one range — refused.
 - **Approvals**: an owner approval on top of an agent's pull request —
   accepted; a further allowed edit of the approved path — refused until
   approved again; after a rebase update without re-approval — refused;
@@ -688,10 +753,12 @@ Automated, in `tests/scope.test.mjs`, each with its expected outcome:
   `gpg.ssh.program`, `refs/replace` — ignored; an approval covering a fence —
   refused; `--approve` in a repository owned by another user — refused (via
   `GIT_TEST_ASSUME_DIFFERENT_OWNER=1`).
-- **`--sign`**: unborn `HEAD` — refused; detached `HEAD` — prints the push.
+- **`--sign`**: unborn `HEAD` — refused; detached `HEAD` — prints the push;
+  during a merge, cherry-pick, revert or rebase — refused; under
+  `GIT_TEST_ASSUME_DIFFERENT_OWNER=1` — refused.
 - **Fetch**: a remote with a tag `main` beside the branch `main` — the audit
   uses the branch. A head without `B` as ancestor — exit 2.
-- **Local base**: after a loosening and a crossing land on the remote, `git
+- **Local base**: after a loosening and a zone edit land on the remote, `git
   pull`, `waypost merge origin/main`, `git switch -c x origin/x` — pass; a
   criss-cross with two merge bases — the same verdict whatever the commit
   dates; a stale `origin/HEAD` after a `master` → `main` rename — `main` is
@@ -721,10 +788,15 @@ Automated, in `tests/scope.test.mjs`, each with its expected outcome:
   session's staged zone path — judged (it is in the committed index); `--
   <deleted zone path>` — judged as a deletion; the evaluated tree equals the
   committed tree in every mode; another session's commit landing between
-  `git commit` and the check — the check uses the id git reported.
+  `git commit` and the check — the check uses the id git reported; the
+  branch switched by another session before the check — exit 4 naming both
+  ids; a summary line that does not parse — exit 4; an index with unmerged
+  entries — git's own refusal, no evaluation.
 - **Messages**: an author message ending in an indented paragraph — Waypost's
   block starts a new paragraph and is parsed; a repository `trailer.ok.key`,
-  an `includeIf` and `GIT_CONFIG_PARAMETERS` — no effect on the parse.
+  an `includeIf`, `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT` with
+  `GIT_CONFIG_KEY_0`/`GIT_CONFIG_VALUE_0`, and `GIT_CONFIG_SYSTEM` — no
+  effect on the parse.
 - **Audit**: range required; `GITHUB_ACTIONS=true` without `--keys` — exit 2;
   empty keys — exit 2; an unreadable candidate — exit 4.
 - **Text**: `why` with C0/C1, bidi, tag characters or variation selectors — a
@@ -732,8 +804,12 @@ Automated, in `tests/scope.test.mjs`, each with its expected outcome:
 - **Parser**: `#` inside `why`; `tags: [a, b] # note`; `title: [WIP] x`.
 - **CLI**: `scope check` exit codes 0/2/3/4; `--touches a b` reports `b` as an
   error.
-- **Scale**: the number of git processes grows with the number of remotes
-  and distinct approval bases, not with the number of zone paths or commits.
+- **Scale**: the number of git processes grows with the number of remotes,
+  distinct approval bases, trailer batches and trailered commits, not with
+  the number of zone paths.
+- **Owner gate**: `run --stall off`, `capacity --disk`, `clean --limit`,
+  `--approve` and `--sign` go through one `ownerGate`, with the same refusal
+  under a harness marker and the same `[y/N]`.
 - **Compatibility**: the previous release, checked out with `git worktree add`
   at its tag (`fetch-depth: 0`), runs its `doctor` on a fixture vault with
   `protect` and `scope` built in a temporary directory — no issue,
@@ -751,7 +827,7 @@ billing story edits `src/auth` — refused by `waypost commit`; under an
 allowed story — accepted. On a throwaway GitHub repository with the recipe:
 open question 2 answered; a fork pull request widening `allow` — red; an
 owner-signed fence commit — green, mergeable with the button; a pull request
-crossing the opened zone — green; an agent's pull request approved by one
+editing the opened zone under a story it now allows — green; an agent's pull request approved by one
 signed owner commit — green; a pull request editing the audit workflow —
 red; the agent pushing a tag `main` — refused by the ruleset, and the audit
 still uses the branch; break-glass with its ops note.
@@ -868,7 +944,31 @@ still uses the branch; break-glass with its ops note.
   owner-gate helper; activation in the threat table and adoption. Cut: the
   hook's approval and push flow (`<h>^1`, `reset --soft`), moved to the hook
   story.
-- A seventeenth critic pass is due before acceptance.
+- Critic pass 17 (2026-11-27, on 5c42c97): *revise* — `--sign` printed
+  changes against `HEAD` while `L` became a basis for its net change from
+  the base, and a crossing needed no change of `F` by `L`, so an owner could
+  sign an agent's earlier `allow` widening or README prose unseen; a
+  `--base` not an ancestor of `HEAD`; a pin to the maximal fence commit
+  could not be settled by re-signing after "update branch" (graph built in
+  git), and "maximal" was undefined in a DAG; rule (i) counted the owner's
+  fence commit as unallowed; `proposed` candidates frozen by a pin; the
+  first candidate of a vault could not carry its derived views; "crossing"
+  used for zone edits; the post-check's id abbreviated and localised
+  (verified); the owner-gate helper, the npm `files` and Windows-only
+  marker residuals inaccurate (code read); acceptance gaps; cost and scale
+  wording. Folded in: fence-commit paths and freshness defined once;
+  `--sign` refuses a non-ancestor base and prints the net diff from the base
+  of every fence-commit path it will be a basis for; pins settled by a fresh
+  fence commit descending from every fresh one changing the candidate,
+  empty fence commits allowed; stale fence commits neither pin nor count;
+  pins only for candidates active or unreadable; a fresh fence commit counts
+  in (i); the first-candidate exemption; "zone edit" as its own term; the
+  summary id resolved, a switched branch exit 4; `safe.directory=` on every
+  owner-flag git call and `update-ref -m` for `--approve`; one `ownerGate`
+  helper in "What changes" and `code_refs`; corrected residuals; the missing
+  acceptance items. Cut: "maximal" fence commit, `L` as a basis for paths
+  outside the fence-commit paths.
+- An eighteenth critic pass is due before acceptance.
 
 ---
 
