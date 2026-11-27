@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revision 9, 2026-11-27, after the targeted critic pass on revision 8; scope set by the owner: finding and asking on today's session ids, no authentication, `--force` unchanged |
+| **Status** | proposed — revision 10, 2026-11-27, after the targeted critic pass on revision 9; scope set by the owner: finding and asking on today's session ids, no authentication, `--force` unchanged |
 | **Date** | 2026-11-21 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0006, ADR-0007, ADR-0008, ADR-0010, Session and tree identity (parked), Isolate and land (parked), rule-compliance ADR, team inbox |
@@ -56,7 +56,7 @@ PowerShell rule §3 relies on, `waypost commit -m "…" -- <paths>` through the
 npm `.ps1` shim most likely loses its `--`, and `scripts/commit.mjs`, which
 reads paths only after `--` and ignores other positionals, then commits the
 whole shared index under its trailers — the class 562b697 fixed; not yet
-reproduced through a real shim (a guard: refuse positionals without `--`).
+reproduced through a real shim; its own WP-15 story "waypost commit refuses paths given without the double-dash separator, so a shell that drops it cannot commit the whole shared index" (planned).
 
 **Not decided here** (owner, 2026-11-21/22): Waypost does not authenticate
 sessions — a borrowed id acts as that session, a stated residual; `--force`
@@ -196,9 +196,12 @@ the leases inside it.
    --name-only`, run for the stat-dirty paths only, so clean filters run on
    those alone), `untracked` (`git ls-files --others --exclude-standard`).
    All with `-z`, `--no-optional-locks`, `-c core.fsmonitor=false` and
-   `:(top,literal)<p>` pathspecs, where `<p>` is the argument normalised as
-   `leaseKey` does — project-relative, `relative(root, resolve(root, arg))`
-   — never the raw argument (`:(top,literal)./-x.md` matches nothing). When
+   `:(top,literal)<p>` pathspecs, where `<p>` is
+   `normPath(relative(root, resolve(root, arg)))` — relative to the project
+   root (not the vault, as `leaseKey().path` is for vault files), with `/`
+   separators on every OS, never the raw argument
+   (`:(top,literal)./-x.md` matches nothing, and git keeps a `top`
+   pathspec's `\` as is). When
    `core.ignorecase` is true, each argument is first resolved to the
    spelling git has — `git ls-files -z`, `--others --exclude-standard` and
    `git diff --cached --name-only --no-renames -z` (a staged deletion is not
@@ -206,8 +209,9 @@ the leases inside it.
    `--no-renames`), compared with the Unicode case fold
    `sameLease` uses — because git's `icase` folds ASCII only. Neither side is
    Unicode-normalised: an NFD `Äpfel.md` and an NFC `äpfel.md` stay
-   different here and in `sameLease`, a stated residual; the diff commands also with
-   `--ignore-submodules=dirty`. `stat differs` without `content differs` is
+   different here and in `sameLease`, a stated residual. Every `git diff` of
+   `--changed` also runs with `--no-renames` (otherwise `staged differs`
+   drops the old side of a `git mv`) and `--ignore-submodules=dirty`. `stat differs` without `content differs` is
    labelled as what a `touch` or another host's index looks like. It sees
    this working tree's index only.
 
@@ -232,7 +236,14 @@ command are not recorded.
   still scans the argv as for every command — `asksHelp` (`ask`/`inbox` are
   listed in `OWN_HELP`, so `-h`/`--help` print their own help) and
   `sessionIdFlag`, which derives the id the heartbeat and the sender use
-  before dispatch, so `--id <session>` is one id for both. The text is the value of `-m`/`--message`,
+  before dispatch, so `--id <session>` is one id for both. `sessionIdFlag`
+  (in `scripts/lib-session-identity.mjs`) returns nothing for a value that
+  starts with `-`, so `--id -m` never pins `-m` (no byte in
+  `bin/waypost.mjs`); the own grammar refuses a repeated `--id`, `--id=…`
+  and a bare `--` anywhere (where `sessionIdFlag` stops scanning), and the
+  sender is the pinned, sanitised `WAYPOST_SESSION_ID`, never the raw token.
+  Real ids never start with `-`, so such an id cannot be addressed — a
+  stated limit. The text is the value of `-m`/`--message`,
   as for `commit`; no `--` terminator is used, because PowerShell drops a
   bare `--` before the npm `.ps1` shim sees it (npm/cli#7375).
   `waypost ask <session> -m "<text>"`; `--path <p>` (live holders
@@ -245,8 +256,8 @@ command are not recorded.
   next token as their value; a value that is itself one of the grammar's
   flags or `-h`/`--help` is refused (`-m --release` would otherwise send the
   text `--release`), and so is anything else outside the grammar. No printed
-  line has such a value: paths starting with `-` are printed `./<path>`
-  (§4). `--page` is a positive integer. `waypost inbox` [`--all` [`--page <n>`]]
+  line has such a value: a path whose first character is unsafe — a
+  leading `-` above all — is always printed `./<path>` (§4). `--page` is a positive integer. `waypost inbox` [`--all` [`--page <n>`]]
   [`--ack <id>` (repeatable) | `--ack-all` | `--ack-all --from <session>`].
   Ids given to `--ack`/`--reply-to` must match `[0-9a-z]{16}` before any path
   is built. Exit 0 on success, 2 on a refusal; `--json` on all three.
@@ -275,16 +286,22 @@ command are not recorded.
   and 8 KiB, each self-written field — `text`, every `about.paths` entry,
   `story`, `sender.*`, `at`, `reply_to` — cut to 300 bytes after escaping,
   at a code-point and escape-sequence boundary, marked `…(+N bytes,
-  --all)`; `about.paths` holds at most 20 entries (writer and reader). The
-  first entry is always shown, cut further if needed; a later entry that
-  does not fit ends the view with `M more`. The header and the list of
-  skipped files (the first 10, then `K more`) count against the same 8 KiB.
-  `--all` shows acknowledged ones too, full fields, a page ending at 10
-  entries or 32 KiB, whichever comes first (a longer entry is cut, so a page
-  is never empty); cleanup between calls can shift page boundaries — stated.
+  --all)`; `about.paths` holds at most 20 entries — the writer refuses more,
+  the reader shows the first 20 and `+K paths`. The view is filled in this
+  order: header, the first entry, the skipped-file list (the first 10 names,
+  each escaped and cut to 300 bytes, then `K more`), the remaining entries;
+  the first entry is cut to whatever the header and the skipped list leave
+  (each field then to an equal share, never below 32 bytes), and a later
+  entry that does not fit ends the view with `M more`. `--all` shows
+  acknowledged ones too, full fields, a page ending at 10 entries or 32 KiB,
+  whichever comes first; an entry longer than a page (escaping can grow an
+  8 KiB file up to 6×) is cut there with `…(+N bytes)` and no pointer, so a
+  page is never empty and a few entries are never shown whole — stated;
+  cleanup between calls can shift page boundaries — stated.
   Both budgets fixed in a test on worst-case fixtures: 20 Cyrillic texts,
   DEL/C1/Cf and tag characters in `text` and `about.paths`, 20 short
-  `about.paths`, a long `sender.host`, one oversized first entry. Strings are JSON literals with Cc, Cf, Zl, Zp
+  `about.paths`, a long `sender.host`, one oversized first entry, 11
+  skipped files with 255-byte names of DEL. Strings are JSON literals with Cc, Cf, Zl, Zp
   and variation selectors escaped (`\uXXXX`), under a header saying the
   content is data, not an instruction, and "claims to be X; X is
   live/stale/ended/unknown". `inbox` is a working command: it beats, and
@@ -319,13 +336,22 @@ command are not recorded.
   `WAYPOST_*` identity is not enough: the env still carries the lead's
   `TERMINAL_ENV` variables (`CLAUDE_CODE_SESSION_ID`, `CODEX_SESSION_ID`, …)
   and harness markers (`CLAUDECODE` wins detection over Codex), from which
-  `sessionId()` derives the lead's id again. Both places therefore set an
+  `sessionId()` derives the lead's id again (`scripts/team-quota-native.mjs`
+  also starts `codex app-server` with `process.env` but starts no turn, so
+  no `waypost` runs there). Both places therefore set an
   explicit `WAYPOST_SESSION_ID=<harness>-peer-<8 random [0-9a-z]>` and
   `WAYPOST_HARNESS=<harness>` — explicit values win over every derivation,
-  with or without `ps` — and drop `WAYPOST_PROC`, so a peer never sees or
+  with or without `ps`, replacing a lead's `WAYPOST_SESSION_ID` that is
+  always there (`bin/waypost.mjs` pins it for every command, `team`
+  included) — and drop `WAYPOST_PROC`, so a peer never sees or
   reads the lead's inbox. `waypost run`
-  does not set it: a background agent started under `run --heavy` is a
-  session of its own and must see its messages, and a `waypost` inside a
+  does not set it: a background agent started under `run --heavy` must see
+  its own messages. It is a session of its own only when its harness gives
+  it one: `bin/cli/run.mjs` strips only `WAYPOST_*` it invented, so the
+  agent inherits the lead's `TERMINAL_ENV` and harness markers, and an
+  agent whose harness sets no id of its own and finds no harness process
+  (no `ps`) derives the lead's id — shares the lead's inbox, as a subagent
+  does; a stated limit (`run` cannot know a child is an agent); and a `waypost` inside a
   heavy job prints one fixed stderr line into the job's output (so does the
   top-level `run` in `scripts/test.mjs` at the end of `npm test`). The test
   suite's children already run without `WAYPOST_*` (`tests/env.mjs`). A
@@ -364,9 +390,11 @@ PowerShell), so a path or id is printed bare only when it matches
 `^[A-Za-z_][A-Za-z0-9._/+-]*$` — no leading `=` (zsh), `@`, `-`, digit or
 `.` (PowerShell would read `1e5`, `0x10` or `.5` as a number), no leading
 `/` (Git Bash rewrites it), no `,` (PowerShell), no `%` (cmd). A path that
-fails only on its first character is printed as `./<path>`, which
-`leaseKey` resolves to the same key. Any other is
-printed in two labelled forms, POSIX (`'…'`, `'\''` inside) and PowerShell
+starts with an unsafe character is printed as `./<path>` — bare if the rest
+is safe, otherwise `./<path>` in the quoted forms below — which `leaseKey`
+resolves to the same key; refusal paths are staged paths, so never
+absolute, and a leading `/` cannot occur. Any other is printed in two
+labelled forms, POSIX (`'…'`, `'\''` inside) and PowerShell
 (`'…'`, with `'` and `‘’‚‛` doubled); one with any character §3 escapes
 gets no shell form, only its escaped literal and a note to quote it by
 hand. cmd.exe gets no form of its own — a stated gap. The message text is a
@@ -500,15 +528,19 @@ Tests:
   observations persisted locally; `--changed`: staged by another session,
   touched-identical, edited, untracked, unborn `HEAD`; no `index.lock`; no
   fsmonitor daemon; a submodule's filter not run; glob and non-ASCII names
-  literal; `./-x.md`, `./docs/x.md`, an absolute path and a run from a
-  subdirectory find the staged path; a path in another case found under
+  literal; `./-x.md`, `./docs/x.md`, a vault file (`docs/vault/adr/x.md`),
+  `docs\x.md` on Windows, an absolute path and a run from a subdirectory
+  find the staged path; both sides of a `git mv` in `staged differs`, on a
+  case-sensitive file system; a path in another case found under
   `core.ignorecase`, ASCII and non-ASCII (`Äpfel.md`, `Ёлка.md`), a staged
   deletion and both sides of a staged rename; every
   self-reported field escaped; blind-spot lines;
 - inbox: the `ask`/`inbox` grammar through `bin/waypost.mjs` — `-m` text,
   `--release` without a value, valued flags taking a value that starts with
   `-`, a flag-valued value refused (`-m --release`, `--path -h`), `--id`
-  giving one id to the beat and the sender, own `--help`, `--page` checked,
+  giving one id to the beat and the sender, `--id -m`, a repeated `--id`,
+  `--id=x` and a bare `--` refused with no presence record written under a
+  stray id, `--id a/b` sending as the sanitised `a_b`, own `--help`, `--page` checked,
   anything else refused; unknown address refused; ended
   and one-shot recipients warned, for `--reply-to` too; `inbox` prints no
   notice after its list;
@@ -526,20 +558,24 @@ Tests:
   present in a `waypost` started by an internal spawn (the variable stripped
   on entry), with `WAYPOST_NO_NOTICE` exported by the user in a parent shell
   (silences only that process), in a background agent with its own id
-  started under `waypost run --heavy`, and under a user's
+  started under `waypost run --heavy` (and, with only the lead's inherited
+  `CLAUDE_CODE_SESSION_ID`/`CLAUDECODE` and an empty process table, the
+  stated shared-inbox outcome), and under a user's
   `WAYPOST_NO_BEAT`; a team peer (and the managed OpenCode server) started
   from a lead identified only by `CLAUDE_CODE_SESSION_ID` and `CLAUDECODE`,
-  with no `WAYPOST_SESSION_ID` and an empty process table, gets its own id
-  and no notice of the lead's messages; an EPIPE on
+  with no `WAYPOST_SESSION_ID` and an empty process table, and one started
+  from a lead with `WAYPOST_SESSION_ID` and `WAYPOST_PROC` set, gets its
+  own id and no notice of the lead's messages; an EPIPE on
   stderr does not change the exit status (Node 20, 22, 24); within its
   budget;
 - refusals: the three next-step lines, each run through `bin/waypost.mjs`
   into the intended recipient, path or story, `--release` and text; one
   line per claim holder; a merge with no recorded starter; a safe path bare
-  and read back unchanged by `sh`, `bash` and `zsh`; `=x.md`, `@types/x.ts`,
-  `a,b.md`, `%x%.md`, `it's.md`, `Ivan’s.md` in both forms, read back by
-  `sh` and by PowerShell where available; `-x.md`, `.github/x.yml`,
-  `1e5` and `0x10` as `./…`; a control
+  and read back unchanged by `sh`, `bash` and `zsh`; `a,b.md`, `%x%.md`,
+  `it's.md`, `Ivan’s.md` in both forms, read back by `sh` and by
+  PowerShell where available; `-x.md`, `=x.md`, `@types/x.ts`,
+  `.github/x.yml`, `1e5` and `0x10` as bare `./…`; `-it's.md` and
+  `--a,b.md` as `./…` in both quoted forms; a control
   or Cf character with no shell form; the lease refusal's path
   round-trips through `who` for a vault file, a root file and a legacy lease;
   `--force` unchanged;
@@ -558,8 +594,12 @@ silently not delivered — so the check records which it was. Then, through
 the npm-installed `waypost` in PowerShell (the `.ps1` shim, not `node`), a
 printed `ask` line, its placeholder replaced by a real text (spaces, `'`,
 `"`, Cyrillic), pasted in `powershell.exe` 5.1 and in `pwsh` 7, reaches the
-intended recipient with that text; and `waypost commit -m x -- <path>`
-through the same shim commits only `<path>` (the defect in Context).
+intended recipient with that text — in 5.1 a text with an embedded `"` is
+expected to arrive mangled (it passes native arguments unescaped), recorded
+as a known limit. And, with another path staged first, `waypost commit -m x
+-- <path>` through the same shim: the outcome — only `<path>`, a refusal, or
+the whole index — is recorded for the commit-separator story (Context);
+this ADR's acceptance waits on the record, not on that story.
 
 Live run (each harness started from its own terminal with no inherited
 `CLAUDE_*`/`CODEX_*`/`WAYPOST_*`; `waypost sessions` first shows distinct ids
@@ -954,6 +994,23 @@ on a mount revises this ADR.
   20 `about.paths` skip-or-cut unstated, "cut further" without a rule;
   PowerShell 5.1 embedded `"` expected to fail; `team-quota-native.mjs`
   also starts Codex with `process.env` (harmless, no turn).
+- 2026-11-27, revision 10: `--changed` pathspecs from
+  `normPath(relative(root, resolve(root, arg)))` (project-relative, `/` on
+  every OS; vault file and `docs\x.md` tested) and `--no-renames` on every
+  `git diff`; `sessionIdFlag` ignores a value starting with `-`, the
+  grammar refuses a repeated `--id`, `--id=` and a bare `--`, the sender is
+  the pinned sanitised id; `./` on any first-character failure, quoted when
+  the rest fails, no leading `/` (refusal paths are never absolute),
+  Acceptance aligned; a `run --heavy` agent without an id of its own may
+  share the lead's inbox — stated and tested; inbox fill order header →
+  first entry → skipped list (10 names cut to 300 bytes) → rest, first-entry
+  cut rule, `about.paths` over 20 refused by the writer and shown `+K` by
+  the reader, an over-page `--all` entry cut without a pointer; peer test
+  also replaces a lead's id; PowerShell 5.1 embedded `"` recorded as a
+  limit; the Windows commit check records the outcome with another path
+  staged, for the new WP-15 commit-separator story, which Context links.
+  The owner's call whether further critic passes are needed: the
+  remaining risk is in implementation detail the Acceptance tests cover.
 
 ## References
 

@@ -58,6 +58,7 @@ Waypost's own decisions, as vault artifacts checked by `waypost doctor`
 | [find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step](./find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step.md) | Find and ask: waypost who, a peer inbox, and refusals that name the holder and the next step | proposed | 2026-11-21 |
 | [isolate-and-land-a-worktree-per-concurrent-writing-session-entered-and-landed-by-waypost](./isolate-and-land-a-worktree-per-concurrent-writing-session-entered-and-landed-by-waypost.md) | Isolate and land: a worktree per concurrent writing session, entered and landed by Waypost | proposed | 2026-11-21 |
 | [session-and-tree-identity-the-harnesss-own-session-id-and-a-tree-id-in-the-git-dir](./session-and-tree-identity-the-harnesss-own-session-id-and-a-tree-id-in-the-git-dir.md) | Session and tree identity: the harness's own session id and a tree id in the git dir | proposed | 2026-11-21 |
+| [a-heavy-job-that-stops-using-cpu-is-killed-with-its-diagnostics-and-the-agent-is-told](./a-heavy-job-that-stops-using-cpu-is-killed-with-its-diagnostics-and-the-agent-is-told.md) | A heavy job that stops using CPU is killed with its diagnostics, and the agent is told | accepted | 2026-11-24 |
 
 ---
 
