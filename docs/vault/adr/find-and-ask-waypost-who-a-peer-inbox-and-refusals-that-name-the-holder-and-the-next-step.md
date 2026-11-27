@@ -550,6 +550,25 @@ reported apart from node start-up, or this ADR is revised.
   first-seen file and ties named; `who` output capped; the waypost-commit
   skill names `who`/`ask`; refusal lines shell-quoted; a subagent's ack
   consumes the parent's message (stated); AGENTS.md 79 characters left.
+- 2026-11-27, revision 5 → critic: needs revision (small), no blockers; the
+  rev 4 blocker is closed (places reproduced in nine configurations). Should
+  fix: `WAYPOST_NO_NOTICE` inherits through `process.env` (`bin/cli/run.mjs`
+  `childEnv`, team-host native peers) and silences whole agent sessions —
+  set it only on each internal spawn's env, drop `run` or silence by
+  session id, test a `run --heavy` agent and a team peer; Facts and the
+  Windows check name `git rev-parse --absolute-git-dir --git-common-dir`,
+  which prints a relative `.git` — `--path-format=absolute` is what
+  `gitCommonDir()` uses; `who` repeats recent sessions per path and one-shot
+  records fill the cap — print once, order live → stale → ended, fold
+  one-shot ids sharing host and `proc`, a 50-path budget test. Minors:
+  one-shot detection by id pid ≠ `proc.pid`; `rm -rf`'d worktrees stay
+  sibling and git reuses names; `isLinkedWorktree` is wrong on case,
+  separate-git-dir and submodules, not through a symlink; EROFS/EPERM/EACCES;
+  quoting per platform; `:(literal)` ignores `core.ignorecase`; escape
+  worktree names; `acquire` writes both dirs; notice cost on prl_fs/SMB
+  unmeasured; register the exit hook only after `main()`'s early branches.
+  Missing: own tree `unknown`, the clock for the 24 h horizon, absolute
+  `gitdir` across mounts, cleanup of `inbox-seen` and orphaned `.ack`.
 
 ## References
 
