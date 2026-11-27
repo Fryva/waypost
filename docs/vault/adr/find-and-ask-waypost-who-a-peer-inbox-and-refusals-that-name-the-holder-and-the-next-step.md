@@ -658,6 +658,33 @@ the VM mount: p95 reported, and over 50 ms on the mount revises this ADR.
   `inbox-seen` ids dropped, `EROFS`/`EPERM`/`EACCES`. Refusal lines quoted
   per platform. Notice cost measured on the VM mount. `isLinkedWorktree`
   defect restated (not the symlink case).
+- 2026-11-27, revision 6 → critic: needs revision (small), no blockers.
+  Should fix: the refusals' `waypost ask … --release "…"` lines do not parse
+  — `--release` is in the global `VALUED` set (`bin/cli/core.mjs`, used by
+  `capacity --release <id>`), so the text becomes its value; fix the `ask`
+  grammar, make `--path`/`--reply-to`/`--from`/`--page` valued, test that
+  every printed next-step line parses; the 24 h horizon on first sight is
+  the writer's `at` capped at now (`presence-liveness.mjs`, observations per
+  worktree in `peers.<host>.json`) — state the D-3 rule and test first sight
+  and observed apart; quoting chosen by OS, not shell (Claude Code on Windows
+  runs Git Bash), PowerShell also treats ‘’‚‛ as quotes, control characters
+  in refusal paths unescaped — print safe paths bare, else per harness from
+  registry data; `worktree.useRelativePaths` sets
+  `extensions.relativeWorktrees` in the shared config (git ≥ 2.48; Debian 13
+  ships 2.47.3) and makes `gitdir` relative, to be resolved from the admin
+  directory; `WAYPOST_NO_NOTICE` still reaches a spawned `waypost`'s own
+  children (team relay/preflight peers), and a directly started team peer
+  inherits the lead's id and so shares its inbox — strip it on entry or use
+  an argv flag, restate the peer test. Minors: one-shot folding by host +
+  `proc.pid` folds little (VM `proc` is a passing `su`; null on Windows);
+  parse ids by `record.harness`/`record.host`; `icase` folds ASCII only, JS
+  folds Unicode; inbox budgets do not follow from limits (truncate after
+  escaping); `mv`'d or locked worktrees read as removed; merge refusal
+  without a starter, several claim holders; notice cost on SMB; the exit
+  handler cannot `import()`; References still list `run.mjs`; `inbox`
+  itself prints a notice after its list; `scripts/test.mjs` spawn unnamed;
+  "working command" = not in `QUIET_COMMANDS`; `--reply-to` warnings;
+  `safe.directory` on `\\Mac\…`.
 
 ## References
 
