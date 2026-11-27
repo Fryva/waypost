@@ -287,6 +287,10 @@ function inProgressRefusal(cfg, self, op = inProgress()) {
     + "       Whoever started it finishes it with git; your commit would take it and stage your paths into it.";
 }
 
+// The options main() reads before "--" (bin/waypost.mjs leaves `--id` in argv).
+const VALUED_FLAGS = ["-m", "--message", "--story", "--task", "--id"];
+const BOOLEAN_FLAGS = ["--all", "--tracked", "--force", "--dry-run", "--no-reconcile", "--no-legacy-config"];
+
 function main() {
   ignoreEpipe();
   const argv = process.argv.slice(2);
@@ -305,6 +309,18 @@ function main() {
   if (!existsSync(join(projectRoot(), ".git"))) die("not a git repository");
   const subject = opt("-m") || opt("--message");
   if (!subject) die('a message is required: waypost commit -m "<what changed>" [--story <id>]');
+  // Paths count only after `--`. One before it would be ignored and the commit
+  // would take the whole index — what happens when a shell eats the `--`
+  // (PowerShell calling the npm .ps1 shim), so refuse instead of guessing.
+  // An unknown flag is refused for the same reason: `-a` out of git habit, or a
+  // path that starts with "-", would otherwise also commit the whole index.
+  const stray = args.filter((a, i) => !(VALUED_FLAGS.includes(args[i - 1]) || VALUED_FLAGS.includes(a)
+    || BOOLEAN_FLAGS.includes(a) || a.startsWith("--id=") || a.startsWith("--task=")));
+  if (stray.length) {
+    die(`${stray.map((s) => `'${s}'`).join(" ")}: not an option of waypost commit, and paths are taken only after "--"; nothing was committed.\n`
+      + `       waypost commit -m "<what>" [--story <id>] [--all] -- <paths>. A message with spaces needs quotes.\n`
+      + `       If you typed "--" and it was lost (PowerShell drops a bare -- when it calls the npm shim), quote it: '--'.`);
+  }
 
   const self = sessionId();
   const op = inProgress();

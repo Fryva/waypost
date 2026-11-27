@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-11-27T19:08:42.449Z
+generated_at: 2026-11-27T20:42:19.738Z
 
 ---
 
@@ -79,7 +79,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-15/stories/story-the-merge-driver-regenerates-a-derived-view-without-writing-into-the-worktree.md | The merge driver regenerates a derived view without writing into the worktree | story | done |
 | epics/WP-15/stories/story-the-test-suite-never-writes-into-the-repositorys-own-coordination-directory.md | The test suite never writes into the repository's own coordination directory | story | done |
 | epics/WP-15/stories/story-waypost-commit-records-only-the-paths-it-was-given-and-never-completes-another-sessions-merge.md | waypost commit records only the paths it was given and never completes another session's merge | story | done |
-| epics/WP-15/stories/story-waypost-commit-refuses-paths-given-without-the-double-dash-separator-so-a-shell-that-drops-it-cannot-commit-the-whole-shared-index.md | waypost commit refuses paths given without the double-dash separator, so a shell that drops it cannot commit the whole shared index | story | planned |
+| epics/WP-15/stories/story-waypost-commit-refuses-paths-given-without-the-double-dash-separator-so-a-shell-that-drops-it-cannot-commit-the-whole-shared-index.md | waypost commit refuses paths given without the double-dash separator, so a shell that drops it cannot commit the whole shared index | story | in-progress |
 | epics/WP-16/epic.md | Decisions that check themselves | epic | planned |
 | epics/WP-16/stories/story-adr-0011-accepted-guards-and-draftedby-in-adr-frontmatter.md | ADR-0011 accepted: guards and drafted_by in ADR frontmatter | story | done |
 | epics/WP-16/stories/story-command-guards-opt-in-behind-vault-config-never-run-by-fix.md | check guards name the project's own fitness command; doctor prints it and never runs it | story | done |

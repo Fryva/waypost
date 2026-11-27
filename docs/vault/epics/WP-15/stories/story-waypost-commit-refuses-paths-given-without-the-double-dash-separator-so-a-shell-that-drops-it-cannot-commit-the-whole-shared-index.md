@@ -3,7 +3,7 @@ type: story
 id: "story-waypost-commit-refuses-paths-given-without-the-double-dash-separator-so-a-shell-that-drops-it-cannot-commit-the-whole-shared-index"
 epic: "WP-15"
 title: "waypost commit refuses paths given without the double-dash separator, so a shell that drops it cannot commit the whole shared index"
-status: planned
+status: in-progress
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-11-27
@@ -12,9 +12,9 @@ external_refs: {}
 tags: []
 code_refs: ["scripts/commit.mjs", "tests/commits.test.mjs"]
 specs: []
-started_at: null
+started_at: "2026-11-27T20:21:10.511Z"
 closed_at: null
-plan_updated_at: null
+plan_updated_at: "2026-11-27T20:21:10.511Z"
 ---
 
 # waypost commit refuses paths given without the double-dash separator, so a shell that drops it cannot commit the whole shared index
@@ -22,7 +22,7 @@ plan_updated_at: null
 | Field | Value |
 |---|---|
 | **Epic** | [WP-15](../epic.md) |
-| **Status** | planned |
+| **Status** | in-progress |
 | **Priority** | p2 |
 | **Assignee** | Ivan Morozov |
 
@@ -45,10 +45,12 @@ a real shim.
 
 <!-- Granular checklist of concrete tasks. Each item should be small enough to complete in a session. -->
 
-- [ ] `commit` refuses any positional argument outside `-m`'s value when no
-  `--` was given, naming the fix (`--` lost? quote it: `'--'`)
-- [ ] the same refusal text names the PowerShell case
-- [ ] tests in `tests/commits.test.mjs`
+- [x] `commit` refuses any positional argument outside `-m`'s value when no
+  `--` was given, naming the fix (`--` lost? quote it: `'--'`) — also an
+  unknown option (`-a`, a path starting with `-`) and a path before a `--`
+  that is present; known options are an allowlist in `scripts/commit.mjs`
+- [x] the same refusal text names the PowerShell case
+- [x] tests in `tests/commits.test.mjs`
 - [ ] Windows: reproduce through the npm-installed shim, with another path
   staged first, before and after the fix
 
@@ -58,14 +60,25 @@ a real shim.
      codebase. When a spec covers this story, this is a thin route through the
      spec's contracts: which contracts, in what order, which files. -->
 
+1. `scripts/commit.mjs` `main()`: right after the message check, before
+   reconcile or any git write, collect the arguments before `--` that are not
+   flags and not the value of `-m`/`--message`/`--story`/`--task`/`--id`; any
+   such argument refuses with exit 1, naming them, the `-- <paths>` form and
+   the quoted `'--'` for PowerShell. This also covers a path placed before a
+   `--` that is present, which was silently ignored the same way.
+2. `tests/commits.test.mjs`: with another path staged, `commit -m x a.txt`
+   refuses, HEAD and the index are unchanged; `-m x -- a.txt` still commits
+   only `a.txt`; `--story`/`--task` values are not taken for paths.
+3. Windows through the npm shim: owner's VM run, outcome recorded here.
+
 ## Acceptance Criteria
 
 <!-- How do we know we're done? Each criterion testable. Checked only with
      evidence at close: - [x] <criterion> — evidence: <path>#"<test title>" | <command> | <file>:<line> -->
 
-- [ ] `waypost commit -m x a.md` (no `--`) refuses, stages nothing and
-  leaves the shared index as it was, with another path already staged
-- [ ] `waypost commit -m x -- a.md` still commits only `a.md`
+- [x] `waypost commit -m x a.md` (no `--`) refuses, stages nothing and
+  leaves the shared index as it was, with another path already staged — evidence: tests/commits.test.mjs#"a path or an unknown flag before -- (a shell ate it) refuses and commits nothing, not the whole index"
+- [x] `waypost commit -m x -- a.md` still commits only `a.md` — evidence: tests/commits.test.mjs#"explicit paths commit only those paths; what is staged besides stays staged and is named" | tests/commits.test.mjs#"a path or an unknown flag before -- (a shell ate it) refuses and commits nothing, not the whole index"
 - [ ] on Windows in `powershell.exe` 5.1 and `pwsh` 7 through the npm shim:
   `waypost commit -m x -- a.md` with another path staged either commits
   only `a.md` or refuses — never the other path; the outcome is recorded

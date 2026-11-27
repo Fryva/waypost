@@ -978,6 +978,33 @@ test("explicit paths commit only those paths; what is staged besides stays stage
   assert.match(r.stderr, /left staged, not in this commit: b\.txt/);
 });
 
+test("a path or an unknown flag before -- (a shell ate it) refuses and commits nothing, not the whole index", () => {
+  const proj = repo();
+  writeFileSync(join(proj, "a.txt"), "a\n");
+  writeFileSync(join(proj, "b.txt"), "another session's staged edit\n");
+  git(proj, ["add", "b.txt"]);
+  const head = git(proj, ["rev-parse", "-q", "--verify", "HEAD"]).stdout;
+  const tree = git(proj, ["write-tree"]).stdout;
+  for (const [argv, named] of [
+    [["-m", "lost", "a.txt"], "'a.txt'"],
+    [["-m", "before", "a.txt", "--", "b.txt"], "'a.txt'"],
+    [["--story", "PS-1/x", "--message", "s", "a.txt"], "'a.txt'"],
+    [["-a", "-m", "git habit"], "'-a'"],
+    [["-m", "x", "-weird.txt"], "'-weird.txt'"],
+  ]) {
+    const r = waypost(proj, ["commit", ...argv], { session: "s-a", expectFail: true });
+    assert.notEqual(r.status, 0, argv.join(" "));
+    assert.ok(r.stderr.includes(`${named}: not an option of waypost commit, and paths are taken only after "--"`), r.stderr);
+    assert.match(r.stderr, /PowerShell drops a bare -- .*quote it: '--'/);
+  }
+  assert.equal(git(proj, ["rev-parse", "-q", "--verify", "HEAD"]).stdout, head, "nothing was committed");
+  assert.equal(git(proj, ["write-tree"]).stdout, tree, "the index is as it was");
+  // Values of the valued flags are not paths.
+  const ok = waypost(proj, ["commit", "-m", "a", "--task", "PROJ-1", "--id", "s-a", "--", "a.txt"], { session: "s-a" });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.deepEqual(git(proj, ["show", "--name-only", "--format=", "HEAD"]).stdout.trim().split("\n"), ["a.txt"]);
+});
+
 // Two branches that change one line differently: merging them stops on a
 // conflict, which is how a merge stays in progress in a shared tree.
 function conflicting(proj) {
