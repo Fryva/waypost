@@ -112,7 +112,7 @@ export function sharedTree(vault, { self = null, now = Date.now(), persist = tru
 // a shared checkout means and on the one rule that helps.
 export const SHARED_TREE_ADVICE = "an uncommitted edit here is uncommitted on their side too: "
   + "`git checkout --`, `restore`, `stash`, `reset --hard` or `clean` from either side erases the other's unsaved work, "
-  + "and git has no hook to stop it. Commit verified work at once (`waypost commit -- <paths>`); "
+  + "and git has no hook to stop it. Commit verified work at once (`waypost commit -m \"<what>\" -- <paths>`); "
   + "before any revert, check `waypost sessions` and `waypost lease list`.";
 export const sharedWith = (st) => st.with
   .map((p) => `${p.session} on ${p.host}${p.harness ? ` (${p.harness})` : ""}, ${p.basis}`).join("; ");

@@ -146,7 +146,7 @@ test("presence checkout module: supplied view bypasses peers, persist false leav
 });
 
 test("presence checkout module: advice and peer formatter retain the public text contract", () => {
-  assert.match(focused.SHARED_TREE_ADVICE, /waypost commit -- <paths>/);
+  assert.match(focused.SHARED_TREE_ADVICE, /waypost commit -m "<what>" -- <paths>/);
   assert.match(focused.SHARED_TREE_ADVICE, /waypost lease list/);
   assert.equal(focused.sharedWith({ with: [] }), "");
   assert.equal(focused.sharedWith({ with: [{ session: "one", host: "a", harness: "codex", basis: "same project root" }, { session: "two", host: "b", harness: null, basis: "shared" }] }), "one on a (codex), same project root; two on b, shared");
