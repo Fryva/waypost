@@ -848,6 +848,32 @@ on a mount revises this ADR.
   deletions in case resolution; NFC/NFD and an unparsable `at` stated; the
   Parallels redirector named; `--ack` repeatable; open question 6 on the
   D-3 observation gap.
+- 2026-11-27, revision 8 → targeted critic: needs revision (small), no
+  blockers; `-m` instead of `--`, the bare set, byte budgets, `./`
+  keying and most minors closed. Should fix: the peer still derives the
+  lead's id from inherited `TERMINAL_ENV` (`CLAUDE_CODE_SESSION_ID`,
+  `CODEX_SESSION_ID`, …) and harness markers (`CLAUDECODE` wins over Codex in
+  detection; reproduced on `sessionId()`/`detectHarness()`) — set an explicit
+  `WAYPOST_SESSION_ID`/`WAYPOST_HARNESS` for the peer in `processPeer` and
+  drop `WAYPOST_PROC`, test with a lead identified only by
+  `CLAUDE_CODE_SESSION_ID`, fix the contradicting Consequences line, add
+  `team-transport.mjs` to `code_refs`; skipping `sessionIdFlag` for
+  `ask`/`inbox` lets the heartbeat run under the ambient id while the
+  command acts as `--id` (`bin/waypost.mjs` derives the id and beats before
+  dispatch, `sessionId(argv)` calls `sessionIdFlag` itself) — keep the scans
+  and refuse a flag value equal to `--id`/`-h`/`--help`, or feed the own
+  `--id` to the beat; `who --changed ./-x.md` finds nothing because
+  `:(top,literal)./-x.md` matches no path — build the pathspec from the
+  `leaseKey`-normalised project-relative path; the same PowerShell `--`
+  loss breaks `waypost commit -m … -- <paths>` (it then commits the whole
+  shared index) — record as found, its own story, check it in the Windows
+  run. Minors: the default inbox view can be empty behind one oversized
+  entry, `at`/`reply_to` uncut, path count per entry and the skipped-file
+  list unbounded, no cut marker; `--no-renames` in case resolution; open
+  question 6 inverted (`prunePresence` takes the larger age); the Windows
+  check pastes only a placeholder (test real text in PowerShell 5.1 and 7);
+  `startManagedOpenCodeServer` passes `process.env` outside `processPeer`;
+  `--page` unvalidated; `-m --release` sends the text `--release`.
 
 ## References
 
