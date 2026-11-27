@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revision 5, 2026-11-27, after the critic pass on revision 4; scope set by the owner: finding and asking on today's session ids, no authentication, `--force` unchanged |
+| **Status** | proposed — revision 6, 2026-11-27, after the critic pass on revision 5; scope set by the owner: finding and asking on today's session ids, no authentication, `--force` unchanged |
 | **Date** | 2026-11-21 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0006, ADR-0007, ADR-0008, ADR-0010, Session and tree identity (parked), Isolate and land (parked), rule-compliance ADR, team inbox |
@@ -46,8 +46,9 @@ commit leaving its paths staged (84f0a7e); a lease without a base (a2790f1,
 `leaseKey`/`sameLease`). Found and not fixed here, each its own story:
 leases whose holder has no presence record are never pruned (five, 376 h
 old, in this repository); `isLinkedWorktree()` compares a raw root with git's
-canonical path, so a main checkout reached through a symlink, in another
-case, as a submodule or on Windows gets a `-wt` session id (five win32
+canonical path, so a main checkout reached in another case, with a separate
+git dir, as a submodule or on Windows gets a `-wt` session id (a symlinked
+root is resolved by `samePath` and is not affected; five win32
 commits here) — fixing it changes ids, the owner's call while identity is
 parked; `sharedTree()` and the merge-starter refusal do not see a guest on the
 main checkout, so they will disagree with `who` about it.
@@ -66,11 +67,21 @@ keeps its meaning; session identity and worktree isolation are parked.
 - A record's `project_root` is a raw string (`WAYPOST_PROJECT_DIR`,
   `CLAUDE_PROJECT_DIR` or cwd); `common_dir` is git's canonical path. Paths of
   two origins cannot be compared. Two paths git canonicalises the same way
-  can: `git rev-parse --absolute-git-dir` and `--git-common-dir` are equal in
-  the main working tree (including `--separate-git-dir` and a submodule), and
-  in a linked worktree the git dir is `<common dir>/worktrees/<name>` — a
-  `<name>` the same on every host (verified 2026-11-27 on git 2.54 for main,
-  linked, separate-git-dir, submodule and a symlinked root).
+  can: `git rev-parse --path-format=absolute --absolute-git-dir
+  --git-common-dir` (without `--path-format=absolute` the common dir prints
+  relative, `.git`), each normalised as `gitCommonDir()` does (`\` → `/`, no
+  trailing slash), prints two equal paths in the main working tree (including
+  `--separate-git-dir`, a submodule and `GIT_DIR`), and in a linked worktree
+  the git dir is `<common dir>/worktrees/<name>` — a `<name>` the same on every
+  host (verified 2026-11-27 on macOS only, git 2.54: real path, symlinked
+  root, `/var` form, another case, a subdirectory, separate-git-dir,
+  submodule, `GIT_DIR`, linked and nested worktrees; not yet on a VM mount or
+  Windows).
+- A linked worktree whose `gitdir` file holds an absolute path does not open
+  from a host that mounts the checkout under another path: git fails there,
+  `gitCommonDir()` returns null and coordination falls back to
+  `<vault>/.projectstore/`. Such a worktree is seen from another host only
+  with `worktree.useRelativePaths` or identical mount paths.
 - A session id can be inherited (a run from another harness's shell; team
   peers get the lead's environment), fragmented (`-wt`, a harness prefix
   present or not) and **one-shot**: an id derived from a parent pid
@@ -83,18 +94,20 @@ keeps its meaning; session identity and worktree isolation are parked.
 
 ### 1. Where a record's session works
 
-Every new presence record and lease records `git_dir` beside `common_dir`,
-from the same `rev-parse` call (`gitCommonDir()` in `scripts/lib.mjs` gains
-`--absolute-git-dir`). From these two paths, both canonical from the writer's
-side, a record's **tree** is:
+Every new presence record and lease records both `common_dir` and `git_dir`
+(leases record neither today), from the same `rev-parse` call
+(`gitCommonDir()` in `scripts/lib.mjs` gains `--absolute-git-dir`). From these
+two paths, both canonical from the writer's side, a record's **tree** is:
 
 - `main` when `git_dir == common_dir`;
 - `worktree <name>` when `git_dir` is `<common_dir>/worktrees/<name>`;
 - `unknown` for a record without `git_dir` (an older Waypost) or a moved
   `coordination_dir` — never guessed from `project_root`.
 
-This process computes its own tree the same way. A record's **place**, seen
-from here:
+A `<name>` is printed only when it is a single path component, escaped as in
+§3. This process computes its own tree the same way; when its own tree is
+`unknown` (no git, or a moved `coordination_dir`) every record's place is
+`place unknown`. A record's **place**, seen from here:
 
 - `this tree` — the same tree (`main` and `main`, or the same worktree name),
   shown `this tree (via <host>)` for another host;
@@ -102,11 +115,17 @@ from here:
   worktree, or a worktree whose `<common dir>/worktrees/<name>` admin
   directory exists here (ADR-0010: a merge conflict on its way); a worktree
   made on another host is shown `worktree <name> on <host>`;
-- `removed worktree` — its admin directory is gone; nothing in Waypost ever
-  suggests `git worktree prune`;
+- `removed worktree` — its admin directory is gone, or, for a record written
+  on this host, the admin directory's `gitdir` file points to a path that no
+  longer exists (a worktree deleted with `rm -rf` keeps its admin directory);
+  nothing in Waypost ever suggests `git worktree prune`;
 - `place unknown` — tree `unknown`.
 
-No path string is compared; `git worktree list` is not needed.
+No path string is compared; `git worktree list` is not needed. Git reuses a
+removed worktree's name for the next one, so an old record — an orphaned lease
+above all — can show under the new worktree, as far as `this tree`; its age
+is printed beside it. A stated residual until orphaned leases are pruned (their
+own story).
 
 ### 2. `waypost who <path…>`
 
@@ -124,31 +143,42 @@ the leases inside it.
    from the lease's own `git_dir`/`common_dir`, else the holder's record, else
    `place unknown` — and `ambiguous base` for a record written before leases
    had one.
-2. **Recent sessions**: presence records whose last beat is under 24 h old,
-   grouped by place, each with liveness, age, `claim.story` and `doing` where
-   recorded; shown unless a live lease **from this tree** covers the path.
-   Ids sharing this session's id with a harness prefix or `-wt<hash>` added or
-   removed are marked `possibly you`; ids of the form
-   `[<harness>-]<host>-<pid>` with `seq` 1 are marked `one-shot — may not
-   read messages`.
+2. **Recent sessions**: presence records whose last beat this host observed
+   under 24 h ago (the observed quiet time `peers` computes, not the writer's
+   `at`). Presence records name no paths, so the list is printed **once per
+   call**, after the leases, naming the arguments it stands for — those not
+   covered by a live lease **from this tree**; with every argument covered it
+   is not printed. Grouped by place; ordered live → stale → ended, then most
+   recent first; each with liveness, age, `claim.story` and `doing` where
+   recorded. Ids sharing this session's id with a harness prefix or
+   `-wt<hash>` added or removed are marked `possibly you`. An id of the form
+   `[<harness>-]<host>-<pid>` whose `<pid>` differs from the record's
+   `proc.pid` (its parent was a passing shell, not the harness), or with `seq`
+   1 when the record has no `proc`, is marked `one-shot — may not read
+   messages`; one-shot records sharing host and `proc.pid` fold into one line
+   with their count.
 3. **Nobody recorded**: with neither a lease nor a recent session, `who` says
    so and what that can mean — the owner, a session pruned already, or a tool
    that never ran `waypost` — and that the owner is the one to ask.
-4. **Output cap**: 20 leases and 20 sessions per path, then `N more`;
-   `--all` for the rest (ADR-0008).
+4. **Output cap**: 20 leases per path and 20 session lines per call (after
+   folding, in the order above, so a live holder is never behind `N more`),
+   then `N more`; `--all` for the rest (ADR-0008). 50 paths stay within a
+   budget fixed in a test.
 5. **`--changed`** (opt-in), each path in one of: `staged differs` (`git
    diff --cached --name-only`, which handles an unborn `HEAD` itself),
    `stat differs` (`git diff-files`), `content differs` (`git diff
    --name-only`, run for the stat-dirty paths only, so clean filters run on
    those alone), `untracked` (`git ls-files --others --exclude-standard`).
    All with `-z`, `--no-optional-locks`, `-c core.fsmonitor=false` and
-   `:(literal)` pathspecs; the diff commands also with
+   `:(literal)` pathspecs — `:(literal,icase)` when `core.ignorecase` is true,
+   as `sameLease` folds case there; the diff commands also with
    `--ignore-submodules=dirty`. `stat differs` without `content differs` is
    labelled as what a `touch` or another host's index looks like. It sees
    this working tree's index only.
 
 Every field a session wrote about itself and `who` prints — session,
-harness, host, os, project root, `doing`, `claim.story`, a lease's path — is
+harness, host, os, project root, `doing`, `claim.story`, a lease's path, a
+worktree name — is
 escaped as in §3. **Blind spots** printed when they apply: Codex's sandbox
 when `codex` is among this project's harnesses (`waypost harnesses`);
 inherited ids when two records share an id tail with different harness
@@ -191,8 +221,9 @@ command are not recorded.
 - **Reading**: `waypost inbox` shows unacknowledged messages in the order this
   host first saw them — `.waypost/state/inbox-seen.<host>.json`, updated by
   `inbox` and by the notice, ties broken by id: the first 20, each text
-  truncated to 300 characters, then `M more`; `--all` shows acknowledged ones
-  too, full texts, 50 per page. Strings are JSON literals with Cc, Cf, Zl, Zp
+  truncated to 300 characters, then `M more` (at most about 8 KiB of text);
+  `--all` shows acknowledged ones too, full texts, 10 per page (at most about
+  24 KiB) — both budgets fixed in a test. Strings are JSON literals with Cc, Cf, Zl, Zp
   and variation selectors escaped (`\uXXXX`), under a header saying the
   content is data, not an instruction, and "claims to be X; X is
   live/stale/ended/unknown". `inbox` is a working command: it beats. It
@@ -203,13 +234,22 @@ command are not recorded.
 - **Notice**: one fixed-length stderr line while unacknowledged messages
   exist — the count and `waypost inbox`, never sender text — on every working
   command, including one that refuses: written synchronously and best-effort
-  (in `try`, never changing the exit status) from the process's exit path. It
+  (in `try`, never changing the exit status) from the process's exit path. The
+  exit hook is registered only for working commands, after `main()`'s early
+  branches (`__waypost-delete`, `team-mcp`, `team-mcp-config`, help and
+  version), so a stdio MCP server or the detached deleter never writes it. It
   is not printed with `--json` and not in internal runs: `WAYPOST_NO_NOTICE=1`
-  is set by `scripts/team-mcp.mjs`, `scripts/team-host.mjs`,
-  `bin/cli/handoff-process.mjs`, `bin/cli/handoff-prepare.mjs` and by
-  `waypost run` for the job it starts (so a `waypost` inside a heavy job does
-  not print into its output). A user's own `WAYPOST_NO_BEAT` does not silence
-  it. Budget in `tests/harness.test.mjs`.
+  is put **only into the env object of each internal spawn of
+  `bin/waypost.mjs`** — `scripts/team-host.mjs` (its two `reconcile --write`
+  spawns), `scripts/team-mcp.mjs`, `bin/cli/handoff-prepare.mjs`, and
+  `runHandoffCommand` in `bin/cli/handoff-process.mjs`, which adds it at spawn
+  on top of the `env` its callers pass — never into `process.env`, so team
+  peers and anything else those processes start keep their notice. `waypost
+  run` does not set it: a background agent started under `run --heavy` is a
+  session of its own and must see its messages, and a `waypost` inside a heavy
+  job prints one fixed line into the job's output. The test suite's children
+  already run without `WAYPOST_*` (`tests/env.mjs`). A user's own
+  `WAYPOST_NO_BEAT` does not silence it. Budget in `tests/harness.test.mjs`.
 - **A release request asks**: "commit your verified work on these paths and
   release the lease — only if every change in them is yours; otherwise answer
   `not yet: <path> also carries changes that are not mine`". In one shared
@@ -219,13 +259,15 @@ command are not recorded.
   `restore`, `stash`, `reset` or `checkout` of another session's work is said
   in the inbox header only.
 - **Cleanup**: `waypost inbox` deletes, best-effort, this address's messages
-  acknowledged more than 7 days ago by their ack's clock; unacknowledged ones
-  are never deleted on read. `sessions --prune` removes an inbox only when its
+  acknowledged more than 7 days ago by their ack's clock, and `.ack` files
+  whose message is gone; unacknowledged ones are never deleted on read. Every
+  write of `inbox-seen.<host>.json` drops the ids it no longer finds. `sessions --prune` removes an inbox only when its
   address has no presence record and no claim, and its newest message is
   older than 30 days by the pruning host's clock — the normal path
   (AGENTS.md: never by hand).
 - **Reach**: the coordination directory's (ADR-0010); a sandbox that cannot
-  write it reads but cannot send or ack, and says so (`EROFS` handled).
+  write it reads but cannot send or ack, and says so (`EROFS`, `EPERM` —
+  macOS Seatbelt — and `EACCES` — Landlock — handled alike).
 
 ### 4. Refusals name the next step
 
@@ -234,7 +276,10 @@ command are not recorded.
 git** (project-relative), so the round trip finds the same lease; the claim
 refusal adds `waypost ask <holder> --story <id> --release "…"`; the
 merge-starter refusal adds `waypost ask <starter> "…"`. Paths and ids in
-these lines are shell-quoted. `--force` is unchanged.
+these lines are quoted for the platform's shell: POSIX single quotes
+(`'\''` inside) on macOS and Linux, PowerShell single quotes (`''` inside) on
+Windows, where the line says it is PowerShell; the message text stays a
+placeholder the agent replaces. `--force` is unchanged.
 
 ### 5. Where it lives
 
@@ -243,10 +288,11 @@ New `bin/cli/who.mjs` and `bin/cli/inbox.mjs`, listed in the CLI module test.
 comments: they are shortened to make room for the dispatch of
 `who`/`ask`/`inbox`, `who` in the commands that do not beat, and the notice
 hook (estimated 300–400 bytes); the ceiling is not raised. `gitCommonDir()`
-returns `git_dir` too; `selfDescriptor` and `acquire` record it.
+returns `git_dir` too; `selfDescriptor` and `acquire` write both `common_dir`
+and `git_dir`.
 `docs/cli-reference.md` documents the commands and the release request; the
 `waypost-commit` skill names `waypost who <path>` and `waypost ask` beside
-`sessions` and `lease list`. AGENTS.md (79 characters left) and the routing
+`sessions` and `lease list`. AGENTS.md (78 characters left) and the routing
 block (3 left) are not changed. Older Waypost versions write no `git_dir`:
 their records read as `place unknown`.
 
@@ -319,10 +365,13 @@ Rejected: subagents and internal runs spent the window.
 - `who` and today's `sharedTree`/merge-starter checks will disagree about a
   guest on the main checkout until those use the same place function (a
   separate story; it changes refusals).
-- `--json` callers do not get the notice.
+- `--json` callers do not get the notice; a `waypost` inside a heavy job
+  prints it into the job's output.
+- A reused worktree name can show an old record under a new worktree.
 
 **What changes in code / process**: §5; `commit.mjs` three refusal lines;
-`sessions --prune` inbox cleanup; `WAYPOST_NO_NOTICE` in five launchers.
+`sessions --prune` inbox cleanup; `WAYPOST_NO_NOTICE` on the internal spawns
+of four launchers.
 
 ## Acceptance
 
@@ -331,17 +380,26 @@ Tests:
   another case, a `--separate-git-dir` checkout and a submodule; `worktree
   <name>` for a linked worktree; a record with another host's root on the
   same tree is `this tree (via …)`; a sibling with its admin dir; a worktree
-  made elsewhere `worktree <name> on <host>`; a removed one; a record without
-  `git_dir` is `place unknown`; a lease's own `git_dir` vs its holder's;
+  made elsewhere `worktree <name> on <host>`; a removed one, and one deleted
+  with `rm -rf` (admin directory left); a record without `git_dir` is `place
+  unknown`; every place is `place unknown` when this process's own tree is
+  unknown; a non-ASCII worktree name escaped; a lease's own `git_dir` vs its
+  holder's; `acquire` writes `common_dir` and `git_dir`;
 - `who`: exact, directory (advisory; directory argument), legacy (ambiguous
   base) leases; vault/root and case pairs; liveness and lease age; a
   sibling's live lease does not hide this tree's sessions; `possibly you`;
-  `one-shot`; `claim.story`/`doing`; "nobody recorded"; the output cap and
-  `--all`; no beat and nothing written to the coordination directory;
+  `one-shot` by pid ≠ `proc.pid` and by `seq` 1 without `proc`, folded by
+  host and `proc.pid`; recent sessions printed once per call and ordered
+  live → stale → ended; a live holder never behind `N more`; the 24 h
+  horizon by observed quiet time with a writer clock skewed either way;
+  `claim.story`/`doing`; "nobody recorded"; the output cap and `--all`; 50
+  paths within the budget; no beat and nothing written to the coordination
+  directory;
   observations persisted locally; `--changed`: staged by another session,
   touched-identical, edited, untracked, unborn `HEAD`; no `index.lock`; no
   fsmonitor daemon; a submodule's filter not run; glob and non-ASCII names
-  literal; every self-reported field escaped; blind-spot lines;
+  literal; a path in another case found under `core.ignorecase`; every
+  self-reported field escaped; blind-spot lines;
 - inbox: unknown address refused; ended and one-shot recipients warned;
   per-sender and per-recipient limits, with the refusal text; serialised-size
   check; size, type, name, symlinked-directory checks; tmp files ignored;
@@ -349,21 +407,27 @@ Tests:
   first-seen order with a sender clock in the future and a tie; id format for
   `--ack`/`--reply-to`; `--ack-all`, `--ack --from`; reading changes no
   message's state; acks across hosts; default output and `--all` pages within
-  a budget; cleanup: acked after 7 days, unacked kept, prune rule; `EROFS`;
+  a budget; cleanup: acked after 7 days, unacked kept, orphaned `.ack` and
+  stale `inbox-seen` ids dropped, prune rule; `EROFS`, `EPERM`, `EACCES`;
 - notice: on every working command while unacked; after a refused `waypost
-  commit`; a second message right after the first; absent with `--json` and
-  under `WAYPOST_NO_NOTICE`; a `waypost` inside `waypost run --heavy` does not
-  print it; present under a user's `WAYPOST_NO_BEAT`; an EPIPE on stderr does
-  not change the exit status (Node 20, 22, 24); within its budget;
-- refusals: the three next-step lines, shell-quoted; the lease refusal's path
+  commit`; a second message right after the first; absent with `--json`, in
+  each internal spawn and in `team-mcp`/`__waypost-delete`; present in what
+  an internal launcher's process starts besides those spawns (a native team
+  peer sees its own), in a background agent with its own id started under
+  `waypost run --heavy`, and under a user's `WAYPOST_NO_BEAT`; an EPIPE on
+  stderr does not change the exit status (Node 20, 22, 24); within its
+  budget;
+- refusals: the three next-step lines, quoted per platform; the lease refusal's path
   round-trips through `who` for a vault file, a root file and a legacy lease;
   `--force` unchanged;
 - budgets: `bin/waypost.mjs` within 14 000 bytes; AGENTS.md and routing block
   unchanged.
 
-Before acceptance, on Windows: `git rev-parse --absolute-git-dir
---git-common-dir` in the main checkout over `\\Mac\…` and over a mapped drive
-— equal, as on macOS and Linux — and in a linked worktree there.
+Before acceptance, on the Linux VM mount and on Windows (over `\\Mac\…` and a
+mapped drive): `git rev-parse --path-format=absolute --absolute-git-dir
+--git-common-dir`, normalised as `gitCommonDir()` does, prints two equal
+paths in the main checkout and `<common>/worktrees/<name>` in a linked
+worktree made there — as on macOS.
 
 Live run (each harness started from its own terminal with no inherited
 `CLAUDE_*`/`CODEX_*`/`WAYPOST_*`; `waypost sessions` first shows distinct ids
@@ -381,7 +445,9 @@ with the right labels, and the same id across two commands for each):
 
 Measurement: `who` (without and with `--changed`) on 1 and 50 paths, on this
 repository and the VM mount, 20 runs each: the git part's p95 under 500 ms,
-reported apart from node start-up, or this ADR is revised.
+reported apart from node start-up, or this ADR is revised. The notice's cost
+on a working command's exit, with 0 and 200 messages, on this repository and
+the VM mount: p95 reported, and over 50 ms on the mount revises this ADR.
 
 ## Open questions for the owner
 
@@ -390,6 +456,10 @@ reported apart from node start-up, or this ADR is revised.
 3. Should `who` and unacknowledged messages appear in `waypost brief`?
 4. Should read-only roles (critic, reviewer, planner) be kept from seeing the
    notice, so a reviewing subagent is not drawn into the parent's messages?
+5. Should a `waypost` inside a heavy job stay silent? Revision 6 prints the
+   notice there; the alternative is silencing by identity (`run` passes its
+   session id, a nested `waypost` with the same id stays silent and the
+   wrapper prints the notice at its own exit).
 
 ## Review history
 
@@ -569,6 +639,25 @@ reported apart from node start-up, or this ADR is revised.
   unmeasured; register the exit hook only after `main()`'s early branches.
   Missing: own tree `unknown`, the clock for the 24 h horizon, absolute
   `gitdir` across mounts, cleanup of `inbox-seen` and orphaned `.ack`.
+- 2026-11-27, revision 6: `WAYPOST_NO_NOTICE` only in the env object of
+  each internal spawn of `bin/waypost.mjs` (team-host's two reconcile spawns,
+  team-mcp, handoff-prepare, `runHandoffCommand` at spawn over its callers'
+  env), never in `process.env`; `waypost run` no longer sets it (a background
+  agent under `run --heavy` sees its messages; open question 5); the exit
+  hook only after `main()`'s early branches. Facts and the pre-acceptance
+  check name `--path-format=absolute` and the normalisation, verified on
+  macOS only; absolute `gitdir` across mounts stated. `who`: recent sessions
+  once per call for the uncovered arguments, ordered live → stale → ended,
+  one-shot by id pid ≠ `proc.pid` (`seq` 1 without `proc`) folded by host and
+  `proc.pid`, cap 20 session lines per call, a 50-path budget, the 24 h
+  horizon by observed quiet time; `:(literal,icase)` under
+  `core.ignorecase`. Places: own tree `unknown` makes every place unknown;
+  `rm -rf`'d worktrees by the `gitdir` target on this host; reused names a
+  stated residual; worktree names escaped; `acquire` writes both dirs.
+  Inbox: page budgets (8 KiB, 10 per `--all` page), orphaned `.ack` and stale
+  `inbox-seen` ids dropped, `EROFS`/`EPERM`/`EACCES`. Refusal lines quoted
+  per platform. Notice cost measured on the VM mount. `isLinkedWorktree`
+  defect restated (not the symlink case).
 
 ## References
 
