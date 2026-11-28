@@ -12,7 +12,7 @@ superseded_by: null
 review_status: pending
 reviewed_at: null
 drafted_by: {"harness":"claude","provider":null,"date":"2026-11-07"}
-code_refs: ["scripts/commit.mjs", "scripts/agents-detection.mjs", "scripts/cleanup-limit.mjs", "bin/cli/run.mjs", "bin/cli/capacity.mjs", "bin/cli/clean.mjs", "package.json", "scripts/doctor.mjs", "scripts/lib-frontmatter.mjs", "scripts/lib.mjs", "scripts/story-section.mjs", "scripts/sessions.mjs", "scripts/reconcile.mjs", "scripts/team-legacy.mjs", "scripts/team-integration.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "agents/reviewer.md", "docs/cli-reference.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/waypost/allowed_signers (planned)", "scripts/scope.mjs (planned)", "scripts/lib-controls.mjs (planned)", "scripts/hooks.mjs (planned)", "tests/scope.test.mjs (planned)", ".github/workflows/scope-audit.yml (planned)"]
+code_refs: ["scripts/commit.mjs", "scripts/agents-detection.mjs", "scripts/cleanup-limit.mjs", "bin/cli/run.mjs", "bin/cli/capacity.mjs", "bin/cli/clean.mjs", "package.json", "scripts/doctor.mjs", "scripts/lib-frontmatter.mjs", "scripts/lib.mjs", "scripts/story-section.mjs", "scripts/sessions.mjs", "scripts/reconcile.mjs", "scripts/team-legacy.mjs", "scripts/team-integration.mjs", "bin/waypost.mjs", "scripts/presence-process.mjs", "scripts/presence-host.mjs", "scripts/presence-storage.mjs", "scripts/presence-checkout.mjs", "scripts/team-store.mjs", "scripts/lib-terminal-prompt.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "agents/reviewer.md", "docs/cli-reference.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/waypost/allowed_signers (planned)", "scripts/scope.mjs (planned)", "scripts/lib-controls.mjs (planned)", "scripts/hooks.mjs (planned)", "tests/scope.test.mjs (planned)", ".github/workflows/scope-audit.yml (planned)"]
 related: "ADR-0001 (harness-agnostic core), ADR-0006 (commit protocol; amended here), ADR-0007 (presence and leases), ADR-0008 (token budget), ADR-0009 (artifact integrity), ADR-0010 (coordination follows the repository), ADR-0011 (guards), solo-entry ADR (task trailer), rule-compliance ADR (proposed; shared hook host)"
 protect: [{"paths": [".github"], "allow": [], "why": "the audit definition and CI change only with the owner's approval"}]
 guards: []
@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised twenty-three times (2026-11-07 … 2026-11-28) after fresh-context critic passes |
+| **Status** | proposed — revised twenty-four times (2026-11-07 … 2026-11-28) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR |
@@ -51,7 +51,7 @@ What exists today:
   hand. Everything in the working copy, the git config and the git common dir
   is the agent's to change.
 
-Twenty-three critic passes found ways for the agent to grant itself permission —
+Twenty-four critic passes found ways for the agent to grant itself permission —
 tags, a `grants` key, the story it names, the binding, a `type:` change, an
 owners file, a reconfigurable verifier, a launderable history walk, the
 owner's forge credentials, "update branch" merges, recombining automatic
@@ -97,14 +97,25 @@ proves them):
 2. The owner key is protected (a hardware key with touch, or a passphrase not
    cached where the agent runs), and the owner signs from a clone of their
    own, with their own git configuration and Waypost install. The clone
-   holds the agent's branch, so `--sign` and `--approve` never let the
-   clone's working tree, configuration or `PATH` run code — no program of
-   the process, `node` and Waypost included, is looked up in the tree, and
-   the flags refuse a `PATH` that could find one there: they work in an
+   holds the agent's branch, so once Waypost runs, `--sign` and `--approve`
+   never let the clone's working tree, configuration or `PATH` run code:
+   they refuse a `PATH` that could find a program in the tree, and a
+   `node` or a Waypost module inside any git working tree, and work in an
    isolated repository (§4, "Isolation"). What stays the owner's is
-   everything outside Waypost — a plain `git checkout` of the agent's
-   branch runs the clone's hooks and filters, so the docs say to fetch the
-   branch (`git fetch`, no checkout) and run the owner flags on its ref.
+   everything before and outside Waypost. How Waypost is launched is one:
+   a shebang `#!/usr/bin/env node`, an npm shim or a `.cmd` shim finds
+   `node` through `PATH` (and cmd.exe in the cwd) before any Waypost code
+   runs, so the docs give an absolute launch — `/abs/node
+   /abs/waypost/bin/waypost commit …`, or Waypost's launcher shim with
+   both paths absolute — from PowerShell or a POSIX shell, never cmd.exe
+   inside the clone, and with a released Waypost, never a checkout agents
+   edit. A plain `git checkout` of the agent's branch runs the clone's
+   hooks and filters, and `git fetch` and `git push` run its
+   `reference-transaction` hook, so the docs say to fetch with `git -c
+   core.hooksPath=<an empty directory> fetch` (no checkout) and run the
+   owner flags on the fetched ref; reconciling and staging before an index
+   `--sign` are the owner's plain Waypost and `git add`, with the same
+   clean `PATH`.
 3. The protected branch is the default branch, requires the audit check
    (source: GitHub Actions) with no bypass, requires branches to be up to
    date, and allows merge commits or squash only. No merge queue.
@@ -356,9 +367,9 @@ zone edit takes `--sign` then `--approve`; when `<h>` is the
 current branch's tip and the index's tree — rebuilt in the isolated
 repository from `ls-files -s -z`, never `write-tree` in the clone — equals
 `<h>^{tree}`, it moves the branch (`update-ref -m "waypost: owner approval" HEAD <new> <h>`);
-otherwise it prints the `git push --no-verify <remote> <new>:refs/heads/<branch>`
-that adds it to the pull request's branch (a plain push fails if the
-branch moved). Approving a commit the hook kept off the branch is the hook
+otherwise it prints the push that adds it to the pull request's branch
+(a plain push fails if the branch moved), in the form of §4, "The printed
+push". Approving a commit the hook kept off the branch is the hook
 story's.
 `safe.directory=` refuses a repository owned by another user; every git call
 of `--approve` and `--sign` carries it, inside the isolation of §4. An approval
@@ -406,7 +417,11 @@ zones of `B`.
   `permissions:` to `ci.yml` lands before this ADR becomes `accepted` (after
   that, `.github` is a zone); it is not checked, and the check can be made
   required only after its first run. The starting `B` is recorded in an ops
-  note. Accepting this ADR is then the first signed fence commit (it
+  note. Before it the owner installs the release pinned in
+  `scope-audit.yml`, its tarball checked against `dist.integrity` as the
+  audit does, and launches it with absolute paths (precondition 2); the
+  development shim pointing at this checkout is never used for the owner
+  flags. Accepting this ADR is then the first signed fence commit (it
   activates the zone over `.github`), with the audit already required and
   green.
 - **Break-glass.** When the audit cannot run, the owner suspends the
@@ -439,8 +454,10 @@ zones of `B`.
   on signature, and in CI only counts signed.
 - **`--approve` and `--sign` are the owner's**, behind the same gate as `--stall
   off` (`bin/cli/run.mjs`): `gateCheck` walks the process ancestry and never
-  trusts `WAYPOST_HARNESS`; an interactive terminal is required; after the
-  diff is printed the owner answers `[y/N]`. A refusal names the evidence
+  trusts `WAYPOST_HARNESS`; an interactive terminal is required on stdin
+  and stdout; after the diff is printed the owner answers `[y/N]`, which
+  for the owner flags has no timeout (the other gated commands keep
+  `askYesNo`'s 60 seconds). A refusal names the evidence
   (the harness and how it was seen) and says "ask the owner", never the
   command. The docs say: run them from a terminal outside any harness or IDE
   agent. This is a guard against drift, not against an agent holding the
@@ -452,27 +469,51 @@ zones of `B`.
 - **Isolation of the owner flags.** Every command a git hook, a config
   hook (`hook.<name>.command`), a filter, a diff or merge driver, an
   fsmonitor or a `PATH` lookup could start is out of reach:
-  - **The process first**: before argument dispatch, `ownerGate` or any
-    spawn, the owner flags refuse when `PATH` holds an empty or relative
-    entry or one whose realpath lies inside the working tree (compared
-    case-insensitively on macOS and Windows), or when `process.execPath`
-    or Waypost's own module lies inside it. They beat no heartbeat (as
-    `WAYPOST_NO_BEAT=1`), and every program the process starts — `git`,
-    `ssh-keygen`, `ps` in `gateCheck`, `ioreg` or `reg` for the machine id —
-    is resolved once to an absolute path by walking that checked `PATH`;
-    none found is a refusal. On Windows the spawns also carry
-    `NoDefaultCurrentDirectoryInExePath=1`, so no lookup starts in the
-    current directory.
+  - **The process first**: the first statement of `bin/waypost.mjs`
+    `main()` recognises `commit --approve`, `commit --sign` and `scope
+    show` from `argv` alone, spawning nothing, and for them skips
+    everything it does before dispatch today — `printInfo`,
+    `migrateStateIfNeeded`, `harnessProcess`, `detectHarness`,
+    `isLinkedWorktree`, the heartbeat — and the child script repeats the
+    check as its own first statement, before `readConfig`. The check
+    refuses when a `PATH` entry is relative, or (on POSIX) empty, or its
+    realpath lies inside the working tree — decided by comparing `(dev,
+    ino)` of the realpath's ancestors with the toplevel's, so case and
+    Unicode normalisation do not matter; on Windows empty entries are
+    skipped and quotes stripped, as libuv and Git for Windows do. It also
+    refuses when `process.execPath` or the realpath of Waypost's own
+    module lies inside any git working tree (a parent directory holding
+    `.git`): the owner flags run from an installed release, and the test
+    suite runs them from a packed copy installed outside any tree. On
+    Windows Waypost sets `NoDefaultCurrentDirectoryInExePath=1` in its own
+    `process.env` — libuv reads it in the spawning process — and refuses
+    a `node` whose libuv is older than 1.48.
+  - **One resolver for every spawn**: on this path every program — `git`,
+    `ssh-keygen`, `ps` (`gateCheck`, session liveness), `ioreg` or `reg`
+    (the machine id, only without a cached one), `df` and `mount` (the
+    team gate's storage check), `tasklist` and `powershell` on Windows —
+    is resolved, when first needed and per platform, to an absolute path by
+    walking the checked `PATH`, and the realpath of what is found must lie
+    outside the tree; not found when needed is a refusal. A spawn by bare
+    name on this path is a test failure: the acceptance runs `bin/waypost`
+    with a `PATH` whose first entry outside the tree holds fakes of every
+    name above and asserts their sentinel empty. Parsed git output on this
+    path is read under `LC_ALL=C` with `LANGUAGE` removed.
   - **The owner's signing setup**: one `git -c core.fsmonitor=false config
     -z --show-origin --get-regexp` in the normal scopes reads `user.name`,
     `user.email`, `user.signingKey`, `gpg.ssh.program` and
     `gpg.ssh.defaultKeyCommand`. It is refused only when a value's origin,
     realpath'd, lies inside the working tree but outside the git dir and
-    the common dir (an `include.path` into the tree), or when the program
-    either names resolves into the tree. The values are passed as `-c` to
-    the isolated calls, so `op-ssh-sign`, the Windows OpenSSH agent and a
-    FIDO `ssh-keygen` keep working; without `gpg.ssh.program` it is the
-    absolute `ssh-keygen`; `gpg.format` is always `ssh`.
+    the common dir (an `include.path` into the tree; a relative `file:`
+    origin is resolved from the repository root), or when the program
+    either names resolves into the tree; a relative program path holding
+    a slash is refused, a bare name goes through the resolver. The values
+    are passed as `-c` to `commit-tree -S` only, so `op-ssh-sign`, the
+    Windows OpenSSH agent and a FIDO `ssh-keygen` keep working; without
+    `gpg.ssh.program` it is the absolute `ssh-keygen`; `gpg.format` is
+    always `ssh`. Local signature checks use the absolute `ssh-keygen`
+    with the base's `allowed_signers`, as CI does, never the owner's
+    program.
   - **Environment**: every other call runs with `GIT_CONFIG_NOSYSTEM=1`,
     `GIT_CONFIG_GLOBAL=/dev/null` (`NUL` on Windows), `GIT_ATTR_NOSYSTEM=1`,
     `GIT_NO_LAZY_FETCH=1`, `GIT_NO_REPLACE_OBJECTS=1`, `GIT_TERMINAL_PROMPT=0`,
@@ -490,17 +531,22 @@ zones of `B`.
     passes (the clone's `core.sharedRepository` among them), reading and
     writing objects through `GIT_OBJECT_DIRECTORY` set to the clone's
     `rev-parse --git-path objects` (the common dir's, so a linked worktree
-    works), so the signed commit lands in the clone without a hook. A
-    partial clone (`extensions.partialClone` or a promisor remote) is
-    refused with the recipe to fill it (`git backfill`, or a full fetch)
-    — a missing object is never fetched under the isolation. The index of
-    `--sign` is read from the clone with `ls-files -s -z` (no refresh, no
-    filter; an intent-to-add entry is a refusal) and rebuilt in the
-    temporary repository with `update-index --index-info` and `write-tree`.
+    works), so the signed commit lands in the clone without a hook. The
+    temporary repository has no remote, so nothing is fetched lazily; an
+    object the review or the signature needs that is missing — found with
+    `rev-list --objects --missing=print` over `<b>..<h>` and the trees of
+    `<b>` and the tree to sign — is a refusal with the recipe to fill it
+    (`git backfill`, or a full fetch); a partial clone with every needed
+    object present proceeds. The index of `--sign` is read from the clone
+    with `ls-files -s -z` (no refresh, no filter) and rebuilt in the
+    temporary repository with `update-index --index-info` and `write-tree`;
+    an intent-to-add entry, which `ls-files -s` shows as an empty blob, is
+    one absent from `HEAD` that `diff-index --cached --name-only -z HEAD`
+    does not report, and is a refusal.
     The working tree is never read: what is signed is the index or `<h>`,
     and its diff against the base is what is shown.
   - **The clone itself** is touched only by `rev-parse`, `ls-files -s -z`,
-    the `config` read above, `config -z --name-only --get-regexp
+    `diff-index --cached --name-only -z HEAD`, the `config` read above, `config -z --name-only --get-regexp
     '^hook\..*\.(command|event)$'`, `hook list -z` and `update-ref` to move
     the branch. These run no filter and read no attributes; the one that
     can start a hook, `update-ref`, gets `hook.<name>.enabled=false` for
@@ -511,6 +557,15 @@ zones of `B`.
     `hook list` does not mark disabled hooks counts every one it names.
     Otherwise the branch stays and the push is printed, as on a detached
     `HEAD`.
+  - **The printed push** is `git -c core.hooksPath=<an empty directory>
+    -c hook.<name>.enabled=false … push --no-verify <remote> <full
+    id>:refs/heads/<branch>` with one `-c` per listed config hook
+    (`--no-verify` skips only `pre-push`; the others stop
+    `reference-transaction`); when a listed name holds `=`, no command is
+    printed and the docs' recipe is named. `<remote>` and `<branch>` come
+    only from a remote-tracking ref the owner named as `<h>` that resolves
+    to it (`refs/remotes/<r>/<n>`), printed only when in the single-line
+    set and escaped like paths; otherwise they stay placeholders.
   - The docs give the same isolated recipe for the owner who signs by hand
     with `commit-tree -S`.
 - **Flag forms.** `waypost commit` refuses a positional argument or an
@@ -526,9 +581,11 @@ zones of `B`.
   `Waypost-Scope-Base` and on screen — so a ref name never reaches CI.
   They refuse a value starting with `-`, a flag given twice, both owner
   flags at once, either with `--all`, `--tracked`, `--force`, `--story`,
-  `--task` or `-- <paths>`, and a value that does not resolve.
-  `--dry-run` prints the whole review and exits without `[y/N]` or a
-  commit. `--sign` never runs reconcile: the owner reconciles and stages
+  `--task` or `-- <paths>`, and a value that does not resolve; beside
+  them only `--base`, `-m`/`--message` and `--dry-run` are accepted, every
+  other flag is refused. `--dry-run` goes through the same checks, gate
+  and terminal requirement, prints the whole review and exits without
+  `[y/N]` or a commit. `--sign` never runs reconcile: the owner reconciles and stages
   before signing.
 - `waypost commit --sign <h> --base <b>` (owner, fence commits) has two
   forms. **The ref form** — `<h>` is not the current `HEAD` commit, the
@@ -577,8 +634,9 @@ zones of `B`.
     --submodule=short` over the plumbing's paths — so `.gitattributes`
     (`-diff`, `binary`), textconv, external drivers, `.gitmodules`,
     `diff.*` settings and the cwd cannot hide a change. Each path is
-    diffed alone, and only when `cat-file -s` gives both sides at most
-    1 MiB; its output is read with a `maxBuffer` of sixteen times their sum
+    diffed alone, and only when `ls-tree -l` gives both sides at most
+    1 MiB (an absent side is 0; a gitlink has no size and is shown by its
+    ids, with no diff body); its output is read with a `maxBuffer` of sixteen times their sum
     plus the headers. A diff that fails is a refusal, never a truncated
     screen.
   - **Escaping of diff lines**: printable ASCII and the space print as
@@ -597,7 +655,8 @@ zones of `B`.
   - **Order, the same for both flags**: (0) the number of changed paths
     and the total size of the review, and the path of a file holding the
     whole escaped review (mode 0600, in its own `mkdtemp` directory of mode
-    0700, kept for the owner to page through); (1) the names, modes and ids of the
+    0700, for the owner to page through; removed on exit, except after
+    `--dry-run`, whose file the next owner-flag run removes); (1) the names, modes and ids of the
     changed paths the commit will **not** be a basis for; (2) the warnings
     — a `.gitattributes` or `.gitmodules` anywhere in the range, a local
     Waypost version other than the one pinned in the base's
@@ -614,7 +673,7 @@ zones of `B`.
     `why`, the effective `allow`, and the stories the range's commits on
     it name, none of them allowed.
   - **Size**: every diff up to 1 MiB, measured after escaping, is printed,
-    whatever the total. A path with a side over 1 MiB by `cat-file -s`, or
+    whatever the total. A blob path with a side over 1 MiB by `ls-tree -l`, or
     whose escaped diff exceeds 1 MiB, is printed as modes, full ids, sizes
     and the SHA-256 of each side's raw blob bytes, with `waypost scope show
     <old id> <new id> [--offset <n>]` — the diff between the two blobs, in
@@ -893,16 +952,22 @@ revisions.
   interactive terminal, `[y/N]`, the evidence in the refusal) used by
   `--approve`, `--sign` and, replacing their copies, `bin/cli/run.mjs`,
   `bin/cli/capacity.mjs`, `bin/cli/clean.mjs` and `limitDecision` in
-  `scripts/cleanup-limit.mjs`.
+  `scripts/cleanup-limit.mjs`; `[y/N]` without the timeout of
+  `lib-terminal-prompt.mjs` for the owner flags.
 - `doctor.mjs`: the zone and scope checks of §5.
 - `commit.mjs`: with zones, `git commit` and the owner flags' `commit-tree
   -S` run without the helper's 20-second timeout (a long hook, a
   hardware-key touch) and with an explicit `maxBuffer`.
 - `lib-controls.mjs` also serves the owner-safe diff of §4.
+- `bin/waypost.mjs` and the child entry of `commit.mjs` and `scope.mjs`:
+  the process-first check as the first statement, skipping `printInfo`,
+  state migration, harness and worktree detection and the heartbeat for
+  the owner flags and `scope show`; `presence-process.mjs`,
+  `presence-host.mjs`, `presence-storage.mjs`, `presence-checkout.mjs`,
+  `team-store.mjs` and `lib.mjs` spawn through the one resolver on that
+  path.
 - `scope.mjs` (or `scope-owner.mjs`): the isolation of the owner flags —
-  the `PATH`, `execPath` and module check before anything else, absolute
-  programs for every spawn (`gateCheck`'s `ps` and the machine id
-  included) and no heartbeat, the owner's signing setup read once and
+  the resolver, the owner's signing setup read once and
   passed by `-c`, the isolated environment, the temporary bare repository
   over the clone's objects (object format, common dir, partial-clone
   refusal), the `hook.<name>.enabled=false` list through
@@ -946,6 +1011,10 @@ revisions.
    and no trailers; under a zone rule (i) refuses them, and with the hook so
    does `isolate`. Which trailers Waypost's own plumbing commits carry is
    that ADR's to decide before either is accepted.
+5. A sandbox under precondition 1 that runs as the owner's UID can write
+   the owner's `$TMPDIR` and clone, and mode 0700 does not stop it: should
+   precondition 1 require such a sandbox to deny writes there, or require
+   a separate OS user whenever the owner signs on the same machine?
 
 ## Acceptance
 
@@ -1096,25 +1165,41 @@ Automated, in `tests/scope.test.mjs`, each with its expected outcome:
   through `GIT_CONFIG_KEY_<n>`, the sentinel absent;
   `filter.strip.clean = sh tools/clean.sh` with the agent's
   `.gitattributes` `*.md filter=strip` and a stat-dirty index — the
-  sentinel stays absent; a `PATH` entry `bin` (relative), an empty entry,
-  or `<tree>/bin` (also spelled in another case on macOS) holding fake
-  `git`, `ssh-keygen`, `ps`, `node` and, on Windows, `reg.exe` and a
-  `git.exe` in the cwd — refused before any spawn, the sentinel absent;
-  Waypost run by a `node` inside the tree — refused; `user.signingKey`
-  from an `include.path` into the tree — refused; `user.signingKey`,
-  `user.email` from `~/.gitconfig` and `gpg.ssh.program` pointing at a
-  1Password-style signer outside the tree — used, the commit signed and
-  verified against `allowed_signers`; `user.signingKey` in `.git/config`
-  — used; `gpg.ssh.program` resolving into the tree — refused; a SHA-256
-  clone, a linked worktree, and `core.sharedRepository=group` — signed,
-  the objects written with the clone's format and permissions; a partial
-  clone missing a candidate's blob — refused with the `git backfill`
-  recipe, nothing fetched; an intent-to-add entry in the index — refused; an
+  sentinel stays absent; run through `bin/waypost` by an absolute `node`
+  (a shebang lookup is precondition 2's, not tested as refused): a `PATH`
+  entry `bin` (relative), an empty entry on POSIX, or `<tree>/bin` (also
+  spelled in another case or normalisation on macOS) holding fake `git`,
+  `ssh-keygen`, `ps`, `df`, `mount`, `node`, and on Windows `reg.exe` and
+  `tasklist.exe` — refused before any spawn, the sentinel absent; a clean
+  `PATH` with fakes of every name in the first entry outside the tree
+  pointing back into it — refused; on Windows a clean `PATH` with
+  `git.exe` and `reg.exe` in the cwd — the work proceeds, the sentinel
+  absent; a trailing `;` in a Windows `PATH` — accepted; Waypost run by a
+  `node` inside the tree, or from a module inside any git working tree —
+  refused; `scope show` — the same refusals; `user.signingKey` from an
+  `include.path` into the tree — refused, also from a subdirectory cwd;
+  `user.signingKey`, `user.email` from `~/.gitconfig` and
+  `gpg.ssh.program` pointing at a signer outside the tree that supports
+  only `-Y sign` — used, the commit signed, and verified locally with the
+  absolute `ssh-keygen` against `allowed_signers`; `user.signingKey` in
+  `.git/config` — used; `gpg.ssh.program` resolving into the tree, or
+  `./tools/sign` — refused; a SHA-256 clone, a linked worktree, and
+  `core.sharedRepository=group` — signed, the objects written with the
+  clone's format and permissions; a blobless clone missing a candidate's
+  blob — refused with the `git backfill` recipe, nothing fetched; the same
+  clone after `git backfill` — proceeds; `git add -N` of a new file —
+  refused; the printed push run in a clone with `core.hooksPath=.husky`
+  and a config `reference-transaction` hook — no hook runs; a branch name
+  with a bidi character — a placeholder printed; `[y/N]` left unanswered
+  for five minutes — still waiting; stdout redirected to a file —
+  refused; an
   agent's diff in a clone with `diff.relative`, `diff.noprefix` and
   `color.ui=always` — the same output as in a clean clone.
 - **Output** (both flags): 30 ADR bodies and README prose changed beside a
   fence decision — every diff printed, none counted; a path over 1 MiB —
-  modes, ids, sizes and SHA-256 decided by `cat-file -s` before any diff,
+  modes, ids, sizes and SHA-256 decided by `ls-tree -l` before any diff;
+  a new ADR, a deleted file and a gitlink update in a zone — sized 0 or
+  shown by ids, never refused for size;
   `waypost scope show <old> <new>` printing the escaped diff, confirmed by
   typing its name; a template migration touching 300 files — the path
   count and total size first and the review file written; `--approve`
@@ -1551,9 +1636,36 @@ still uses the branch; break-glass with its ops note.
   refused, claims out of `--sign`, `allowed_signers` in `code_refs`;
   corrected acceptance (husky, `GIT_TEST_ASSUME_DIFFERENT_OWNER`). Left
   out, for its own story: `<root>\git.exe` on Windows for every
-  `waypost commit`, outside the owner flags.
-- A twenty-fourth, targeted critic pass is due before acceptance.
+  `waypost commit`, outside the owner flags (pass 24 showed the owner
+  flags hit it too, before their own code ran).
+- Critic pass 24 (2026-11-28, on 6867a83): *revise* — the `PATH` check
+  came after `bin/waypost.mjs` and the child script had already spawned
+  `ps` and `git` by bare name (`harnessProcess`, `detectHarness`,
+  `isLinkedWorktree`, `readConfig`; reproduced), and the list of programs
+  missed `df`, `mount`, session-liveness `ps`, `core.ignorecase` and
+  Windows' `tasklist`; precondition 2 promised a `node` check a shebang
+  defeats before Waypost runs (reproduced), and the owner's Waypost in
+  this repository is a checkout agents edit; the partial-clone refusal
+  keyed on configuration survived its own `git backfill` recipe
+  (reproduced); `cat-file -s` failed on added, deleted and gitlink paths;
+  intent-to-add is invisible in `ls-files -s`; local verification went
+  through the owner's signer; the printed push ran `reference-transaction`
+  despite `--no-verify` (reproduced); `[y/N]` timed out after 60 seconds;
+  `<remote>` and `<branch>` had no source. Folded in: the process-first
+  check as the first statement of both processes, skipping all
+  pre-dispatch work, one resolver for every spawn with `(dev, ino)`
+  containment and Windows `PATH` rules, `NoDefaultCurrentDirectoryInExePath`
+  in Waypost's own environment and libuv ≥ 1.48, `LC_ALL=C`; precondition
+  2 rewritten around an absolute launch of a released Waypost, with an
+  adoption step and a module-in-any-tree refusal; missing objects, not
+  configuration, refused; sizes from `ls-tree -l`; intent-to-add found
+  through `diff-index`; verification by the absolute `ssh-keygen`; the
+  printed push and fetch with hooks off and names only from a named
+  remote-tracking ref; no timeout and a terminal on stdout; flags beside
+  the owner flags limited, `--dry-run` gated, the review file's lifetime;
+  open question 5 on a same-UID sandbox.
+- A twenty-fifth, targeted critic pass is due before acceptance.
 
 ---
 
-*Last updated: 2026-11-27*
+*Last updated: 2026-11-28*
