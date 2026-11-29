@@ -12,7 +12,7 @@ superseded_by: null
 review_status: pending
 reviewed_at: null
 drafted_by: {"harness":"claude","provider":null,"date":"2026-11-07"}
-code_refs: ["scripts/commit.mjs", "scripts/agents-detection.mjs", "scripts/cleanup-limit.mjs", "bin/cli/run.mjs", "bin/cli/capacity.mjs", "bin/cli/clean.mjs", "package.json", "scripts/doctor.mjs", "scripts/lib-frontmatter.mjs", "scripts/lib.mjs", "scripts/story-section.mjs", "scripts/sessions.mjs", "scripts/reconcile.mjs", "scripts/team-legacy.mjs", "scripts/team-integration.mjs", "bin/waypost.mjs", "scripts/presence-process.mjs", "scripts/presence-host.mjs", "scripts/presence-storage.mjs", "scripts/presence-checkout.mjs", "scripts/team-store.mjs", "scripts/lib-terminal-prompt.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "agents/reviewer.md", "docs/cli-reference.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/waypost/allowed_signers (planned)", "scripts/scope.mjs (planned)", "scripts/lib-controls.mjs (planned)", "scripts/hooks.mjs (planned)", "tests/scope.test.mjs (planned)", ".github/workflows/scope-audit.yml (planned)"]
+code_refs: ["scripts/commit.mjs", "scripts/agents-detection.mjs", "scripts/cleanup-limit.mjs", "bin/cli/run.mjs", "bin/cli/capacity.mjs", "bin/cli/clean.mjs", "package.json", "scripts/doctor.mjs", "scripts/lib-frontmatter.mjs", "scripts/lib.mjs", "scripts/story-section.mjs", "scripts/sessions.mjs", "scripts/reconcile.mjs", "scripts/team-legacy.mjs", "scripts/team-integration.mjs", "bin/waypost.mjs", "scripts/capacity-boot.mjs", "scripts/presence-process.mjs", "scripts/presence-host.mjs", "scripts/presence-storage.mjs", "scripts/presence-checkout.mjs", "scripts/team-store.mjs", "scripts/lib-terminal-prompt.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "agents/reviewer.md", "docs/cli-reference.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/waypost/allowed_signers (planned)", "scripts/scope.mjs (planned)", "scripts/lib-controls.mjs (planned)", "scripts/hooks.mjs (planned)", "tests/scope.test.mjs (planned)", ".github/workflows/scope-audit.yml (planned)"]
 related: "ADR-0001 (harness-agnostic core), ADR-0006 (commit protocol; amended here), ADR-0007 (presence and leases), ADR-0008 (token budget), ADR-0009 (artifact integrity), ADR-0010 (coordination follows the repository), ADR-0011 (guards), solo-entry ADR (task trailer), rule-compliance ADR (proposed; shared hook host)"
 protect: [{"paths": [".github"], "allow": [], "why": "the audit definition and CI change only with the owner's approval"}]
 guards: []
@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised twenty-seven times (2026-11-07 … 2026-11-28) after fresh-context critic passes |
+| **Status** | proposed — revised twenty-eight times (2026-11-07 … 2026-11-28) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR |
@@ -51,7 +51,7 @@ What exists today:
   hand. Everything in the working copy, the git config and the git common dir
   is the agent's to change.
 
-Twenty-seven critic passes found ways for the agent to grant itself permission —
+Twenty-eight critic passes found ways for the agent to grant itself permission —
 tags, a `grants` key, the story it names, the binding, a `type:` change, an
 owners file, a reconfigurable verifier, a launderable history walk, the
 owner's forge credentials, "update branch" merges, recombining automatic
@@ -98,11 +98,14 @@ proves them):
    forge credentials nor signing key, and pushes as **a separate GitHub
    account with the Write role, or a GitHub App**, with a fine-grained
    token without admin, secrets, workflows, checks, statuses, actions or
-   bypass rights — a token from the owner's own account acts as admin and
-   bypasses every ruleset. A ruleset forbids the agent creating tags; a
+   bypass rights — a token from the owner's own account acts as the
+   Repository admin that the approval and tag rulesets let bypass them. A
+   ruleset forbids the agent creating tags; a
    branch ruleset on `waypost-approval/**` restricts creations, updates and
    deletions, with only the Repository admin role (the owner) in its
-   bypass list.
+   bypass list. Rulesets and environments in a private repository need
+   GitHub Pro, Team or Enterprise; on Free they exist only for public
+   repositories.
 2. The owner key is protected (a hardware key with touch, or a passphrase not
    cached where the agent runs), and the owner signs from a **signing
    clone** of their own, with their own git configuration and Waypost
@@ -112,10 +115,12 @@ proves them):
    `core.sshCommand` or a configured program points inside a working tree.
    The simplest one is a bare clone — `git clone --bare <url>`, then
    `git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'`
-   and `git fetch origin`, so the remote default refs of §5 exist (a
-   `--mirror` clone has none and refuses refspecs on push): it has no
-   working tree, and the ref forms of the owner flags run in it, taking no
-   leases and no team gate (it has no binding); the index form of
+   and `git fetch origin` (with `git remote set-head origin --auto` on a
+   git that creates no `origin/HEAD` on fetch), so the remote default refs
+   of §5 exist (a `--mirror` clone has none and refuses refspecs on push):
+   it has no working tree, and the ref forms of the owner flags run in it
+   (they move nothing, so they take no leases and no team gate in any
+   clone); the index form of
    `--sign` refuses in a bare repository (`rev-parse
    --is-bare-repository`) and needs a working clone with the same
    property. The owner flags read the clone's configuration with
@@ -135,8 +140,10 @@ proves them):
      `opt/node/bin/node`, not a `Cellar` version; re-checked after an
      upgrade), taken outside the clone, with a released Waypost unpacked
      outside any checkout: a `#!/bin/sh` wrapper with both paths absolute
-     that also sets a fixed absolute `PATH` for every Waypost call in the
-     signing clone, or `& '…\node.exe' '…\bin\waypost'` from PowerShell,
+     that also sets a fixed absolute `PATH`, unsets `NODE_OPTIONS` (code it
+     preloads has run before Waypost's warning), and, for a bare clone
+     under a `~/.git` of dotfiles, sets `GIT_CEILING_DIRECTORIES` to the
+     clone's parent, for every Waypost call in the signing clone, or `& '…\node.exe' '…\bin\waypost'` from PowerShell,
      never cmd.exe inside the clone.
    - **Plain git in the signing clone.** The docs give one recipe, for
      POSIX sh and PowerShell and checked in the live runbook against a
@@ -149,23 +156,49 @@ proves them):
      write (precondition 1), and merged through its own pull request; the
      owner then closes the agent's (GitHub closes it by itself only after
      a merge commit with the agent's head unchanged). A later re-sign
-     after "update branch" is pushed to the same approval branch. A
-     branch name never enters a command line. **A tree that changes
-     anything under `.github/`** is never pushed to the base repository:
-     a branch there would run the agent's workflow files with the base's
-     secrets and whatever `permissions:` they ask for, before any check
-     is red. The owner flags then print no base push, warn in (2) and
-     (4), and the docs route it through the contributor's fork branch
-     (with "allow edits by maintainers") or back to the contributor. Reconciling and staging before an index `--sign` are
+     after "update branch" is pushed to the same approval branch: the
+     printed push names the first owner commit already in `<b>..<h>`,
+     by full id, or the new one when there is none. A branch name is
+     never typed or pasted into a command line. **A fork's head that
+     changes `.github/`** is never pushed to the base repository: a
+     branch there would run the fork's workflow files and the local
+     actions they use with the base's secrets and whatever
+     `permissions:` they ask for, before any check is red. This is
+     decided by origin, not by tree: the owner flags print no base push
+     when `<h>` is not the tip of a remote-tracking branch of the signing
+     clone (other than `waypost-approval/*`) — so it came from
+     `refs/pull/<n>/head` — and `<new>:.github` differs from the current
+     remote default ref's. An agent's same-repository pull request, whose
+     tree is already a branch of the base, gets the push as usual, and
+     the owner pushes their own branches as usual. For a fork the owner
+     flags warn in (2) and (4), and the docs give a second recipe,
+     checked in the live runbook against a hostile branch name: the
+     fork's owner, repository and branch are read only into quoted shell
+     variables from `gh pr view <n> --json
+     headRepositoryOwner,headRepository,headRefName,maintainerCanModify`,
+     the recipe stops unless `maintainerCanModify` is true (GitHub
+     documents it for forks owned by personal accounts), and the push is
+     `git push "https://github.com/${owner}/${repo}.git"
+     "${id}:refs/heads/${name}"`. For an organization's fork, or without
+     that permission, the owner sends `git bundle create <file> <full
+     b>..<full id>` and the contributor fetches the commit into their
+     branch. Reconciling and staging before an index `--sign` are
      the owner's plain Waypost and `git add`, run through the same wrapper.
 3. The protected branch is the default branch, requires the audit check
    (source: GitHub Actions) with no bypass, requires branches to be up to
    date, and allows merge commits or squash only. No merge queue.
-4. Every workflow that runs on refs other than the default branch and
-   release tags — the agent's branches and `waypost-approval/` alike —
-   has read-only `permissions:` and no secrets, and the repository's
-   default token permission is read; secrets live only in environments
-   restricted to the default branch and release tags.
+4. No workflow file on any branch gives a run the agent can trigger
+   write permissions or secrets: GitHub lets a token without the
+   workflow right commit a workflow file identical to one on any other
+   branch of the repository, so a stale branch's version counts, and
+   `permissions:` in a file raises the token above the repository's
+   default unless an organization owner caps it. No default-branch
+   workflow that the agent's actions trigger (`pull_request_target`,
+   `workflow_run`, `issue_comment` and the like) runs the pull request's
+   code — the audit workflow reads the head only as data. The
+   repository's default token permission is read; secrets live only in
+   environments restricted to the default branch and release tags, and
+   no job on an agent-triggerable event names such an environment.
 5. The Actions event policy allows `pull_request_target` for the audit
    workflow file (blocked by default in public repositories from 2026-12-02).
 6. Open question 2 is answered on a throwaway repository before this column
@@ -414,8 +447,8 @@ current branch's tip and the index's tree — rebuilt in the isolated
 repository from `ls-files -s -z`, never `write-tree` in the clone — equals
 `<h>^{tree}`, it moves the branch (`update-ref -m "waypost: owner approval" HEAD <new> <h>`);
 otherwise it prints the new commit's full id and the push to an
-owner-only branch, as §4, "Nothing to paste", describes — unless the tree
-changes `.github/` (precondition 2). Approving a commit the hook kept off the branch is the hook
+owner-only branch, as §4, "Nothing to paste", describes — unless a fork's
+head changes `.github/` (precondition 2). Approving a commit the hook kept off the branch is the hook
 story's.
 `safe.directory=` refuses a repository owned by another user; every git call
 of `--approve` and `--sign` carries it, inside the isolation of §4. An approval
@@ -514,10 +547,11 @@ zones of `B`.
   command. The docs say: run them from a terminal outside any harness or IDE
   agent. This is a guard against drift, not against an agent holding the
   key: such an agent can sign with plain `git commit-tree -S` (precondition 2).
-  `--sign` adds content, so it runs the checks `waypost commit` runs —
-  foreign leases on the signed paths and the team gate — inside
-  `withTeamCommitGate`; claims do not apply, since the owner flags take no
-  story.
+  The index form of `--sign` adds content to a branch, so it runs the
+  checks `waypost commit` runs — foreign leases on the signed paths and
+  the team gate — inside `withTeamCommitGate`; the ref forms move nothing
+  and take neither, in any clone; claims do not apply, since the owner
+  flags take no story.
 - **Isolation of the owner flags.** Every command a git hook, a config
   hook (`hook.<name>.command`), a filter, a diff or merge driver, an
   fsmonitor or a `PATH` lookup could start is out of reach:
@@ -535,10 +569,19 @@ zones of `B`.
     that `.git` is a file pointing into the superproject's
     `.git/modules/` (an unrelated `~/.git` of dotfiles does not count);
     and every worktree of the repository — the main one and each
-    `<common dir>/worktrees/*/gitdir` target. When the project root is
-    itself a git directory (it holds `HEAD`, `objects/` and `refs/`: a
-    bare clone), the walk stops there, so a bare signing clone has no
-    working tree even under a `~/.git` of dotfiles. The
+    `<common dir>/worktrees/*/gitdir` target. `.git` is looked for
+    first at every level, as git does, so a root holding `.git` is a
+    working tree whatever else it holds. A root without `.git` that holds
+    `HEAD`, `objects/` and `refs/` is taken as a bare clone only when git,
+    run with `-c safe.bareRepository=explicit` and `--git-dir` naming it,
+    accepts it; its own linked worktrees (`worktrees/*/gitdir`) join the
+    set, and the walk goes on upwards from it: an enclosing `.git` is a
+    refusal naming it, unless the owner's `GIT_CEILING_DIRECTORIES`
+    (precondition 2's wrapper) stops the walk below it — how a bare clone
+    under a `~/.git` of dotfiles is accepted. A bare-looking directory
+    committed inside a clone therefore never empties the set. Every git
+    call on this path carries `-c safe.bareRepository=explicit`, and
+    `--git-dir` only for an accepted bare root. The
     check refuses when a `PATH` entry is relative, or (on POSIX) empty, or
     its realpath lies inside the working tree — decided by comparing
     `(dev, ino)` (read with `bigint: true`) of the realpath's ancestors
@@ -562,14 +605,20 @@ zones of `B`.
     walking the checked `PATH`, and the realpath of what is found must lie
     outside the tree; not found when needed is a refusal — `ps` included,
     so the owner flags never fall back to environment markers alone (the
-    other gated commands keep that fallback). On Windows the process table
-    comes from CIM: `processTable()` runs the resolved
+    other gated commands keep that fallback). On Windows the owner flags
+    take their process table from CIM through `ownerProcessTable()`, used
+    by `ownerGate` alone; `processTable()` stays null on Windows, so the
+    heartbeat, liveness, `sessions --prune`, `doctor` and every other
+    command there are unchanged (presence on Windows is its own story
+    under ADR-0007). It runs the resolved
     `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` with
-    `-NoProfile -NonInteractive -Command "Get-CimInstance Win32_Process |
-    Select-Object ProcessId,ParentProcessId,Name,CommandLine |
-    ConvertTo-Json -Compress"` instead of returning null, so `gateCheck`
-    walks the ancestry there too; a CIM failure is a refusal for the owner
-    flags and the markers-only fallback for the rest. The child script is started
+    `-NoProfile -NonInteractive`, `PSModulePath` set to `$PSHOME\Modules`,
+    and a command that sets `[Console]::OutputEncoding` to UTF-8 and prints
+    `ProcessId`, `ParentProcessId`, `Name` and the creation time in Unix
+    seconds computed inside PowerShell (as `scripts/capacity-boot.mjs`
+    does) — no `CommandLine` — with an explicit timeout of 30 seconds and
+    `maxBuffer`; a failure or a timeout is a refusal that says "try
+    again". The child script is started
     with `process.execPath`, the one program not taken from the resolver.
     The acceptance runs the owner flags' passing scenarios with
     `NODE_OPTIONS=--import=<recorder>`, so the dispatcher and the child
@@ -623,10 +672,11 @@ zones of `B`.
     size outside mode 160000, where `ls-tree -l` prints `-`) — is a
     refusal "object missing, not unreadable", never the fail-closed
     "unreadable" of a candidate, with the recipe printed in hex only:
-    `git backfill --no-sparse <full h> <full b>` (plain `git backfill`
-    starts from `HEAD` and misses a fetched ref, and a plain or
-    `--refetch` fetch fills nothing), or a fresh clone without
-    `--filter`; a partial clone with every needed object present
+    a fresh clone without `--filter`, and on git 2.54 or later (where it
+    was checked; `backfill` is experimental and documents a revision
+    range from 2.55) also `git backfill --no-sparse <full h> <full b>`
+    (plain `git backfill` starts from `HEAD` and misses a fetched ref,
+    and a plain or `--refetch` fetch fills nothing); a partial clone with every needed object present
     proceeds. The index of `--sign` is read from the clone
     with `ls-files -s -z` (no refresh, no filter) and rebuilt in the
     temporary repository with `update-index --index-info` and `write-tree`;
@@ -656,9 +706,11 @@ zones of `B`.
   - **Nothing to paste.** When the branch does not move, the owner flags
     print the new commit's full id and `git push <remote> <full
     id>:refs/heads/waypost-approval/<full id>` with `<remote>` a literal
-    placeholder, and name the docs' recipe (precondition 2) — and when
-    `diff(<b>, <new>)` changes anything under `.github/`, no base push at
-    all, only the warning of precondition 2. Every
+    placeholder (or, on a re-sign, the first owner commit's id in
+    `<b>..<h>`), and name the docs' recipe (precondition 2) — and for a
+    fork's head that changes `.github/` against the current remote
+    default ref, no base push at all, only the warning and the fork
+    recipe of precondition 2. Every
     printed command — this push, the `backfill` recipe, the refusals of
     `waypost commit` and `waypost merge` — holds only hex ids, fixed
     words and placeholders; no branch, path, remote, hook or directory
@@ -819,7 +871,7 @@ zones of `B`.
 | Local base | For an evaluated commit `c`: the remote default refs are, for every remote, each existing `refs/remotes/<r>/<n>` with `<n>` the target of `refs/remotes/<r>/HEAD`, `main` or `master`. The bases are the maximal ones (`git merge-base --independent`) among `merge-base --all c R`. Zones are the union of the zones of every base. The rule passes if it passes against any base under those zones. Without such a ref or base (no remote, a shallow clone), `b = c^1` with the zones of `c^1`. A refusal names the base |
 | Local verdict | `waypost commit` refuses every zone path in `diff(c^1, c)` without a basis in `c`; zone paths without a basis that `c` does not touch are printed as warnings. CI judges the whole range |
 | `waypost commit` with zones | As today, staging happens in the scratch copy of the index. The rule runs on the tree the commit will have, by mode: with `-- <paths>` (`git commit --only`), a temporary index from `read-tree HEAD` plus `update-index --add --remove -- <paths>` from the working tree, as `--only` itself takes them — others' staged paths are not judged; in every other mode (a bare commit, `--all`, `--tracked`, a merge, a cherry-pick, revert or rebase in progress), `write-tree` of the index that will be committed, others' staged paths included; an index with unmerged entries is left to git's own refusal. It uses the pending trailers and `MERGE_HEAD` (through `git rev-parse --git-path`). A refusal exits 4 before `git commit`, leaving the real index as it was. Then the usual `git commit` — every hook, `commit.gpgSign`, merge state and reflog behave as in git; the team gate wraps it as today. Afterwards the commit git reports — the abbreviated id in its summary line, matched as `[<label>`, then any text without `]` (git translates ` (root-commit)`, in zh_CN as `（根提交）` with no ASCII space), then ` <hex>]`, with `<label>` the branch name from `symbolic-ref -q HEAD` read before the commit, `refs/heads/` stripped (never `--short` or `--abbrev-ref`, which print `heads/main` beside a tag `main`), or on a detached `HEAD` any text without `]` (git translates `detached HEAD`), and resolved with `rev-parse --verify <hex>^{commit}`; a summary that does not match exits 4 — must have the expected first parent; its tree and parsed `Waypost-*` trailers are compared with what was evaluated, and `HEAD` with that id: if `HEAD` does not contain it (a post-commit hook amended it) and the expected parent is an ancestor of `HEAD`, the rule runs on `<expected parent>..HEAD`; if the expected parent is not an ancestor (the branch was switched under it), exit 4 naming both ids; if `HEAD` contains it, a commit on top is someone else's and left alone. If anything differs, the rule runs again, and a refusal then exits 4 with the commit's id and leaves the commit in place (locally nothing is trusted; CI refuses it). `--dry-run` evaluates and prints. The refusal names the ADR, its quoted `why`, its `allow`, the commits without a basis, the base, and the ways out: restore `p` to the base's content, rebase the commits away, or ask the owner to approve — for a fence crossing, a signed fence commit instead |
-| `waypost merge` with zones | `git merge --no-commit` brings the merged artifacts onto disk first; then as `waypost commit`. A refusal leaves the merge in progress, names the zone paths and the ways out — `git --literal-pathspecs restore --source=<full id of b> --staged --worktree --pathspec-from-file="$(git rev-parse --git-path waypost/restore-paths)" --pathspec-file-nul`, with that file of NUL-separated zone paths written by Waypost, and `--literal-pathspecs` so `src/auth/x*` or `src/app/[id]/page.tsx` restores only itself, never a sibling's uncommitted work (which also removes a path the merged branch added, and drops this side's own change of `p` too — the refusal says so) then `waypost commit`, or ask the owner (for a fence commit's paths: commit the merge with plain git, then the owner re-signs it with an empty fence commit) — and never suggests `git merge --abort`, which also unstages and resets what other sessions staged (`scripts/commit.mjs`). Forwards `--story` and `--task` |
+| `waypost merge` with zones | `git merge --no-commit` brings the merged artifacts onto disk first; then as `waypost commit`. A refusal leaves the merge in progress, names the zone paths and the ways out — `git -C "$(git rev-parse --show-toplevel)" --literal-pathspecs restore --source=<full id of b> --staged --worktree --pathspec-from-file="$(git rev-parse --path-format=absolute --git-path waypost/restore-paths)" --pathspec-file-nul`, with that file of NUL-separated zone paths, relative to the top level, written by Waypost, `-C` and the absolute file path so it restores the same paths from any subdirectory (pathspecs are read relative to the cwd), and `--literal-pathspecs` so `src/auth/x*` or `src/app/[id]/page.tsx` restores only itself, never a sibling's uncommitted work (which also removes a path the merged branch added, and drops this side's own change of `p` too — the refusal says so) then `waypost commit`, or ask the owner (for a fence commit's paths: commit the merge with plain git, then the owner re-signs it with an empty fence commit) — and never suggests `git merge --abort`, which also unstages and resets what other sessions staged (`scripts/commit.mjs`). Forwards `--story` and `--task` |
 | `waypost scope check [--story <s>] <path…>` | Before editing: per path `ok`, `allowed`, `outside (story scope)`, `protected (ADR id, why)` for a zone path, `protected (candidate, ADR id)` for a candidate whose change would be a fence crossing. Exit 0 all ok/allowed, 3 some outside and none protected, 4 some protected, 2 usage error |
 | `waypost scope audit --range <b>..<h> [--keys <file>]` | The rule as the required check runs it. Exit 4 on a missing basis, an unmet crossing or pin, or a candidate unreadable in `h`; 2 on an unknown range, a base that is not an ancestor of the head, or missing keys in CI |
 | `doctor` | Validates zones and story scopes, `allow` entries resolving to nothing (a dangling entry admits whoever creates it), a missing or too-long `why`, a zone selecting no tracked file (`warn`), a zone entry inside a submodule, a bound vault whose zones cannot apply, a folded collision under a zone entry among tracked files. No history walk, no graph edge |
@@ -981,9 +1033,11 @@ revisions.
 - **A hook that changes the tree** after evaluation can leave a refused
   commit in place locally; CI refuses it.
 - **Fork pull requests** land through the owner's `waypost-approval/`
-  branch like any other — except a tree changing `.github/`, which never
-  goes to the base repository: it needs the fork's branch with "allow
-  edits by maintainers", or the contributor adds the owner's commit.
+  branch like any other — except a fork's head changing `.github/`,
+  which never goes to the base repository: the owner pushes to the
+  fork's branch through `gh`-filled variables when the contributor
+  allows maintainer edits (a personal-account fork), otherwise sends a
+  `git bundle` back to the contributor.
 - **Re-signatures**: after every "update branch" that changes a candidate a
   pull request's fence commit carries, or a signed fence-commit path whose
   basis was that fence commit, the owner signs again (an empty fence commit)
@@ -1019,8 +1073,9 @@ revisions.
   `gateCheck` decides by environment markers on every OS (`CODEX_HOME`,
   `OPENCODE_CONFIG` and the like, often exported from a shell profile), and
   by those alone where the process table is unavailable (`processTable()`
-  returns null: a missing or empty `ps`, a CIM failure on Windows) —
-  except the owner flags, which then refuse. Such markers, IDE terminals
+  returns null: a missing or empty `ps`, and always on Windows) — except
+  the owner flags, which take theirs from CIM on Windows and refuse
+  without one. Such markers, IDE terminals
   that export them, and terminals without a TTY (Git Bash under mintty)
   refuse the owner too — the owner then unsets the marker or uses Windows
   Terminal or `winpty`;
@@ -1074,8 +1129,8 @@ revisions.
   state migration and the heartbeat and moving harness and worktree
   detection after it for the owner flags and `scope show`; the ref forms
   in a bare signing clone (today `commit.mjs` refuses a root without
-  `.git`); `presence-process.mjs` with a CIM process table on Windows,
-  `presence-host.mjs`, `presence-storage.mjs`, `presence-checkout.mjs`,
+  `.git`); `presence-process.mjs` (unchanged on Windows: the owner
+  flags' CIM table lives in `scope.mjs`), `presence-host.mjs`, `presence-storage.mjs`, `presence-checkout.mjs`,
   `team-store.mjs` and `lib.mjs` spawn through the one resolver on that
   path.
 - `scope.mjs` (or `scope-owner.mjs`): the isolation of the owner flags —
@@ -1088,7 +1143,10 @@ revisions.
   `.github/waypost/allowed_signers`; the pinned-version warning; the size
   fallback and `waypost scope show <old> <new>`.
 - This repository: `.github/waypost/allowed_signers` with the owner's key,
-  added with `scope-audit.yml`.
+  added with `scope-audit.yml`; `NPM_TOKEN` moved from a repository secret
+  into an environment `npm` restricted to tags `v*`, with `environment:
+  npm` on the publish job of `release.yml` (precondition 4), before
+  acceptance.
 - `lib-frontmatter.mjs`: the scalar step exported for the strict reader.
 - `story-section.mjs`, `bin/cli/artifacts.mjs`, `bin/cli/core.mjs`: `story
   scope add`.
@@ -1114,7 +1172,12 @@ revisions.
    ruleset on `waypost-approval/**` with only Repository admin in bypass
    refuses the agent's account and App, and that a `waypost-approval/`
    pull request runs workflows without secrets under precondition 4;
-   whether a
+   whether GitHub's exception for a workflow file identical to one on
+   another branch also applies to a fine-grained token's "Workflows"
+   permission and to a GitHub App, and whether a token without it may
+   create a branch pointing at an existing commit (`refs/pull/<n>/head`,
+   old history) whose workflows differ; whether "allow edits by
+   maintainers" exists for an organization's fork; whether a
    fine-grained token can push a tag named like the default branch. GitHub
    documents that a skipped run counts as success (hence no `if:`) and that
    `pull_request_target` is usable for required checks.
@@ -1129,7 +1192,9 @@ revisions.
    that ADR's to decide before either is accepted.
 ## Acceptance
 
-Automated, in `tests/scope.test.mjs`, each with its expected outcome:
+Automated, in `tests/scope.test.mjs`, each with its expected outcome
+(items marked "on Windows" are skipped elsewhere and run on the Windows VM
+from the live runbook, since CI runs only `ubuntu-latest`):
 
 - **No zones**: a repository without candidates — `waypost commit` and
   `waypost merge` produce the same commits, trailers, hooks and index as
@@ -1323,15 +1388,25 @@ Automated, in `tests/scope.test.mjs`, each with its expected outcome:
   `PATH` — refused; a bare clone with the docs' refspec — both ref forms
   run, no lease or team gate taken, the index form refused as bare; a
   `--mirror` clone — refused for lacking a remote default ref; a bare
-  clone inside a `~/.git` of dotfiles — no working tree, accepted;
+  clone inside a `~/.git` of dotfiles — refused naming it, and accepted
+  through the wrapper's `GIT_CEILING_DIRECTORIES`; a committed
+  `fixtures/x.git` holding `HEAD`, `objects/`, `refs/` and a `config`
+  whose `gpg.ssh.program` points into the clone, as the cwd or
+  `--project` — refused naming the enclosing `.git`, the program never
+  run; a root holding both `.git` and those markers — a working tree; a
+  bare clone with a linked worktree and `<wt>/bin` in `PATH` — refused;
   `core.hooksPath=.husky/_`, an `include.path` or an `includeIf.*.path`
   into the working tree — warned about in (2); a fork pull request
   changing `.github/workflows/ci.yml` — no base push printed, the
-  warning in (2) and (4); a non-empty `NODE_OPTIONS` — warned about in
+  warning in (2) and (4) and the fork recipe; a same-repository pull
+  request changing `.github/` — the push printed; a re-sign after
+  "update branch" — the push names the first owner commit's branch; a non-empty `NODE_OPTIONS` — warned about in
   (2) and before `[y/N]`; a spawn with `shell: true` — caught by the
   recorder; on Windows — the process table from CIM, a harness ancestor
-  refused, a plain Windows Terminal reaching `[y/N]`, a CIM failure
-  refused; an
+  refused, a plain Windows Terminal reaching `[y/N]`, a CIM failure or
+  timeout refused with "try again"; on Windows `brief`, `status` and
+  `sessions --prune` — no PowerShell started, output and pruning as
+  before; an
   agent's diff in a clone with `diff.relative`, `diff.noprefix` and
   `color.ui=always` — the same output as in a clean clone.
 - **Output** (both flags): 30 ADR bodies and README prose changed beside a
@@ -1450,7 +1525,9 @@ Automated, in `tests/scope.test.mjs`, each with its expected outcome:
   `src/auth/$(id)`, which appears in no printed command; a zone path
   `src/auth/x*` beside an edited `src/auth/xyz`, and `src/app/[id]/page.tsx`
   beside an edited `src/app/i/page.tsx` — only the literal path restored,
-  the sibling's edit kept.
+  the sibling's edit kept; the printed restore run from a subdirectory
+  `a/` for a zone path `a/b` — `a/b` restored, `a/a/b` and its
+  neighbours untouched.
 - **`commit` modes**: a bare `waypost commit` and `--all` with another
   session's staged zone path — judged (it is in the committed index); `--
   <deleted zone path>` — judged as a deletion; the evaluated tree equals the
@@ -1506,7 +1583,13 @@ recipe — the approval pull request green, the agent's closed; the recipe
 against a branch named `x'$(touch${IFS}PWNED)'` — the sentinel absent; the
 agent's account pushing to `waypost-approval/<id>` — rejected by the
 ruleset; a fork pull request changing `.github/` — never pushed to the
-base, approved through the fork branch; a pull request editing the audit workflow —
+base, approved through the fork branch by the `gh`-variable recipe, also
+for a fork branch named `x'$(touch${IFS}PWNED)'` — the sentinel absent;
+the agent's token committing a workflow file identical to one on a stale
+branch — recorded, and every branch's workflow files audited for write
+permissions and secrets; the owner's `pull_request_target` and
+`workflow_run` workflows — none runs the pull request's code; a run from
+`waypost-approval/` — cannot read `NPM_TOKEN`; a pull request editing the audit workflow —
 red; the agent pushing a tag `main` — refused by the ruleset, and the audit
 still uses the branch; break-glass with its ops note.
 
@@ -1890,7 +1973,37 @@ still uses the branch; break-glass with its ops note.
   runbook; bare clones without leases or team gate and the index form
   refused there; `includeIf`; the `NODE_OPTIONS` warning repeated; the
   recorder's mark and `shell: true`.
-- A twenty-eighth, targeted critic pass is due before acceptance.
+- Pass twenty-eight (revision 27): §3 untouched; the base push for a
+  fork's `.github/` closed, but revision 27's own mechanisms regressed:
+  the `merge` restore read root-relative paths from the cwd and, from a
+  subdirectory, restored `a/a/b` over a sibling's work (reproduced); the
+  walk's stop at a git directory was decided by markers the tree can
+  commit, emptying the working-tree set (reproduced), and dropped a bare
+  clone's linked worktrees; the CIM table went into the shared
+  `processTable()`, turning on Windows presence, a PowerShell run per
+  command and pruning of live records; precondition 4 missed GitHub's
+  exception for a workflow file identical to another branch's and
+  default-branch workflows the agent triggers, and this repository's
+  `NPM_TOKEN` breaks it; the fork route pasted a branch name; the
+  `.github/` rule judged by tree, blocking same-repository pull requests
+  and the owner's own branches; re-signs made a second approval branch;
+  `backfill`'s revision range and `origin/HEAD` on older git; "bypasses
+  every ruleset"; leases for ref forms; Windows items in a Linux-only CI.
+  Folded in: the restore through `-C` the top level and an absolute
+  pathspec file; `.git` first, a bare root accepted only by git under
+  `safe.bareRepository=explicit`, the walk continuing upwards with the
+  owner's `GIT_CEILING_DIRECTORIES`; `ownerProcessTable()` for
+  `ownerGate` alone without `CommandLine`, with creation time, timeout,
+  `maxBuffer`, UTF-8 and `$PSHOME\Modules`; precondition 4 over every
+  branch and agent-triggered event, `NPM_TOKEN` into an environment; the
+  fork recipe through `gh` variables or a bundle; the `.github/` rule by
+  origin against the current default ref; the re-sign push naming the
+  first owner commit; a fresh clone first and `backfill` from git 2.54;
+  `git remote set-head`; ref forms without leases anywhere; the wrapper
+  unsetting `NODE_OPTIONS`; plan requirements; Windows items on the VM;
+  open question 2 extended.
+- A twenty-ninth, targeted critic pass (preconditions 2 and 4, the
+  working-tree walk) is due before acceptance.
 
 ---
 
