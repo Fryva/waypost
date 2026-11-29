@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised twenty-nine times (2026-11-07 … 2026-11-28) after fresh-context critic passes |
+| **Status** | proposed — revised thirty times (2026-11-07 … 2026-11-29) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR |
@@ -51,7 +51,7 @@ What exists today:
   hand. Everything in the working copy, the git config and the git common dir
   is the agent's to change.
 
-Twenty-nine critic passes found ways for the agent to grant itself permission —
+Thirty critic passes found ways for the agent to grant itself permission —
 tags, a `grants` key, the story it names, the binding, a `type:` change, an
 owners file, a reconfigurable verifier, a launderable history walk, the
 owner's forge credentials, "update branch" merges, recombining automatic
@@ -97,8 +97,11 @@ proves them):
    not meet this. It holds neither the owner's
    forge credentials nor signing key, and pushes as **a separate GitHub
    account with the Write role, or a GitHub App**, with a fine-grained
-   token without admin, secrets, workflows, checks, statuses, actions or
-   bypass rights — a token from the owner's own account acts as the
+   token or App granted only Contents and Pull requests read and write,
+   Metadata read and, if needed, Issues — an allow-list, so deployments,
+   checks, statuses, actions, workflows, secrets and admin are absent
+   (an agent creating a deployment at a fork head's SHA would run that
+   commit's `on: deployment` workflow in the base) — a token from the owner's own account acts as the
    Repository admin that the approval and tag rulesets let bypass them. A
    ruleset forbids the agent creating tags; a
    branch ruleset on `waypost-approval/**` restricts creations, updates and
@@ -144,8 +147,11 @@ proves them):
      preloads has run before Waypost's warning), and, for a bare clone
      under a `~/.git` of dotfiles, sets `GIT_CEILING_DIRECTORIES` to the
      clone's parent, for every Waypost call in the signing clone, or a
-     PowerShell script doing the same — `$env:PATH` set to fixed absolute
-     entries, `Remove-Item Env:NODE_OPTIONS`, `$env:GIT_CEILING_DIRECTORIES`
+     PowerShell script doing the same, started as `powershell.exe
+     -NoProfile -ExecutionPolicy Bypass -File <script>` (client Windows
+     defaults to Restricted) — `$env:PATH` set to fixed absolute
+     entries, `Remove-Item Env:NODE_OPTIONS -ErrorAction
+     SilentlyContinue`, `$env:GIT_CEILING_DIRECTORIES`
      when needed (entries separated by `;`), then `& '…\node.exe'
      '…\bin\waypost'` — never cmd.exe inside the clone.
    - **Plain git in the signing clone.** The docs give one recipe, for
@@ -161,8 +167,9 @@ proves them):
      a merge commit with the agent's head unchanged). A re-sign of an
      approval pull request after "update branch" signs its tip and is
      pushed to the same approval branch: when `for-each-ref --points-at
-     <h> refs/remotes/<base remote>/waypost-approval/` names one, the
-     printed push names that branch's id, otherwise the new commit's. A
+     <h> refs/remotes/origin/waypost-approval/` names exactly one branch
+     whose suffix is a full object id of the clone's format, the printed
+     push names that id, otherwise the new commit's. A
      branch name is never typed or pasted into a command line. **A tree
      whose workflow files differ from the default branch's** is never
      pushed to the base repository: a branch there would run those files
@@ -173,21 +180,36 @@ proves them):
      `+refs/pull/*/head:refs/remotes/origin/pr/*` in `~/.gitconfig`, or a
      remote for the fork, makes any head the tip of a remote-tracking
      branch): the owner flags print no base push when any path under
-     `<new>:.github/workflows/` differs from the current remote default
-     ref (`refs/remotes/<base remote>/HEAD`; missing, it is a refusal
-     with the recipe's `set-head` line). The agent's token has no
-     workflow right, so an agent's same-repository pull request is not
-     affected unless it copied a stale branch's workflow file (then the
-     owner reconciles that first); the rest of `.github/`, local actions
+     `<new>:.github/workflows/` differs from the current default ref of
+     **the base remote, which for the owner flags is always `origin`**
+     — the remote the signing clone was cloned from; other remotes, a
+     fork's included, count for none of their checks, and its
+     `refs/remotes/fork/HEAD` is never compared with. Content is compared
+     as tree entries: the `(mode, oid)` of `.github` and of
+     `.github/workflows` on both sides, so a symlink or gitlink in their
+     place differs, and a refusal when `<new>` holds a second entry whose
+     name folds (§2) to `.github` or `.github/workflows`. A missing
+     `refs/remotes/origin/HEAD` is a refusal with the recipe's `set-head
+     origin --auto` line; beside the printed push the owner flags print
+     the id and committer date of the default ref compared with, so a
+     stale one is visible. The rest of `.github/`, local actions
      included, is pull-request code like any other and runs under
-     precondition 4; the owner pushes their own branches as usual. When
-     a fork's head differs there, the owner flags warn in (2) and (4),
-     and the docs give a second recipe,
+     precondition 4. An agent's same-repository head differs too when it
+     was cut before the owner changed a workflow on the default branch,
+     or copied a stale branch's file: the owner flags then print "update
+     the branch, fetch and approve again" and no push. The owner's own
+     change to a workflow file — a pin upgrade of `scope-audit.yml`
+     among them — goes through the index form of `--sign` in a working
+     clone with the same property, which moves the owner's own branch and
+     prints no push; the owner pushes it as usual. When a fork's head
+     differs, the owner flags warn in (2) and (4), and the docs give a
+     second recipe,
      checked in the live runbook against a hostile branch name: the
      fork's owner, repository and branch are read only into quoted shell
      variables from `gh pr view <n> --json
-     headRepositoryOwner,headRepository,headRefName,maintainerCanModify`,
-     the recipe stops unless `maintainerCanModify` is true (GitHub
+     headRepositoryOwner,headRepository,headRefName,maintainerCanModify,isCrossRepository`,
+     the recipe stops unless `isCrossRepository` and `maintainerCanModify`
+     are both true (GitHub
      documents it for forks owned by personal accounts), and the push is
      `git push "https://github.com/${owner}/${repo}.git"
      "${id}:refs/heads/${name}"`. For an organization's fork, or without
@@ -195,8 +217,12 @@ proves them):
      <full id>` and `git bundle create <file> <full
      h>..refs/waypost/bundle` (a bundle needs a ref; a raw id is refused
      as empty), and the contributor runs `git fetch <file>
-     refs/waypost/bundle` and `git merge --ff-only FETCH_HEAD` — never a
-     cherry-pick or rebase, which drops the signature. Reconciling and staging before an index `--sign` are
+     refs/waypost/bundle` and `git merge --ff-only FETCH_HEAD` (or a plain
+     merge when their branch has moved past `<h>`) — never a cherry-pick
+     or rebase, which drops the signature; the owner then deletes
+     `refs/waypost/bundle`. Pushing a fork's tree to `waypost-approval/`
+     also skips GitHub's approval gate for a first-time contributor's
+     workflows; the workflow rule above is what makes that safe. Reconciling and staging before an index `--sign` are
      the owner's plain Waypost and `git add`, run through the same wrapper.
 3. The protected branch is the default branch, requires the audit check
    (source: GitHub Actions) with no bypass, requires branches to be up to
@@ -214,12 +240,27 @@ proves them):
    actions reach (`pull_request_target`, `workflow_run`,
    `issue_comment`, `workflow_dispatch`, `repository_dispatch`) never
    run the pull request's code and read its artifacts and caches only
-   as data — the audit workflow reads the head as data. Secrets live
-   only in environments restricted to the default branch and release
-   tags; a re-run there repeats the same commit and ref. In a private
-   repository "Send write tokens to workflows from pull requests" and
-   "Send secrets and variables to workflows from pull requests" are
-   off. This precondition and the workflow rule of precondition 2 both
+   as data — the audit workflow reads the head as data. The default
+   branch and the tags hold the agent's merged code too (precondition 3
+   requires no review outside zones), so trust by ref is not enough
+   there, and a checklist by rights applies on every ref: a job started
+   by anything but a push to the default branch, `schedule` or a push of
+   a release tag holds no `checks`, `statuses`, `actions` or
+   `deployments` write and names no environment; no job anywhere that
+   runs code outside a zone holds `checks` or `statuses` write (a test
+   reporter could post a passing `scope-audit` on another head); no
+   `run:` step interpolates an event field the agent sets (a title, a
+   body, `head_ref`, inputs, `client_payload`) — such fields pass
+   through `env:` only; and secrets that could get round the rule live
+   only in an environment with the owner as a required reviewer. The
+   publishing job of a release runs none of the repository's code
+   before it packs: tests run in a separate job without write rights or
+   an environment, and the publish job checks the tag out afresh and
+   runs `npm publish --ignore-scripts --provenance`. Runs on refs other
+   than the default branch and release tags use GitHub-hosted (or
+   single-use) runners only. In a private repository the settings that
+   send write tokens and secrets to workflows from fork pull requests
+   are off. This precondition and the workflow rule of precondition 2 both
    rest on open question 2: if a token without the workflow right may
    create a branch at an existing commit whose workflow files differ,
    the agent can bring workflow files of its own, and precondition 6
@@ -460,7 +501,7 @@ request (precondition 2): `waypost commit --approve <h> --base <b>` runs, in the
 repository of §4, `git -c safe.directory= -c gpg.format=ssh -c
 gpg.ssh.program=<the owner's program> commit-tree <h>^{tree} -p <h> -S` with `Waypost-Scope-Approval` and `Waypost-Scope-Base: <full id of b>`, after the
 same base checks as `--sign` (`<b>` an ancestor of `<h>` and on the
-first-parent line of a remote default ref); it prints, in the owner-safe
+first-parent line of `origin`'s default ref); it prints, in the owner-safe
 form and order of §4, the diff `b:p → h:p` for every zone path the range
 changes and the other changed paths from the rule's plumbing; when a
 crossing or a pin in the range is unmet it names them and says "needs
@@ -515,8 +556,11 @@ zones of `B`.
 - **The definition protects itself**: `.github` lies in this ADR's zone with
   an empty `allow`; changing the audit, including its pinned version, needs
   an owner approval. Before approving a pin upgrade, the owner reads `git
-  diff <old>..<new> -- bin scripts package.json` of Waypost: the audit runs
-  that code. Release tags are protected (`release.yml` publishes on tags).
+  diff <old>..<new> -- bin scripts package.json` of Waypost and compares
+  those paths of the pinned tarball byte for byte with `git archive
+  <new tag>` — the audit runs the tarball, not git, so the pin also
+  trusts the release pipeline (precondition 4). Release tags are
+  protected (`release.yml` publishes on tags).
 - **Adoption.** The pull request that adds `scope-audit.yml` and read-only
   `permissions:` to `ci.yml` lands before this ADR becomes `accepted` (after
   that, `.github` is a zone); it is not checked, and the check can be made
@@ -613,9 +657,9 @@ zones of `B`.
     unset, or it is a refusal. Every git call on this path carries `-c
     safe.bareRepository=explicit` and names a bare repository — the
     accepted root or the temporary one below — with `--git-dir`. The
-    owner flags need git 2.38 or later (`safe.bareRepository`; `hook
-    list` 2.36, `--path-format` 2.31, `--pathspec-from-file` 2.26) and
-    refuse an older one, naming its version. The
+    owner flags need git 2.38 or later (`safe.bareRepository`;
+    `--path-format` 2.31, `--pathspec-from-file` 2.26) and refuse an
+    older one, naming its version. The
     check refuses when a `PATH` entry is relative, or (on POSIX) empty, or
     its realpath lies inside the working tree — decided by comparing
     `(dev, ino)` (read with `bigint: true`) of the realpath's ancestors
@@ -739,9 +783,11 @@ zones of `B`.
     every listed name through `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_<n>`/
     `GIT_CONFIG_VALUE_<n>` (a name may hold `=` or `.`), and the move
     happens only when `git hook list -z reference-transaction`, with those
-    overrides, names no hook it does not mark disabled; a git whose
-    `hook list` does not mark disabled hooks counts every one it names,
-    and a git without `hook list` never moves the branch.
+    overrides, names no hook it does not mark disabled (exit 1 with "no
+    hooks found" means none); a git whose `hook list` does not mark
+    disabled hooks counts every one it names. Before git 2.54 there are
+    neither config hooks nor `hook list`, and the empty
+    `core.hooksPath` alone covers `update-ref`, so the branch moves.
     Otherwise the branch stays, as on a detached `HEAD`.
   - **Nothing to paste.** When the branch does not move, the owner flags
     print the new commit's full id and `git push <remote> <full
@@ -792,8 +838,9 @@ zones of `B`.
   fence-commit paths, on an unborn `HEAD`, and during a merge, cherry-pick,
   revert or rebase; with an index equal to `HEAD` it makes the empty fence
   commit that re-signs a merged tree. Both refuse when `<b>` is not an
-  ancestor of `<h>` or is not on the first-parent line of a remote default
-  ref (§5; without a remote both owner flags refuse, since signatures count
+  ancestor of `<h>` or is not on the first-parent line of `origin`'s
+  default ref (§5's definition, restricted to `origin` for the owner
+  flags; without `origin` both owner flags refuse, since signatures count
   only in the required check), and warn when `<h>` already contains a newer
   commit of that default ref than `<b>`. Let `T` be the tree to sign (the
   index's or `<h>`'s). Before `[y/N]` it prints what the commit will
@@ -1100,7 +1147,10 @@ revisions.
   zone, any `.gitattributes` above a zone path or in `.git/info/attributes`,
   and Windows 8.3 aliases can change what the zone's code does.
 - **The audit runs Waypost's own code** from the pinned version; an approved
-  pin upgrade trusts everything merged into Waypost since the last pin.
+  pin upgrade trusts everything merged into Waypost since the last pin,
+  and the pipeline that packed it — tests included, which is why the
+  publish job runs no repository code and the tarball is compared with
+  the tag.
 - **Folding over-refuses** where it joins names a filesystem keeps apart;
   case mappings follow the Unicode version of the runner's `node` (CI
   decides).
@@ -1186,7 +1236,10 @@ revisions.
 - This repository: `.github/waypost/allowed_signers` with the owner's key,
   added with `scope-audit.yml`; `NPM_TOKEN` moved from a repository secret
   into an environment `npm` restricted to tags `v*`, with `environment:
-  npm` on the publish job of `release.yml` (precondition 4), before
+  npm` on the publish job of `release.yml` (precondition 4); `release.yml`
+  split into a test job (read-only, no environment) and a publish job
+  that needs it, checks the tag out afresh and runs `npm publish
+  --ignore-scripts --provenance` before the GitHub Release step — before
   acceptance.
 - `lib-frontmatter.mjs`: the scalar step exported for the strict reader.
 - `story-section.mjs`, `bin/cli/artifacts.mjs`, `bin/cli/core.mjs`: `story
@@ -1218,7 +1271,14 @@ revisions.
    permission and to a GitHub App, and whether a token without it may
    create a branch pointing at an existing commit (`refs/pull/<n>/head`,
    old history) whose workflows differ; whether "allow edits by
-   maintainers" exists for an organization's fork; whether a
+   maintainers" exists for an organization's fork; whether that
+   exception looks only at branch tips or at history, since a pushed
+   range makes a fork's intermediate commits reachable; that a
+   deployment created at a fork head's or a dangling commit's SHA runs
+   no workflow with the base's token under precondition 1's allow-list;
+   whether GitHub's workflow execution protections (generally available
+   2026-09-17) could replace part of precondition 4's checklist, and how
+   they treat re-runs; whether a
    fine-grained token can push a tag named like the default branch. GitHub
    documents that a skipped run counts as success (hence no `if:`) and that
    `pull_request_target` is usable for required checks.
@@ -1441,7 +1501,15 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   changing `.github/workflows/ci.yml` — no base push printed, the
   warning in (2) and (4) and the fork recipe, also with
   `+refs/pull/*/head:refs/remotes/origin/pr/*` in the global config and
-  with a remote for the fork fetched; a same-repository pull request
+  with a remote for the fork fetched, and with a fork remote whose
+  default branch already carries the pull request's workflow change —
+  compared with `origin` only, no base push; a `.github/workflows`
+  replaced by a symlink or a gitlink, or a `.github/Workflows/` beside an
+  unchanged `.github/workflows/` — no base push; a same-repository head
+  cut before the owner changed `ci.yml` — "update the branch", no push;
+  a pin upgrade of `scope-audit.yml` by the index form in a working
+  clone — the owner's branch moved, no push; a `waypost-approval/`
+  branch with a non-hex suffix pointing at `<h>` — ignored; a same-repository pull request
   changing `.github/actions/` but no workflow file — the push printed;
   `origin/HEAD` missing — refused with the `set-head` line; a re-sign
   after "update branch" of an approval pull request whose tree changes
@@ -1452,7 +1520,8 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   the `PATH` check; a linked worktree of a bare clone made with
   `--relative-paths`, with `<wt>/bin` in `PATH` — refused; the merge
   refusal's command from an older refusal after a newer one — restores
-  only the older base's paths; a non-empty `NODE_OPTIONS` — warned about in
+  only the older base's paths; git 2.53 with an empty `hooksPath` — the
+  branch moves; `hook list` exiting 1 with "no hooks found" — none; a non-empty `NODE_OPTIONS` — warned about in
   (2) and before `[y/N]`; a spawn with `shell: true` — caught by the
   recorder; on Windows — the process table from CIM, a harness ancestor
   refused, a plain Windows Terminal reaching `[y/N]`, a CIM failure or
@@ -1644,7 +1713,11 @@ fork through the bundle recipe — fast-forwarded, the signature kept;
 the agent's account pushing to a fork that allows maintainer edits —
 recorded; a run on `waypost-approval/` and its re-run by the agent
 attempting a write — refused; in a private repository, the two
-pull-request fork settings — off;
+pull-request fork settings — off; a deployment at a fork head's SHA by
+the agent — no workflow with the base's token; a release whose tests
+rewrite `scripts/` on the runner — the published tarball equal to `git
+archive <tag>`, the comparison at pin upgrade catching a mismatch; a
+default-branch workflow with `checks: write` — absent by the checklist;
 the agent's token committing a workflow file identical to one on a stale
 branch — recorded, and every branch's workflow files audited for write
 permissions and secrets; the owner's `pull_request_target` and
@@ -2086,9 +2159,34 @@ still uses the branch; break-glass with its ops note.
   push by `for-each-ref --points-at`; CIM for the owner flags only, null
   rows, parsed rows, creation-time order; a PowerShell launcher;
   worktrees of a bare clone; `restore-paths-<full b>`; git 2.38.
-- A thirtieth, targeted critic pass (preconditions 2 and 4) is due
-  before acceptance.
+- Pass thirty (revision 29): the workflow rule by content held, but
+  compared with an undefined `<base remote>` while base checks accepted
+  any remote's default ref, so a fork remote whose default branch
+  carried the change passed it (reproduced); `release.yml` packed the
+  working copy after `npm test` in one job, so a merged test could
+  rewrite `scripts/` before publishing while the pin review read git;
+  trust in the default branch and tags by ref ignored the agent's merged
+  code there (a `checks: write` reporter, agent-triggered events with
+  environments, event fields in `run:`, `release` on an existing tag);
+  the content rule blocked a same-repository head behind a workflow
+  change and the owner's own pin upgrade with no printed way; a
+  `deployment` at a fork head's SHA outside the token's deny-list; `hook
+  list` is git 2.54, and exits 1 with no hooks; symlink, gitlink and
+  case variants of `.github/workflows`; non-hex approval suffixes; a
+  stale `origin/HEAD`; PowerShell's execution policy; bundle clean-up.
+  Folded in (the owner chose the checklist by rights over owner-only
+  merges): `origin` as the base remote for every owner-flag check; the
+  release split into a test job and a publish job without repository
+  code, the tarball compared with the tag at pin upgrade; precondition
+  4's checklist by rights on every ref, event fields through `env:`,
+  bypassing secrets behind the owner as required reviewer, hosted
+  runners; an allow-list token; tree-entry comparison; "update the
+  branch" and the index form as the printed ways; `isCrossRepository`;
+  the hook rule by git version; a PowerShell launcher with `-ExecutionPolicy
+  Bypass`; open question 2 extended.
+- A thirty-first, targeted critic pass (preconditions 1, 2 and 4, the
+  release pipeline) is due before acceptance.
 
 ---
 
-*Last updated: 2026-11-28*
+*Last updated: 2026-11-29*
