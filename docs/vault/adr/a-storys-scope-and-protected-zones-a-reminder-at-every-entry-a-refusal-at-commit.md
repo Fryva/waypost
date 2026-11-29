@@ -14,7 +14,7 @@ reviewed_at: null
 drafted_by: {"harness":"claude","provider":null,"date":"2026-11-07"}
 code_refs: ["scripts/commit.mjs", "scripts/agents-detection.mjs", "scripts/cleanup-limit.mjs", "bin/cli/run.mjs", "bin/cli/capacity.mjs", "bin/cli/clean.mjs", "package.json", "scripts/doctor.mjs", "scripts/lib-frontmatter.mjs", "scripts/lib.mjs", "scripts/story-section.mjs", "scripts/sessions.mjs", "scripts/reconcile.mjs", "scripts/team-legacy.mjs", "scripts/team-integration.mjs", "bin/waypost.mjs", "scripts/capacity-boot.mjs", "scripts/presence-process.mjs", "scripts/presence-host.mjs", "scripts/presence-storage.mjs", "scripts/presence-checkout.mjs", "scripts/team-store.mjs", "scripts/lib-terminal-prompt.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "agents/reviewer.md", "docs/cli-reference.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/waypost/allowed_signers (planned)", "scripts/scope.mjs (planned)", "scripts/lib-controls.mjs (planned)", "scripts/hooks.mjs (planned)", "tests/scope.test.mjs (planned)", ".github/workflows/scope-audit.yml (planned)"]
 related: "ADR-0001 (harness-agnostic core), ADR-0006 (commit protocol; amended here), ADR-0007 (presence and leases), ADR-0008 (token budget), ADR-0009 (artifact integrity), ADR-0010 (coordination follows the repository), ADR-0011 (guards), solo-entry ADR (task trailer), rule-compliance ADR (proposed; shared hook host)"
-protect: [{"paths": [".github"], "allow": [], "why": "the audit definition and CI change only with the owner's approval"}]
+protect: [{"paths": [".github"], "allow": [], "why": "the audit definition and CI change only with the owner's approval"}, {"paths": ["scripts/audit"], "allow": [], "why": "the code the CI audit and the owner flags run changes only with the owner's approval"}]
 guards: []
 ---
 
@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised thirty-two times (2026-11-07 … 2026-11-29) after fresh-context critic passes |
+| **Status** | proposed — revised thirty-three times (2026-11-07 … 2026-11-29) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR |
@@ -51,7 +51,7 @@ What exists today:
   hand. Everything in the working copy, the git config and the git common dir
   is the agent's to change.
 
-Thirty-two critic passes found ways for the agent to grant itself permission —
+Thirty-three critic passes found ways for the agent to grant itself permission —
 tags, a `grants` key, the story it names, the binding, a `type:` change, an
 owners file, a reconfigurable verifier, a launderable history walk, the
 owner's forge credentials, "update branch" merges, recombining automatic
@@ -104,8 +104,9 @@ proves them):
    that commit's `on: deployment` workflow in the base). In a repository
    owned by a personal account GitHub issues no fine-grained token to a
    collaborator; a classic token's `repo` or `public_repo` scope carries
-   statuses and deployment statuses with it, and an SSH key carries every
-   right of its account but `workflow`, so neither meets the allow-list
+   statuses and deployment statuses with it, and an SSH key pushes
+   workflow files without any `workflow` check to every repository its
+   account can write, so neither meets the allow-list
    and there the App is the only form; in an organization's repository an
    account that is a member of the organization (an outside collaborator
    gets classic tokens only), with the Write role and a fine-grained token
@@ -117,7 +118,12 @@ proves them):
    pulls, installs or runs from (dotfiles, a tap, a Waypost checkout) —
    Waypost's own repository, when it is the project, is fetched by the
    owner only into a signing clone and installed from only by a reviewed
-   pin (§3). The agent holds no SSH key, password, browser session or
+   pin (§3). **The owner runs none of the project's code** — tests,
+   `npm install`, IDE tasks, a development link — under their own
+   account, only in a sandbox meeting this precondition's rule; for
+   Waypost's own repository that includes the rest of Waypost outside
+   the audit closure (§3), so development and tests there move to the
+   agent's account. The agent holds no SSH key, password, browser session or
    classic token of any account with write access to the repository, and
    the repository has no deploy key with write access; the live runbook
    checks that an SSH push as the agent is refused. Contents write still
@@ -166,8 +172,9 @@ proves them):
      and may read project files — before any Waypost code runs. The docs
      launch the real binary by a stable absolute path (Homebrew's
      `opt/node/bin/node`, not a `Cellar` version; re-checked after an
-     upgrade), taken outside the clone, with a released Waypost unpacked
-     outside any checkout: a `#!/bin/sh` wrapper with both paths absolute
+     upgrade), taken outside the clone, with the pinned commit installed
+     by `pin.mjs` (§3, "Adoption") outside any checkout and its owner entry
+     `scripts/audit/owner.mjs` launched — never `bin/waypost`: a `#!/bin/sh` wrapper with both paths absolute
      that also sets a fixed absolute `PATH`, unsets `NODE_OPTIONS` (code it
      preloads has run before Waypost's warning), and, for a bare clone
      under a `~/.git` of dotfiles, sets `GIT_CEILING_DIRECTORIES` to the
@@ -270,7 +277,8 @@ proves them):
 4. Decided by the ref a run executes, whoever starts or re-runs it
    (the Write role may re-run any run, with its original actor, commit
    and ref): every run on a ref other than the default branch and
-   release tags — the agent's branches, `waypost-approval/**`,
+   release tags (any tag: only the owner creates tags, precondition 1)
+   — the agent's branches, `waypost-approval/**`,
    `refs/pull/*` — has read-only permissions and no secrets. So no
    workflow file on any branch asks for more on such refs: GitHub lets
    a token without the workflow right commit a file identical to one on
@@ -294,8 +302,9 @@ proves them):
    reporter could post a passing `scope-audit` on another head); the
    name `scope-audit` is the audit's alone: outside the audit workflow,
    which listens to `pull_request_target` only, every job's displayed
-   name — its `name:`, or its id when it has none — is a literal other
-   than `scope-audit`, with no expression and no matrix value, so a
+   name — its `name:`, or its id when it has none — is a literal that,
+   trimmed and compared without case, is not `scope-audit`, with no
+   expression and no matrix value, so a
    copied file cannot post a check of that name; no field the agent
    sets (a title, a body, a commit message, an author's name or email,
    `head_ref`, `ref_name`, a release's name or body, inputs,
@@ -303,11 +312,15 @@ proves them):
    `name:`, `run-name:`, `runs-on`, `environment:` or `concurrency:` —
    such fields pass through `env:` only and are read in a step as `$X`,
    never as `${{ env.X }}`, and never reach an action input that the
-   action itself splices into a shell. **Secrets that could get round
+   action itself splices into a shell; none is written to
+   `$GITHUB_ENV`, `$GITHUB_PATH` or `$GITHUB_OUTPUT` except as a whole
+   value behind a random heredoc delimiter, and no step sets
+   `NODE_OPTIONS`, `BASH_ENV` or `LD_*` from anything. **Secrets that could get round
    the rule** are any credential that can bypass a ruleset or administer
    the repository, push workflow files, create, update or delete tags,
    write checks, statuses or actions, approve an environment, or write
-   to Waypost's own repository; such a secret lives only in an environment whose required
+   to any repository the owner pulls, installs or runs from
+   (precondition 1), Waypost's own among them; such a secret lives only in an environment whose required
    reviewer is the owner, with "prevent self-review" off so the owner
    can approve their own run, and no job that runs code outside a zone
    names that environment or references the secret in any step (a step
@@ -596,31 +609,63 @@ zones of `B`.
 - **The trusted definition**, `.github/workflows/scope-audit.yml`:
   - `pull_request_target` only; no `if:`, `paths:`, `continue-on-error`; one
     job with a unique name; `permissions: contents: read`;
-  - no `actions/checkout`: in an empty directory, `git init`, then `git fetch
+  - no `actions/checkout`: in an empty directory, `git init
+    --object-format=<the project's format, written in the file>`, then `git fetch
     --no-tags origin +refs/heads/<default>:refs/remotes/origin/<default>
     <pull_request.head.sha>` (never `pull_request.base.*`, never a short ref
     name, which git resolves to a tag of the same name first), full history,
     authenticating with the read-only `GITHUB_TOKEN` through `http.extraheader`
     in private repositories;
-  - **Waypost pinned by commit, not by release**: the file holds a full
-    commit id `W` of Waypost's repository and `D`, the sha256 tree digest
-    of `W`. In a second empty bare repository in `$RUNNER_TEMP`, the
-    workflow's own inline script (part of the definition, not Waypost's
-    code) runs `git fetch --depth=1 --no-tags
-    https://github.com/Fryva/waypost <W>`, refuses unless `cat-file -t
-    <W>` is `commit`, lists `ls-tree -r -z --full-tree <W>`, refuses an
-    entry other than a regular file (`100644`/`100755`: no symlink, no
-    gitlink) and a path that is absolute, holds a `.`, `..` or `.git`
-    component or folds (§2) onto another, writes each blob's bytes from
-    `cat-file --batch` under a fresh directory (no filter, no attribute,
-    no checkout), computes the digest and refuses unless it equals `D`;
-    then runs `bin/waypost` from there with the runner's `node` after a
-    `node ≥ 20` check — no npm, no tag, no registry. **The tree digest**
-    is sha256 over the entries in byte order of path, each `<mode> SP
-    <path> NUL <sha256 of the blob, hex> LF`; it holds the content to
-    sha256 where the commit id is SHA-1. Waypost has no dependencies, so
-    the tree is the program. The pull request's tree is read as git
+  - **Waypost pinned by commit, not by release**: the file holds a
+    fetch URL, a full commit id `W` of Waypost's repository
+    (`^[0-9a-f]{40}$`) and `D`, the sha256 tree digest of `W`
+    (`^[0-9a-f]{64}$`). **`pin.mjs`** — `.github/waypost/pin.mjs`, inside
+    the `.github` zone, the one script both the audit and the owner run
+    (never a copy from a page or the docs) — is read from `B` with `git
+    cat-file blob` and run by the runner's `node` (`node ≥ 20`, git ≥
+    2.38, both checked; any failure exits 2). In a second empty bare
+    repository in `$RUNNER_TEMP` created with `--object-format=sha1` (a
+    git defaulting to SHA-256 would find no 40-hex id), it runs `git -c
+    transfer.fsckObjects=true fetch --depth=1 --no-tags <url> <W>` with a
+    bounded retry, refuses unless `cat-file -t <W>` is `commit`, lists
+    `ls-tree -r -z --full-tree <W>`, refuses an entry other than a
+    regular file (`100644`/`100755`: no symlink, no gitlink), a path
+    component outside `[A-Za-z0-9._@+-]`, one ending in `.` or a space,
+    holding `~`, equal without case to a Windows device name or
+    beginning without case with `.git`, and two paths folding (§2)
+    together; writes each blob's bytes from `cat-file --batch` under a
+    fresh directory (no filter, no attribute, no checkout); then reads
+    every file back **by its tree path from the written directory**,
+    checks that the directory holds exactly as many files as the tree,
+    computes the digest from what it read and refuses unless it equals
+    `D` — so case folding, normalisation, trailing-dot trimming, streams
+    or 8.3 aliases on the disk written to cannot make the installed
+    program differ from the digested tree. The audit then runs
+    `scripts/audit/scope-audit.mjs` from there, with an environment of
+    `PATH`, `HOME=$RUNNER_TEMP/home`, `LC_ALL=C`, `GIT_CONFIG_NOSYSTEM=1`
+    and `GIT_CONFIG_GLOBAL=/dev/null` only — no npm, no tag, no
+    registry, no `bin/waypost`. **The tree digest** is sha256 over the
+    entries in the order `ls-tree -r` gives them (byte order of path,
+    never re-sorted), each `<mode> SP <path> NUL <sha256 of the blob's
+    raw bytes, lower-case hex> LF`; the encoding is injective (a mode of
+    fixed width, a path ended by NUL, which git paths never hold), and
+    it holds the content to sha256 where the commit id is SHA-1. The
+    audit job itself restores and saves no cache, downloads no artifact
+    and uses no `setup-*` action. The pull request's tree is read as git
     objects, never executed;
+  - **the audit closure**: `scripts/audit/` holds `scope-audit.mjs`
+    (the CI entry), `owner.mjs` (the entry of the owner flags, §4),
+    `pin.mjs`'s canonical source and every module they import; a test
+    fails when an import of either entry, followed transitively, leaves
+    `scripts/audit/` other than for `node:` built-ins, or when a module
+    there uses dynamic `import()`, `require`, `createRequire`, reads a
+    file through `import.meta.url` or reads an environment variable
+    outside a fixed list. In Waypost's own repository `scripts/audit` is
+    a zone with an empty `allow` (this ADR's `protect`), so every change
+    to the code the audit and the owner flags run lands only with an
+    owner-signed fence commit, as a small diff at merge time; the rest
+    of the tree is still covered by `D` but never executed by the audit
+    or the owner flags;
   - the owner keys are SSH public keys in `.github/waypost/allowed_signers`
     (an `allowed_signers` text, inside the `.github` zone with an empty
     `allow`), read from `B` as a git object — no YAML parsing; a missing,
@@ -632,30 +677,55 @@ zones of `B`.
 - **The definition protects itself**: `.github` lies in this ADR's zone with
   an empty `allow`; changing the audit, including its pin, needs an owner
   approval. Before approving a pin upgrade the owner, in a signing clone
-  of Waypost's repository (precondition 2), runs `waypost scope show
-  <old W> <new W>` — the owner-safe form of §4 over the whole tree, not
-  only `bin` and `scripts` (the CLI reads `harnesses/*.json` at start) —
-  and `waypost scope pin <new W>`, which prints `W` and `D` for the
-  workflow file; both by full id, never by tag or branch name. The audit
-  runs exactly the tree the owner read: no tag, release workflow, runner,
-  `npm pack` or registry lies between them, so the release pipeline is
-  outside what the audit trusts. Where `W` is reachable from matters only
-  for availability; the docs pin commits on Waypost's default branch, and
-  a commit no longer served fails the audit closed (break-glass). The
-  first pin is made the same way, with the docs' digest script standing
-  in for `waypost scope pin` before any reviewed install exists.
+  of Waypost's repository (precondition 2), runs `waypost scope pin <new
+  W>` through `owner.mjs`. It takes the old `W` and `D` from the
+  project base's `scope-audit.yml` (with `--pinned <W> <D>` when the
+  project is another repository; never typed as the old side), recomputes
+  the old tree's digest and refuses unless it equals the old `D`; refuses
+  unless the old `W` is an ancestor of the new and the new is reachable
+  from `origin`'s default ref; applies `pin.mjs`'s entry checks to the
+  new tree; runs §3's rule over the range old `W`..new `W` with the zones
+  and `allowed_signers` of Waypost at the old `W`, so every change to
+  `scripts/audit/` must carry a signature of Waypost's owner key, and
+  names that key; prints the closure's diff in the owner-safe form of §4
+  (each changed path in full, escaped; the closure holds text only, and
+  a non-text or over-limit file there is a refusal), the rest of the
+  tree as names, modes and ids, and finally the new `W` and `D` for the
+  workflow file — all by full id, never by tag or branch name. The audit
+  runs exactly the tree `D` names and executes only its closure: no
+  tag, release workflow, runner, `npm pack` or registry lies between the
+  owner and it. For a project other than Waypost, a pin trusts Waypost's
+  owner key over the closure (`scope pin` names it); that is delegation,
+  and the docs say so. A commit no longer served fails the audit closed
+  (break-glass). **The first pin** has no old side: the owner reviews
+  the closure of `W₀` with plain git in a bare clone under §4's
+  environment (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`,
+  `-c core.quotePath=true`, `-c attr.tree=<empty tree id>`, `show
+  --no-textconv --no-ext-diff <W₀>:<path>` piped through `cat -v`) or on
+  a separate machine, runs `pin.mjs` taken with `git cat-file blob
+  <W₀>:scripts/audit/pin.mjs` for `D`, and from then on induction for the
+  audit's code starts at `W₀`.
 - **Adoption.** The pull request that adds `scope-audit.yml` and read-only
   `permissions:` to `ci.yml` lands before this ADR becomes `accepted` (after
   that, `.github` is a zone); it is not checked, and the check can be made
   required only after its first run. The starting `B` is recorded in an ops
   note. Before it the owner installs the commit pinned in
-  `scope-audit.yml` with the docs' install script — the audit's inline
-  script run locally: the same fetch into an empty bare repository, the
-  same entry checks, the blobs written outside any checkout, the digest
-  compared with `D`, and `W` recorded in a `waypost-pin` file beside
-  `bin/` — and launches it with absolute
-  paths (precondition 2); `node` from Homebrew or nvm is fine, the
-  development link to this checkout is never used for the owner flags. Accepting this ADR is then the first signed fence commit (it
+  `scope-audit.yml` with `pin.mjs` itself, read from the signing clone
+  with `git cat-file blob origin/HEAD:.github/waypost/pin.mjs` (from
+  `<W₀>:scripts/audit/pin.mjs` before adoption) into a temporary file
+  outside any checkout and run by an absolute `node` — the same fetch,
+  entry checks, written-back digest; each `W` goes into a fresh
+  directory `<install>/<W>/tree/`, with `W` and `D` recorded in
+  `<install>/<W>/waypost-pin` outside the tree, and the owner points the
+  wrapper's absolute path at the new directory — and launches it with absolute
+  paths (precondition 2); `node` from Homebrew or nvm is fine, and no
+  development link is ever used for the owner flags. A project's
+  `.github/waypost/pin.mjs` is adopted byte-identical to
+  `<W>:scripts/audit/pin.mjs`, and `scope pin` warns in (2) when they
+  differ. The wrapper and the plain-git recipes of precondition 2 are
+  taken the same way, from `<W>:scripts/audit/recipes/` of a reviewed
+  `W` with `git cat-file blob`, never from a rendered page or a working
+  tree; `docs/cli-reference.md` only points at them. Accepting this ADR is then the first signed fence commit (it
   activates the zone over `.github`), with the audit already required and
   green.
 - **Break-glass.** When the audit cannot run, the owner suspends the
@@ -710,9 +780,15 @@ zones of `B`.
 - **Isolation of the owner flags.** Every command a git hook, a config
   hook (`hook.<name>.command`), a filter, a diff or merge driver, an
   fsmonitor or a `PATH` lookup could start is out of reach:
-  - **The process first**: the first statement of `bin/waypost.mjs`
-    `main()` recognises `commit --approve`, `commit --sign` and `scope
-    show` from `argv` alone (after a leading `--project <dir>`), spawning
+  - **The entry**: the owner flags — `commit --approve`, `commit
+    --sign`, `scope show` and `scope pin` — run only through
+    `scripts/audit/owner.mjs`, whose code lies in the audit closure (§3)
+    and starts no dispatcher, migration, heartbeat or harness detection;
+    `bin/waypost` recognising them refuses with exit 2, naming the entry.
+  - **The process first** (defence in depth for the code the closure
+    shares with the CLI): the first statement of `bin/waypost.mjs`
+    `main()` recognises `commit --approve`, `commit --sign`, `scope
+    show` and `scope pin` from `argv` alone (after a leading `--project <dir>`), spawning
     nothing, and for them skips `printInfo`, `migrateStateIfNeeded` and
     the heartbeat and moves harness and worktree detection after the
     check, through the resolver below; the child script repeats the check
@@ -992,8 +1068,8 @@ zones of `B`.
     owner to remove); (1) the names, modes and ids of the
     changed paths the commit will **not** be a basis for; (2) the warnings
     — a `.gitattributes` or `.gitmodules` anywhere in the range, a local
-    Waypost whose recorded `waypost-pin` differs from the `W` in the
-    base's `scope-audit.yml` (or that has none), a fence or approval trailer in the range whose
+    Waypost whose recorded `waypost-pin` differs from the `W` and `D` in
+    the base's `scope-audit.yml` (or that has none), a fence or approval trailer in the range whose
     signature does not verify against the base's
     `.github/waypost/allowed_signers` (before adoption, when the base has
     none, a warning that nothing is verified locally; such a
@@ -1250,8 +1326,16 @@ revisions.
 - **The audit runs Waypost's own code** from the pinned commit; an
   approved pin upgrade trusts everything merged into Waypost since the
   last pin, and nothing else: what npm users install is a separate
-  question (What changes), outside this ADR's guarantee. The digest is
-  only as strong as the owner's reading of `scope show`.
+  question (What changes), outside this ADR's guarantee. Only the audit
+  closure runs, and in Waypost's repository each change to it is signed
+  at merge; the digest is only as strong as those signatures and the
+  first pin's review. **The first pin trusts the closure at `W₀`
+  whole**, written largely by agents before the preconditions held;
+  induction for the audit's code starts there. The runner's git
+  (plumbing, `interpret-trailers`) and `node` are part of the program
+  too, with lower bounds checked by `pin.mjs`.
+- **Waypost's own development moves to the agent's account**
+  (precondition 1): the owner runs only the pinned closure.
 - **Folding over-refuses** where it joins names a filesystem keeps apart;
   case mappings follow the Unicode version of the runner's `node` (CI
   decides).
@@ -1316,10 +1400,14 @@ revisions.
   -S` run without the helper's 20-second timeout (a long hook, a
   hardware-key touch) and with an explicit `maxBuffer`.
 - `lib-controls.mjs` also serves the owner-safe diff of §4.
+- `scripts/audit/`: `scope-audit.mjs`, `owner.mjs`, `pin.mjs` and the
+  modules of the rule, the isolation, the resolver, the review and
+  signing they import, moved there from `commit.mjs`, `scope.mjs` and
+  `lib-controls.mjs`; the closure test of §3; `scripts/audit/recipes/`
+  with the wrapper (sh and PowerShell) and the plain-git recipes.
 - `bin/waypost.mjs` and the child entry of `commit.mjs` and `scope.mjs`:
-  the process-first check as the first statement, skipping `printInfo`,
-  state migration and the heartbeat and moving harness and worktree
-  detection after it for the owner flags and `scope show`; the ref forms
+  the process-first check as the first statement, refusing the owner
+  flags, `scope show` and `scope pin` with the entry's name; the ref forms
   in a bare signing clone (today `commit.mjs` refuses a root without
   `.git`); `presence-process.mjs` (unchanged on Windows: the owner
   flags' CIM table lives in `scope.mjs`), `presence-host.mjs`, `presence-storage.mjs`, `presence-checkout.mjs`,
@@ -1335,14 +1423,13 @@ revisions.
   `.github/waypost/allowed_signers`; the pinned-version warning; the size
   fallback and `waypost scope show <old> <new>`.
 - This repository: `.github/waypost/allowed_signers` with the owner's key,
-  added with `scope-audit.yml` (pinned by `W` and `D`); the agent's
+  added with `scope-audit.yml` (pinned by `W` and `D`) and
+  `.github/waypost/pin.mjs`; the agent's
   GitHub App with the allow-list of precondition 1, installed on this
   repository only; the tag ruleset of precondition 1; every action
   pinned by SHA — before acceptance.
-- `waypost scope pin <W>`: prints `W` and the tree digest `D` in a clone
-  of Waypost's repository, through the owner-safe isolation of §4; the
-  docs give the same digest as a stand-alone script (the audit's inline
-  script) and the install script of §3's adoption.
+- `waypost scope pin <W> [--pinned <W> <D>]` through `owner.mjs`: the
+  checks and the closure review of §3, then the new `W` and `D`.
 - **Not a precondition of this ADR — protection for npm users**, in a
   release runbook: npm trusted publishing with `npm stage publish` only
   (exactly one trusted publisher, direct publish and dist-tag off, the
@@ -1359,7 +1446,9 @@ revisions.
   directory; the owner approves after `npm stage list`, `npm stage
   download`, a comparison with the commit they tagged by their reviewed
   install, and `npm stage view` (version and dist-tag), rejecting any
-  stage they did not start.
+  stage they did not start; the comparison is spelled out in the
+  runbook (unpack into an empty directory, `git ls-tree -r -z` and
+  `cat-file` of the tagged commit, `cmp` both ways).
 - `lib-frontmatter.mjs`: the scalar step exported for the strict reader.
 - `story-section.mjs`, `bin/cli/artifacts.mjs`, `bin/cli/core.mjs`: `story
   scope add`.
@@ -1368,9 +1457,9 @@ revisions.
   GitHub recipe, adoption, break-glass, approval, pin-upgrade review).
 - This repository: `package.json` `files` with `docs` but without
   `docs/vault` and `docs/.waypost`; `scope-audit.yml`; read-only
-  `permissions:` and `fetch-depth: 0` in `ci.yml`; protected release tags; a
-  tag ruleset — all before acceptance, then this ADR's `protect` over
-  `.github` takes effect.
+  `permissions:` and `fetch-depth: 0` in `ci.yml` — all before
+  acceptance, then this ADR's `protect` over `.github` and
+  `scripts/audit` takes effect.
 - ADR-0006 gains "Amended by" on acceptance.
 
 ## Open questions for the owner
@@ -1402,7 +1491,10 @@ revisions.
    tags created through the Releases API; that a job with no `name:`
    reports its id as the check name, and whether required-check names
    match case-sensitively; that a `git fetch --depth=1` by a full commit
-   id of Waypost's repository succeeds from a runner; whether a
+   id of Waypost's repository succeeds from a runner, and whether
+   `Fryva/waypost` stays public (otherwise anonymous fetches from other
+   projects fail, and Waypost's own audit needs a token bound to that
+   URL); whether a tag ruleset's `**` target matches every tag; whether a
    fine-grained token can push a tag named like the default branch. GitHub
    documents that a skipped run counts as success (hence no `if:`) and that
    `pull_request_target` is usable for required checks.
@@ -1579,7 +1671,7 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   `node` inside the tree, or through `npm link` to a checkout — refused;
   `node` and Waypost under `/opt/homebrew` (itself a git repository) or
   `~/.nvm` — accepted; a cwd in a submodule of the clone, a linked
-  worktree, `--project <dir>` — the enclosing trees checked; `scope show` — the same refusals; `user.signingKey` from an
+  worktree, `--project <dir>` — the enclosing trees checked; `scope show` and `scope pin` — the same refusals; `user.signingKey` from an
   `include.path` into the tree — refused, also from a subdirectory cwd;
   `user.signingKey`, `user.email` from `~/.gitconfig` and
   `gpg.ssh.program` pointing at a signer outside the tree that supports
@@ -1651,13 +1743,30 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   only the older base's paths; git 2.53 with an empty `hooksPath` — the
   branch moves; `hook list` exiting 1 with "no hooks found" — none; a
   git whose `hook` lacks `list` — decided as having no config hooks,
-  whatever its version string; the audit's inline script against a
-  pinned `W` whose tree holds a symlink, a gitlink, a `..` component or
-  two paths folding together, or whose digest differs from `D` by one
-  byte of one blob — each refused before Waypost runs; `waypost scope
-  pin` and the stand-alone digest script — the same `D`; a local
-  install whose `waypost-pin` differs from the base's `W` — warned
-  about in (2); a non-empty `NODE_OPTIONS` — warned about in
+  whatever its version string; `pin.mjs` extracted from the real
+  `scope-audit.yml` setup, against a pinned `W` whose tree holds a
+  symlink, a gitlink, a `..` or `.GIT` or `git~1` component, `a\b`,
+  `x.` or `x `, `CON`, two paths folding together, or whose digest
+  differs from `D` by one byte of one blob — each refused before
+  Waypost runs; with `GIT_DEFAULT_HASH=sha256` and
+  `init.defaultObjectFormat=sha256` — fetched; on macOS and the Windows
+  VM — the written-back digest equal to Linux's; the digest over paths
+  with non-ASCII, astral and LF characters — equal across `pin.mjs`,
+  `scope pin` and the test's reference, JS default `sort()` never used;
+  a module in `scripts/audit/` importing `../lib.mjs`, using
+  `import()` or reading an unlisted variable — the closure test red; a
+  pull request to Waypost changing `scripts/audit/` without a signed
+  fence commit — red; `scope pin` with an old side not an ancestor, a
+  new `W` unreachable from `origin`'s default ref, an old tree whose
+  digest differs from the pinned `D`, or an unsigned closure change in
+  the range — each refused; `scope pin` under the recorder — no spawn
+  before the check, every program absolute; `bin/waypost commit --sign`
+  — refused naming `owner.mjs`; a local install whose `waypost-pin`
+  differs from the base's `W` or `D` — warned about in (2); a project's
+  `pin.mjs` differing from `<W>:scripts/audit/pin.mjs` — warned about in
+  (2); a step writing a pull request title with a newline into
+  `$GITHUB_ENV` — absent by the checklist; a job named ` Scope-Audit` —
+  absent by the checklist; a non-empty `NODE_OPTIONS` — warned about in
   (2) and before `[y/N]`; a spawn with `shell: true` — caught by the
   recorder; on Windows — the process table from CIM, a harness ancestor
   refused, a plain Windows Terminal reaching `[y/N]`, a CIM failure or
@@ -1877,7 +1986,6 @@ still uses the branch; break-glass with its ops note.
   refuse only if ≥ 80 % are drift and warnings occur in ≤ 20 % of stories.
 - **A `brief`/`status` line** for the claimed story's scope and zones, within
   the existing budgets.
-- **A reader-equivalence digest** for pin upgrades.
 - **`team-integration.mjs`'s content set** gains tag characters.
 
 ## Verification
@@ -2375,8 +2483,30 @@ still uses the branch; break-glass with its ops note.
   the reserved name; `$X` instead of `${{ env.X }}`; caches and
   self-hosted labels; classic-token and organization-member wording;
   `hook.reference-transaction.enabled=false` always.
-- A thirty-third, targeted critic pass (the commit pin, its inline
-  script and digest, preconditions 1 and 4) is due before acceptance.
+- Pass thirty-three (revision 32): the commit pin and digest
+  confirmed sound, the digest encoding injective, `ls-tree` order equal
+  to byte order; but the owner's install and digest scripts lived in
+  docs the agent edits; `scope pin` sat in the guarantee without §4's
+  mechanism; `scope show` over commits undefined and unanchored to the
+  current pin; the first pin had no old side; Launching still named a
+  released Waypost and Adoption a development link, and nothing kept
+  the owner from running project code; `git init` without an object
+  format breaks under a SHA-256 default (reproduced); on macOS and
+  Windows a written name could alias another (`.GIT`, `git~1`, trailing
+  dots); a review of 75 000 lines per pin was nominal; precondition 4's
+  secret class narrower than precondition 1's, and no ban on writing
+  agent fields to `$GITHUB_ENV`. Folded in (the owner chose an audit
+  entry point under a zone): `scripts/audit/` as the audit closure with
+  `scope-audit.mjs`, `owner.mjs` and `pin.mjs`, a closure test, a zone
+  over it in Waypost; `.github/waypost/pin.mjs` as the one script the
+  audit and the owner run; `scope pin` taking the old side from the
+  base, checking ancestry, reachability and signed closure changes;
+  the first pin by plain git under §4's environment; the owner running
+  no project code; `--object-format=sha1`, `transfer.fsckObjects`, a
+  path whitelist and a written-back digest; the env-file ban; the
+  wider secret class; release tags defined as any tag.
+- A thirty-fourth, targeted critic pass (the audit closure, `pin.mjs`,
+  `owner.mjs` and `scope pin`) is due before acceptance.
 
 ---
 
