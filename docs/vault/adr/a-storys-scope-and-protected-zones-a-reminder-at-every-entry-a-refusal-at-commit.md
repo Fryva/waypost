@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised thirty times (2026-11-07 … 2026-11-29) after fresh-context critic passes |
+| **Status** | proposed — revised thirty-one times (2026-11-07 … 2026-11-29) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR |
@@ -51,7 +51,7 @@ What exists today:
   hand. Everything in the working copy, the git config and the git common dir
   is the agent's to change.
 
-Thirty critic passes found ways for the agent to grant itself permission —
+Thirty-one critic passes found ways for the agent to grant itself permission —
 tags, a `grants` key, the story it names, the binding, a `type:` change, an
 owners file, a reconfigurable verifier, a launderable history walk, the
 owner's forge credentials, "update branch" merges, recombining automatic
@@ -95,13 +95,26 @@ proves them):
    owner's clone and home, `$TMPDIR`, the installs of `node` and Waypost; a
    sandbox under the owner's UID that may write `$TMPDIR` or the clone does
    not meet this. It holds neither the owner's
-   forge credentials nor signing key, and pushes as **a separate GitHub
-   account with the Write role, or a GitHub App**, with a fine-grained
-   token or App granted only Contents and Pull requests read and write,
-   Metadata read and, if needed, Issues — an allow-list, so deployments,
-   checks, statuses, actions, workflows, secrets and admin are absent
-   (an agent creating a deployment at a fork head's SHA would run that
-   commit's `on: deployment` workflow in the base) — a token from the owner's own account acts as the
+   forge credentials nor signing key, and pushes only through **a GitHub
+   App** (its installation token) granted only Contents and Pull requests
+   read and write, Metadata read, Actions, Checks and Statuses read and,
+   if needed, Issues — an allow-list, so deployments, workflows, secrets,
+   administration and every write on checks, statuses and actions are
+   absent (an agent creating a deployment at a fork head's SHA would run
+   that commit's `on: deployment` workflow in the base). In a repository
+   owned by a personal account GitHub issues no fine-grained token to a
+   collaborator, and a classic token or an SSH key carries neither the
+   allow-list nor the workflow restriction, so there the App is the only
+   form; in an organization's repository a separate account with the
+   Write role and a fine-grained token with the same allow-list also
+   qualifies. The agent holds no SSH key, password, browser session or
+   classic token of any account with write access to the repository, and
+   the repository has no deploy key with write access; the live runbook
+   checks that an SSH push as the agent is refused. Contents write still
+   lets the agent send `repository_dispatch`, create releases (a
+   `release` event on any tag) and create refs — precondition 4 decides by
+   ref for that reason, and no workflow listens for `release` or
+   `repository_dispatch` with any right or secret. A token from the owner's own account acts as the
    Repository admin that the approval and tag rulesets let bypass them. A
    ruleset forbids the agent creating tags; a
    branch ruleset on `waypost-approval/**` restricts creations, updates and
@@ -149,7 +162,9 @@ proves them):
      clone's parent, for every Waypost call in the signing clone, or a
      PowerShell script doing the same, started as `powershell.exe
      -NoProfile -ExecutionPolicy Bypass -File <script>` (client Windows
-     defaults to Restricted) — `$env:PATH` set to fixed absolute
+     defaults to Restricted; a Group Policy execution policy overrides
+     `-ExecutionPolicy`, and the docs check `Get-ExecutionPolicy -List`
+     first) — `$env:PATH` set to fixed absolute
      entries, `Remove-Item Env:NODE_OPTIONS -ErrorAction
      SilentlyContinue`, `$env:GIT_CEILING_DIRECTORIES`
      when needed (entries separated by `;`), then `& '…\node.exe'
@@ -185,29 +200,42 @@ proves them):
      — the remote the signing clone was cloned from; other remotes, a
      fork's included, count for none of their checks, and its
      `refs/remotes/fork/HEAD` is never compared with. Content is compared
-     as tree entries: the `(mode, oid)` of `.github` and of
-     `.github/workflows` on both sides, so a symlink or gitlink in their
-     place differs, and a refusal when `<new>` holds a second entry whose
-     name folds (§2) to `.github` or `.github/workflows`. A missing
+     as tree entries: the mode of `.github` (a tree, `040000`, on both
+     sides) and the `(mode, oid)` of `.github/workflows`, so a symlink or
+     gitlink in their place differs while a change elsewhere under
+     `.github/` does not; a second entry in `<new>` whose name folds (§2)
+     to `.github` or `.github/workflows` counts as differing — no base
+     push, the signature itself unaffected. A missing
      `refs/remotes/origin/HEAD` is a refusal with the recipe's `set-head
-     origin --auto` line; beside the printed push the owner flags print
-     the id and committer date of the default ref compared with, so a
-     stale one is visible. The rest of `.github/`, local actions
+     origin --auto` line; the owner flags print the id and committer date
+     of the default ref compared with whether or not a push is printed, so
+     a stale one is visible. The rest of `.github/`, local actions
      included, is pull-request code like any other and runs under
      precondition 4. An agent's same-repository head differs too when it
      was cut before the owner changed a workflow on the default branch,
-     or copied a stale branch's file: the owner flags then print "update
-     the branch, fetch and approve again" and no push. The owner's own
-     change to a workflow file — a pin upgrade of `scope-audit.yml`
-     among them — goes through the index form of `--sign` in a working
-     clone with the same property, which moves the owner's own branch and
-     prints no push; the owner pushes it as usual. When a fork's head
+     or copied a stale branch's file. Whenever the workflow files differ
+     the owner flags print both ways out and no push: "if the branch is
+     behind the default branch, update it, fetch and approve again"; "if
+     the pull request changes a workflow file, the agent reverts it, or
+     it goes through the fork recipe below". The index form of `--sign`,
+     which moves the branch and prints no push, prints the same warning
+     when the workflow files differ. The owner's own change to a workflow
+     file — a pin upgrade of `scope-audit.yml` among them — is not a
+     fence-commit path, so the index form refuses it: the owner commits it
+     on their own branch in a working clone with the same property and runs
+     `waypost commit --approve HEAD --base <b>` there; no base push is
+     printed, as for any differing workflow, and the owner pushes the
+     approved commit under their own account with their own command — the
+     content is theirs, which is what the rule exists to establish. When a fork's head
      differs, the owner flags warn in (2) and (4), and the docs give a
      second recipe,
      checked in the live runbook against a hostile branch name: the
      fork's owner, repository and branch are read only into quoted shell
-     variables from `gh pr view <n> --json
-     headRepositoryOwner,headRepository,headRefName,maintainerCanModify,isCrossRepository`,
+     variables from `gh pr view <n> -R "$(git remote get-url origin)"
+     --json
+     headRepositoryOwner,headRepository,headRefName,maintainerCanModify,isCrossRepository`
+     (without `-R`, `gh` may pick an `upstream` remote; the recipe prints
+     `git remote get-url origin` first),
      the recipe stops unless `isCrossRepository` and `maintainerCanModify`
      are both true (GitHub
      documents it for forks owned by personal accounts), and the push is
@@ -236,29 +264,65 @@ proves them):
    a token without the workflow right commit a file identical to one on
    any other branch, so a stale branch's version counts, and
    `permissions:` in a file raises the token above the repository's
-   default, which is read. Runs on the default branch that the agent's
+   default. The repository's default workflow permissions are read, and
+   Actions may not create or approve pull requests. Runs on the default branch that the agent's
    actions reach (`pull_request_target`, `workflow_run`,
    `issue_comment`, `workflow_dispatch`, `repository_dispatch`) never
    run the pull request's code and read its artifacts and caches only
    as data — the audit workflow reads the head as data. The default
    branch and the tags hold the agent's merged code too (precondition 3
    requires no review outside zones), so trust by ref is not enough
-   there, and a checklist by rights applies on every ref: a job started
+   there, and a checklist by rights applies to the workflow files at
+   every branch and tag tip of the base (and, until open question 2 says
+   only tips count, at their history): a job started
    by anything but a push to the default branch, `schedule` or a push of
    a release tag holds no `checks`, `statuses`, `actions` or
    `deployments` write and names no environment; no job anywhere that
    runs code outside a zone holds `checks` or `statuses` write (a test
-   reporter could post a passing `scope-audit` on another head); no
-   `run:` step interpolates an event field the agent sets (a title, a
-   body, `head_ref`, inputs, `client_payload`) — such fields pass
-   through `env:` only; and secrets that could get round the rule live
-   only in an environment with the owner as a required reviewer. The
-   publishing job of a release runs none of the repository's code
-   before it packs: tests run in a separate job without write rights or
-   an environment, and the publish job checks the tag out afresh and
-   runs `npm publish --ignore-scripts --provenance`. Runs on refs other
-   than the default branch and release tags use GitHub-hosted (or
-   single-use) runners only. In a private repository the settings that
+   reporter could post a passing `scope-audit` on another head); the
+   name `scope-audit` is the audit's alone: outside the audit workflow,
+   which listens to `pull_request_target` only, every job's `name:` is a
+   literal other than `scope-audit` — no expression, no matrix value —
+   so a copied file cannot post a check of that name; no field the agent
+   sets (a title, a body, a commit message, an author's name or email,
+   `head_ref`, `ref_name`, a release's name or body, inputs,
+   `client_payload`) is interpolated into `run:`, `with: script:`,
+   `name:`, `run-name:`, `runs-on`, `environment:` or `concurrency:` —
+   such fields pass through `env:` only. **Secrets that could get round
+   the rule** are any credential that can bypass a ruleset or administer
+   the repository, push workflow files, write checks, statuses or
+   actions, approve an environment, or publish the package the audit
+   pins; such a secret lives only in an environment whose required
+   reviewer is the owner, with "prevent self-review" off so the owner
+   can approve their own run, and no job that runs code outside a zone
+   names that environment or references the secret in any step (a step
+   before it would read it from the runner). Required reviewers in a
+   private repository need GitHub Enterprise; without it such a project
+   holds no such secret. Every job that runs code outside a zone, or
+   holds a write right, `id-token` or a secret, runs on a GitHub-hosted
+   (or single-use) runner, and no runner is shared between such jobs;
+   actions are pinned by full commit SHA.
+   **The release is published by npm trusted publishing, staged.** The
+   package's trusted publisher names this repository, `release.yml` and
+   the environment `npm` (restricted to tags `v*`), and allows `npm stage
+   publish` only, never a direct `npm publish`; the package's publishing
+   access is "Require two-factor authentication and disallow tokens",
+   and no npm token exists anywhere. A version reaches users only when
+   the owner approves the staged one with their own second factor (`npm
+   stage approve`, from their own terminal; OIDC cannot approve), whatever
+   the agent did on GitHub, a tag or a release included. The publish job
+   runs none of the repository's code: tests run in a separate job
+   without write rights, environment or `id-token`; the publish job alone
+   holds `id-token: write` and the environment, uses no cache
+   (`package-manager-cache: false` in every `setup-node`) and no
+   artifact, checks the tag out afresh, refuses when the tag holds an
+   `.npmrc` anywhere or `publishConfig` with keys other than `access`,
+   `tag` and `provenance`, runs `npm pack --ignore-scripts`, compares the
+   tarball with the tag (`waypost release verify`, §3's pin-upgrade
+   check) and runs `npm stage publish <tgz>
+   --registry=https://registry.npmjs.org/` from an empty directory.
+   Before approving, the owner runs `waypost release verify` on the
+   staged tarball against the tag. In a private repository the settings that
    send write tokens and secrets to workflows from fork pull requests
    are off. This precondition and the workflow rule of precondition 2 both
    rest on open question 2: if a token without the workflow right may
@@ -556,11 +620,19 @@ zones of `B`.
 - **The definition protects itself**: `.github` lies in this ADR's zone with
   an empty `allow`; changing the audit, including its pinned version, needs
   an owner approval. Before approving a pin upgrade, the owner reads `git
-  diff <old>..<new> -- bin scripts package.json` of Waypost and compares
-  those paths of the pinned tarball byte for byte with `git archive
-  <new tag>` — the audit runs the tarball, not git, so the pin also
-  trusts the release pipeline (precondition 4). Release tags are
-  protected (`release.yml` publishes on tags).
+  diff --text --no-textconv --no-ext-diff <old>..<new> -- bin scripts
+  package.json` of Waypost and runs `waypost release verify <tgz> <new
+  tag>` on the pinned tarball: every file of the tarball,
+  `package/package.json` included (npm packs it unchanged), equals the
+  tag's blob byte for byte, every file the tag's tree holds under
+  `package.json` `files` (and npm's always-included files) is in the
+  tarball, and an `export-ignore` or `export-subst` attribute in the
+  tag counts as a mismatch; the registry's metadata (`npm view`) is
+  never the comparison. The audit runs the tarball, not git, so the pin
+  also trusts the release pipeline (precondition 4). The first pin is
+  checked the same way, and `release.yml`'s split lands before the
+  release it pins. Release tags are protected (`release.yml` publishes
+  on tags).
 - **Adoption.** The pull request that adds `scope-audit.yml` and read-only
   `permissions:` to `ci.yml` lands before this ADR becomes `accepted` (after
   that, `.github` is a zone); it is not checked, and the check can be made
@@ -785,9 +857,12 @@ zones of `B`.
     happens only when `git hook list -z reference-transaction`, with those
     overrides, names no hook it does not mark disabled (exit 1 with "no
     hooks found" means none); a git whose `hook list` does not mark
-    disabled hooks counts every one it names. Before git 2.54 there are
-    neither config hooks nor `hook list`, and the empty
-    `core.hooksPath` alone covers `update-ref`, so the branch moves.
+    disabled hooks counts every one it names; on a git that accepts it
+    (2.55 or later) `hook.reference-transaction.enabled=false` is passed
+    as well. Whether config hooks exist is decided by whether `git hook
+    list` exists, not by the version number: a git whose `hook` has no
+    `list` subcommand (before 2.54) has no config hooks either, and the
+    empty `core.hooksPath` alone covers `update-ref`, so the branch moves.
     Otherwise the branch stays, as on a detached `HEAD`.
   - **Nothing to paste.** When the branch does not move, the owner flags
     print the new commit's full id and `git push <remote> <full
@@ -1143,6 +1218,9 @@ revisions.
 - **Team publications** are unchecked until the owner's merge reaches CI.
 - **Preconditions**: if the agent runs in the owner's environment, with
   broader forge rights, or can push tags, protection against intent is gone.
+- **Every release costs the owner one second-factor step** (`npm stage
+  approve`); in return no npm token exists to leak, publish or unpublish,
+  and a tag the agent created publishes nothing.
 - **Paths, not behaviour**: code outside a zone, symlinks into or out of a
   zone, any `.gitattributes` above a zone path or in `.git/info/attributes`,
   and Windows 8.3 aliases can change what the zone's code does.
@@ -1234,13 +1312,23 @@ revisions.
   `.github/waypost/allowed_signers`; the pinned-version warning; the size
   fallback and `waypost scope show <old> <new>`.
 - This repository: `.github/waypost/allowed_signers` with the owner's key,
-  added with `scope-audit.yml`; `NPM_TOKEN` moved from a repository secret
-  into an environment `npm` restricted to tags `v*`, with `environment:
-  npm` on the publish job of `release.yml` (precondition 4); `release.yml`
-  split into a test job (read-only, no environment) and a publish job
-  that needs it, checks the tag out afresh and runs `npm publish
-  --ignore-scripts --provenance` before the GitHub Release step — before
-  acceptance.
+  added with `scope-audit.yml`; an environment `npm` restricted to tags
+  `v*`; npm trusted publishing for the package (this repository,
+  `release.yml`, environment `npm`, `npm stage publish` only), then
+  "Require two-factor authentication and disallow tokens" and
+  `NPM_TOKEN` deleted from the repository and revoked on npm;
+  `release.yml` split into a test job (read-only, no environment, no
+  `id-token`) and a publish job that needs it, holds `id-token: write`
+  and `environment: npm`, uses no cache, checks the tag out afresh,
+  refuses an `.npmrc` or extra `publishConfig` keys, packs with
+  `--ignore-scripts`, runs `waypost release verify` and `npm stage
+  publish <tgz>` from an empty directory, before the GitHub Release
+  step; every action pinned by SHA; `package.json` `repository.url`
+  matching the repository exactly; the agent's GitHub App with the
+  allow-list of precondition 1 — before acceptance.
+- `waypost release verify <tgz> <tag>`: the tarball-to-tag comparison of
+  §3, used by the publish job, the pin upgrade and the owner before
+  `npm stage approve`.
 - `lib-frontmatter.mjs`: the scalar step exported for the strict reader.
 - `story-section.mjs`, `bin/cli/artifacts.mjs`, `bin/cli/core.mjs`: `story
   scope add`.
@@ -1277,8 +1365,12 @@ revisions.
    deployment created at a fork head's or a dangling commit's SHA runs
    no workflow with the base's token under precondition 1's allow-list;
    whether GitHub's workflow execution protections (generally available
-   2026-09-17) could replace part of precondition 4's checklist, and how
-   they treat re-runs; whether a
+   2026-09-17) could replace part of precondition 4's checklist, forbid
+   the agent's App `repository_dispatch`, `release` and `issue_comment`
+   runs, and how they treat re-runs; that `npm stage publish` takes a
+   packed tarball under trusted publishing, and what npm does with the
+   OIDC exchange when a `registry` other than npm's is configured (the
+   publish job refuses an `.npmrc` regardless); whether a
    fine-grained token can push a tag named like the default branch. GitHub
    documents that a skipped run counts as success (hence no `if:`) and that
    `pull_request_target` is usable for required checks.
@@ -1506,9 +1598,13 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   compared with `origin` only, no base push; a `.github/workflows`
   replaced by a symlink or a gitlink, or a `.github/Workflows/` beside an
   unchanged `.github/workflows/` — no base push; a same-repository head
-  cut before the owner changed `ci.yml` — "update the branch", no push;
-  a pin upgrade of `scope-audit.yml` by the index form in a working
-  clone — the owner's branch moved, no push; a `waypost-approval/`
+  cut before the owner changed `ci.yml` — both ways out printed with the
+  compared ref's id and date, no push; a pin upgrade of `scope-audit.yml`
+  by the index form — refused as not a fence-commit path; the same by
+  `--approve HEAD --base <b>` on the owner's branch in a working clone —
+  signed, no push printed; an index `--sign` moving a branch whose
+  workflow files differ — the warning printed; a `.github/` holding both
+  `workflows` and `Workflows` — no base push, the signature made; a `waypost-approval/`
   branch with a non-hex suffix pointing at `<h>` — ignored; a same-repository pull request
   changing `.github/actions/` but no workflow file — the push printed;
   `origin/HEAD` missing — refused with the `set-head` line; a re-sign
@@ -1521,7 +1617,11 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   `--relative-paths`, with `<wt>/bin` in `PATH` — refused; the merge
   refusal's command from an older refusal after a newer one — restores
   only the older base's paths; git 2.53 with an empty `hooksPath` — the
-  branch moves; `hook list` exiting 1 with "no hooks found" — none; a non-empty `NODE_OPTIONS` — warned about in
+  branch moves; `hook list` exiting 1 with "no hooks found" — none; a
+  git whose `hook` lacks `list` — decided as having no config hooks,
+  whatever its version string; `waypost release verify` against a
+  tarball with an extra file, a missing `files` entry, a changed
+  `package.json`, or a tag with `export-ignore` — each a mismatch; a non-empty `NODE_OPTIONS` — warned about in
   (2) and before `[y/N]`; a spawn with `shell: true` — caught by the
   recorder; on Windows — the process table from CIM, a harness ancestor
   refused, a plain Windows Terminal reaching `[y/N]`, a CIM failure or
@@ -1722,7 +1822,17 @@ the agent's token committing a workflow file identical to one on a stale
 branch — recorded, and every branch's workflow files audited for write
 permissions and secrets; the owner's `pull_request_target` and
 `workflow_run` workflows — none runs the pull request's code; a run from
-`waypost-approval/` — cannot read `NPM_TOKEN`; a pull request editing the audit workflow —
+`waypost-approval/` — holds no `id-token` and no environment; a tag `v*`
+holding a root `.npmrc` with another registry, or `publishConfig` with
+`https-proxy` — the publish job refuses before packing; a release whose
+tarball the agent altered — `waypost release verify` refuses, and a
+staged version not approved by the owner — never published; `npm
+publish` with any token — refused by the package's publishing access;
+an SSH push as the agent's account and a classic token of it — absent,
+the push refused; the agent's App creating a release or a
+`repository_dispatch` — no workflow with rights runs; a pull request
+titled `scope-audit` and a copied job named `scope-audit` — no check of
+that name but the audit's; a pull request editing the audit workflow —
 red; the agent pushing a tag `main` — refused by the ruleset, and the audit
 still uses the branch; break-glass with its ops note.
 
@@ -2184,8 +2294,35 @@ still uses the branch; break-glass with its ops note.
   branch" and the index form as the printed ways; `isCrossRepository`;
   the hook rule by git version; a PowerShell launcher with `-ExecutionPolicy
   Bypass`; open question 2 extended.
-- A thirty-first, targeted critic pass (preconditions 1, 2 and 4, the
-  release pipeline) is due before acceptance.
+- Pass thirty-one (revision 30): §3 untouched; `origin` as the base
+  closed revision 29's bypass. Found: `npm publish` reads `.npmrc` and
+  `publishConfig` from the tag the agent wrote — a project `.npmrc`
+  received `NPM_TOKEN`, and `publishConfig.https-proxy` survives
+  `--registry=` (reproduced on npm 11.16), setup-node's default cache
+  a second path; GitHub issues no fine-grained token to a collaborator
+  in a personal-account repository, leaving a classic token or SSH key
+  without the allow-list or the workflow restriction; the owner's pin
+  upgrade through the index form refuses (not a fence-commit path);
+  `(mode, oid)` of `.github` blocked pushes for changes outside
+  `workflows/`; the `scope-audit` check name forgeable by an
+  interpolated `name:` or a copied job; hosted runners required too
+  narrowly; "bypassing secrets" undefined, required reviewers
+  Enterprise-only in private repositories. Folded in (the owner chose
+  staged trusted publishing): npm trusted publishing with `npm stage
+  publish` only, tokens disallowed and `NPM_TOKEN` revoked, the owner's
+  second factor approving each version; the publish job refusing an
+  `.npmrc` or extra `publishConfig`, packing, verifying and staging a
+  tarball from an empty directory with no cache; `waypost release
+  verify`, also for the first pin; a GitHub App as the only agent
+  identity on a personal account, no SSH key, classic token or write
+  deploy key; the mode of `.github` and `(mode, oid)` of
+  `.github/workflows`; `--approve HEAD` for the owner's pin upgrade;
+  both ways out printed; the check name reserved and the interpolation
+  ban widened; hosted runners and the bypassing-secret class defined;
+  hooks decided by `hook list`'s presence; tips and history instead of
+  "every ref"; `gh pr view -R`; Group Policy; actions pinned by SHA.
+- A thirty-second, targeted critic pass (preconditions 1 and 4, the
+  publish job and `waypost release verify`) is due before acceptance.
 
 ---
 
