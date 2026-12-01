@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised thirty-six times (2026-11-07 … 2026-11-29) after fresh-context critic passes |
+| **Status** | proposed — revised thirty-seven times (2026-11-07 … 2026-11-30) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR |
@@ -51,7 +51,7 @@ What exists today:
   hand. Everything in the working copy, the git config and the git common dir
   is the agent's to change.
 
-Thirty-six critic passes found ways for the agent to grant itself permission —
+Thirty-seven critic passes found ways for the agent to grant itself permission —
 tags, a `grants` key, the story it names, the binding, a `type:` change, an
 owners file, a reconfigurable verifier, a launderable history walk, the
 owner's forge credentials, "update branch" merges, recombining automatic
@@ -141,150 +141,40 @@ proves them):
    repositories.
 2. The owner key is protected (a hardware key with touch, or a passphrase not
    cached where the agent runs), and the owner signs from a **signing
-   clone** of their own, with their own git configuration. A signing
-   clone is used for nothing but signing: no project setup (`npm
-   install`, husky, an IDE) has run in it, and none of `core.hooksPath`,
-   `hook.*`, `filter.*`, `include.path`, `includeIf.*.path`,
-   `core.sshCommand` or a configured program points inside a working
-   tree. It is a bare clone — `git clone --bare <url>`, then `git config
-   remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'` and `git
-   fetch origin` (with `git remote set-head origin --auto` on a git that
-   creates no `origin/HEAD` on fetch), so the remote default refs of §5
-   exist (a `--mirror` clone has none and refuses refspecs on push). **On
-   the owner's side no unread code runs**: the owner reads the review
-   the required check renders (§4) and signs with the signing recipe,
-   which the owner has read — run by `/bin/sh` (or PowerShell 7.4 or
-   later, whose native pipes carry bytes) with `git`, `gh`, `ssh-keygen`
-   and the POSIX tools `less`, `cat`, `tr`, `cmp` and `shasum` or
-   `sha256sum`. The recipe (`scripts/audit/recipes/sign.sh` and
-   `sign.ps1`) is the owner's own copy, taken with `git cat-file blob
-   <W₀>:scripts/audit/recipes/<file>` after the first-pin review (§3),
-   kept outside any checkout, and replaced only when a pin review shows a
-   change to it and the owner chooses to take it. It is written to a
-   checklist the owner reviews it against: `set -eu`, every expansion
-   quoted, no `eval`, no check inside a pipeline (each step's output goes
-   to a file in a `mktemp -d` directory of mode 0700, checked after),
-   every value taken from a review matched by `case` against an exact
-   hex length, prefixes compared literally and anchored, never as a
-   pattern. It is launched as `/bin/sh /abs/sign.sh` (never through zsh,
-   where `path` is bound to `PATH`) with a fixed absolute `PATH`, and
-   every git call carries `GIT_CONFIG_GLOBAL=/dev/null`,
-   `GIT_CONFIG_NOSYSTEM=1`, `GIT_NO_REPLACE_OBJECTS=1` and `-c
-   fetch.fsckObjects=true`, with the owner's identity, `user.signingKey`
-   and `gpg.ssh.program` passed by `-c` from a small file beside the
-   recipe; the bare clone's own config must hold exactly the keys of
-   this precondition's recipe (an allowlist: `core.bare`,
-   `core.repositoryformatversion`, `core.filemode`, `remote.origin.url`,
-   `remote.origin.fetch`), and anything else is a refusal. For a bare
-   clone under a `~/.git` of dotfiles, `GIT_CEILING_DIRECTORIES` is set
-   to the clone's parent (PowerShell: `pwsh -NoProfile -File <script>`,
-   with `$PSNativeCommandArgumentPassing = 'Standard'`). It takes a run
-   id and, for a fork, the pull request's number as its only arguments,
-   and every value it prints holds hex ids, fixed words and placeholders
-   only:
-   - **Plain git in the signing clone.** The recipe, for POSIX sh and
-     PowerShell 7.4 and checked in the live runbook against a hostile
-     branch name, runs: `git fetch origin` first (the base), then the
-     agent's head through the pull request's number, `git fetch origin
-     refs/pull/<n>/head`, with `FETCH_HEAD` resolved at once to the full
-     id passed as `<h>` (written `${h}`, which zsh does not reinterpret),
-     never by branch name. The owner's commit is pushed to
-     `refs/heads/waypost-approval/<full id>`, a branch only the owner can
-     write (precondition 1), and merged through its own pull request; the
-     owner then closes the agent's (GitHub closes it by itself only after
-     a merge commit with the agent's head unchanged). A re-sign of an
-     approval pull request after "update branch" signs its tip and is
-     pushed to the same approval branch: when `for-each-ref --points-at
-     <h> refs/remotes/origin/waypost-approval/` names exactly one branch
-     whose suffix is a full object id of the clone's format, the printed
-     push names that id, otherwise the new commit's. A
-     branch name is never typed or pasted into a command line. **A tree
-     whose workflow files differ from the default branch's** is never
-     pushed to the base repository: a branch there would run those files
-     with whatever `permissions:` they ask for — a file raises the token
-     above the repository's default — before any check is red, and
-     precondition 4 audits only the repository's own files. This is
-     decided by content, not by origin (a fetch refspec such as
-     `+refs/pull/*/head:refs/remotes/origin/pr/*` in `~/.gitconfig`, or a
-     remote for the fork, makes any head the tip of a remote-tracking
-     branch): the review and the recipe print no base push when any path under
-     `<new>:.github/workflows/` differs from the current default ref of
-     **the base remote, which for the recipe is always `origin`**
-     — the remote the signing clone was cloned from; other remotes, a
-     fork's included, count for none of their checks, and its
-     `refs/remotes/fork/HEAD` is never compared with. Content is compared
-     as tree entries: the mode of `.github` (a tree, `040000`, on both
-     sides) and the `(mode, oid)` of `.github/workflows`, so a symlink or
-     gitlink in their place differs while a change elsewhere under
-     `.github/` does not; a second entry in `<new>` whose name folds (§2)
-     to `.github` or `.github/workflows` counts as differing — no base
-     push, the signature itself unaffected. A missing
-     `refs/remotes/origin/HEAD` is a refusal with the recipe's `set-head
-     origin --auto` line; the recipe prints the id and committer date
-     of the default ref compared with whether or not a push is printed, so
-     a stale one is visible. The rest of `.github/`, local actions
-     included, is pull-request code like any other and runs under
-     precondition 4. An agent's same-repository head differs too when it
-     was cut before the owner changed a workflow on the default branch,
-     or copied a stale branch's file. Whenever the workflow files differ
-     the review and the recipe print both ways out and no push: "if the
-     branch is behind the default branch, update it and approve again";
-     "if the pull request changes a workflow file, the agent reverts it,
-     or it goes through the fork recipe below". The owner's own change to
-     a workflow file is committed with plain git (`-c
-     core.hooksPath=/dev/null`) on the owner's own branch in a working
-     clone with the same property, pushed under the owner's account,
-     reviewed by the required check and approved by the recipe (see
-     "Content the owner adds" below); no base
-     push is printed for it, as for any differing workflow, and the owner
-     pushes the approval commit with their own command — the content is
-     theirs, which is what the rule exists to establish. When a fork's
-     head differs, the review warns in (2) and (4), and the recipe has a
-     second form,
-     checked in the live runbook against a hostile branch name: the
-     fork's owner, repository and branch are read only into quoted shell
-     variables from `gh pr view <n> -R "$(git remote get-url origin)"
-     --json
-     headRepositoryOwner,headRepository,headRefName,maintainerCanModify,isCrossRepository`
-     (without `-R`, `gh` may pick an `upstream` remote; the recipe prints
-     `git remote get-url origin` first),
-     the recipe stops unless `isCrossRepository` and `maintainerCanModify`
-     are both true (GitHub
-     documents it for forks owned by personal accounts), and the push is
-     `git push "https://github.com/${owner}/${repo}.git"
-     "${id}:refs/heads/${name}"`. For an organization's fork, or without
-     that permission, the owner runs `git update-ref refs/waypost/bundle
-     <full id>` and `git bundle create <file> <full
-     h>..refs/waypost/bundle` (a bundle needs a ref; a raw id is refused
-     as empty), and the contributor runs `git fetch <file>
-     refs/waypost/bundle` and `git merge --ff-only FETCH_HEAD` (or a plain
-     merge when their branch has moved past `<h>`) — never a cherry-pick
-     or rebase, which drops the signature; the owner then deletes
-     `refs/waypost/bundle`. Pushing a fork's tree to `waypost-approval/`
-     also skips GitHub's approval gate for a first-time contributor's
-     workflows; the workflow rule above is what makes that safe.
-   - **Content the owner adds** never goes through a checkout of the
-     agent's trees on the owner's machine (a checkout applies the agent's
-     `.gitattributes` to the owner's global filters, `git-lfs` reading
-     the agent's `.lfsconfig` among them, and an editor reads
-     `.editorconfig` and `.vscode`): the owner writes the file outside
-     any clone and the recipe's third form commits it in the bare clone —
-     `GIT_INDEX_FILE=<tmp> git read-tree <base>`, `hash-object -w
-     --no-filters`, `update-index --add --cacheinfo`, `write-tree`,
-     `commit-tree` — or the owner uses GitHub's web editor; either way
-     the content is reviewed and approved like the agent's. Only the rows
-     of `adr/README.md` are edited by hand; the derived views are rebuilt
-     by the agent in a later commit (they are exempt). Decisions the
-     agent prepares (an acceptance, a supersede) come whole — the ADR,
-     `adr/README.md` and the views — so the owner only signs. Pull
-     requests are opened with `gh pr create --title … --body …` (no
-     template, no editor) or in the browser.
-   - **Fetching** in the signing clone is `git fetch -q` of
-     `+refs/heads/<default>` and the full id `<h>` only — never all
-     branches, whose names the agent chooses and git prints raw (a branch
-     holding U+009B or U+202E reaches the terminal byte for byte); any
-     git output that may carry such a name goes through `LC_ALL=C cat
-     -v`.
+   clone**: a bare repository of their own, used for nothing but signing,
+   in which no project setup has run. On the owner's side only the
+   signing recipe runs — code the owner has read — under invariants
+   S1–S12 of §4, which fix what it does; its text is code with tests
+   (What changes), not prose in this ADR. Three rules belong here because
+   they bound what a signature may reach:
+   - **Pushes go only to `waypost-approval/<full id>`**, a branch only the
+     owner can write (precondition 1), merged through its own pull
+     request; a re-sign after "update branch" goes to the same approval
+     branch. Content the owner adds goes there too (S9), never to a
+     branch the agent could rewrite.
+   - **A tree whose workflow files differ from `origin`'s default
+     branch is never pushed to the base repository**: a branch there
+     would run those files with whatever `permissions:` they ask for
+     before any check is red, and precondition 4 audits only the
+     repository's own files. It is decided by content against `origin`
+     alone — the `(mode, oid)` of `.github/workflows` and the mode of
+     `.github` on both sides, a second root entry folding (§2) to either
+     counting as differing — by the review in CI, and re-checked exactly
+     by the recipe against a fresh default ref (S8); any disagreement
+     means no push. Then the review prints both ways out: "the branch is
+     behind — update it and approve again", or "the pull request changes
+     a workflow file — the agent reverts it, or it goes through the fork
+     form". The owner's own workflow change is content the owner adds
+     (S9). The rest of `.github/`, local actions included, is
+     pull-request code under precondition 4.
+   - **A fork's head** whose workflow files differ is approved through the
+     fork's branch (S10): pushed by the recipe itself when the fork is a
+     personal account's and allows maintainer edits, otherwise by a
+     bundle the contributor fast-forwards to — never a cherry-pick or
+     rebase, which drops the signature. Pushing a fork's tree to
+     `waypost-approval/` also skips GitHub's approval gate for a
+     first-time contributor's workflows; the rule above is what makes
+     that safe.
 3. The protected branch is the default branch, requires the audit check
    (source: GitHub Actions) with no bypass, requires branches to be up to
    date, and allows merge commits or squash only. No merge queue.
@@ -577,7 +467,7 @@ The count grows with batches and trailered commits, never per path.
 
 **How a change without a story basis is made.** The agent commits it with
 plain git (`waypost commit` refuses it) and the required check stays red
-until the owner approves; its log carries the owner's review (§4). The
+until the owner approves; its artifact carries the owner's review (§4). The
 owner working alone, with a remote, commits with plain git, pushes, and
 approves the same way; without a remote there is no required check and
 nothing to sign. With the hook installed both flows change; that is the
@@ -610,12 +500,9 @@ zones of `B`.
   passed the check.
 - **The trusted definition**, `.github/workflows/scope-audit.yml`:
   - `pull_request_target` only; no `if:`, `paths:`, `continue-on-error`; one
-    job with a unique name; `permissions: contents: read`; three steps, in
-    order — **render** (the audit, which always exits 0 after writing the
-    verdict and the review to files; only a failure to run exits
-    non-zero), **upload** (`actions/upload-artifact` pinned by SHA, the
-    review file) and **verdict** (exits with the verdict's code) — so a
-    red run still carries its review;
+    job with a unique name; `permissions: contents: read`; three steps —
+    render, upload, verdict — under invariants R1–R6 of §4, so a red run
+    still carries its review and a broken render is never green;
   - no `actions/checkout`: in an empty directory, `git init
     --object-format=<the project's format, written in the file>`, then `git fetch
     --no-tags origin +refs/heads/<default>:refs/remotes/origin/<default>
@@ -752,17 +639,8 @@ zones of `B`.
   with the first-pin procedure; a new one no longer served fails the
   audit closed (break-glass). **The first pin** has no old side and no
   trusted renderer: the owner reads the whole closure of `W₀` with plain
-  git in their bare signing clone — `git ls-tree -r -l
-  <W₀>:scripts/audit` for the list and sizes, then, per file, `env -u
-  GIT_ATTR_SOURCE GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git
-  -c core.quotePath=true cat-file blob <id> | LC_ALL=C cat -vet | less`
-  (PowerShell 7.4: the digest recipe's byte-wise escaping) — or on a
-  separate machine, and computes `D` with the digest recipe (`git
-  ls-tree` and `cat-file` into files, hashed with `shasum -a 256` or
-  `sha256sum`, or `Get-FileHash` lower-cased with `.ToLowerInvariant()`;
-  under `/bin/sh` only, every failure a non-zero exit; it reads the same
-  objects `pin.mjs` will fetch, equal
-  by SHA-1 with collision detection), taken from `W₀` and read first.
+  git in their signing clone, or on a separate machine, and computes `D`
+  with the digest recipe, under S11.
 - **Adoption.** The pull request that adds `scope-audit.yml`,
   `.github/waypost/pin`, `.github/waypost/pin.mjs` and
   `allowed_signers`, and read-only `permissions:` to `ci.yml`, lands
@@ -772,8 +650,8 @@ zones of `B`.
   cat-file blob` of both and `cmp`) and its `pin` with the first-pin
   values, and reads `scope-audit.yml` and `allowed_signers` whole — the
   root of the audit's trust, which the agent cannot push (it holds no
-  workflow right); the owner commits them through the recipe's third
-  form. The starting `B` is recorded in an ops note. **Every project**
+  workflow right); the owner commits them through the recipe's content
+  form (S9). The starting `B` is recorded in an ops note. **Every project**
   that adopts the audit carries its own accepted ADR with `protect` over
   `.github` and an empty `allow`; until that zone is active in the base,
   the review warns in (2) that `.github/waypost/` is unprotected.
@@ -813,84 +691,126 @@ zones of `B`.
 - **Rendered where it is judged, signed where the key is.** Waypost has
   no owner flags: the owner's review is rendered by the required check
   itself, and the owner signs with the recipe of precondition 2. Only hex
-  ids cross between the two.
-- **The review.** On every run, the audit (§3) prints for `(B, h)`, in
-  the owner-safe form and order below, what an approval or a fence
-  signature on `h` would be a basis for, then its verdict and, when the
-  verdict needs the owner, one **signing line**: `sign
-  <approve|fence> h=<full id> b=<full id of B> t=<full id of h^{tree}>`,
-  plus whether a base push is allowed (precondition 2). A fence review
-  covers the full net diff `B:q → h:q` of **every** fence-commit path
-  `q` in `diff(B, h)`, whatever its zone or status in `B` — by name only
-  the views exempt in `B` — then the candidates it will carry and pin,
-  including those carried by an earlier fence commit in `B..h` and now
-  returned to `B`'s content, with the decision `D` it will sign, then the
-  names of the remaining changed paths. An approval review covers the
-  diff `B:p → h:p` of every zone path the range changes; when a crossing
-  or a pin is unmet it says "needs a fence signature" and prints a fence
-  signing line instead. The run that renders the review judges the same
-  `(B, h)` with the same code; the run that later judges the approval
-  pull request may have a newer `B` or pin, and the freshness of (ii)
-  then only refuses more, never less.
-- **The artifact carries the review; the log is a copy for the
-  browser.** The review is one file, `review.txt`, in the run's artifact
-  `scope-review`: only that run's own job can upload into it, and the
-  recipe checks the run's identity. It ends with a footer line `end
-  lines=<n> sha256=<hex>` over the lines before it, which the recipe
-  recomputes, so a truncated, split or altered file is refused. **One
-  escaper for every byte**: the closure writes everything it and its
-  children produce — its own output, git's stderr, exception messages
-  (which may hold raw newlines from parsed input) — to files; children
-  never inherit stdio; the review file is rendered from those through
-  §4's escaping, and the step prints it to the log only through `LC_ALL=C
-  tr -c '\n\040-\176' '?'`. A remote's ERR packet, a path holding a
-  newline or a `JSON.parse` message therefore cannot become a line of
-  its own. In the log, `::stop-commands::<random>` comes first and is
-  never resumed (the runner masks that value as a secret, so it serves
-  only to stop commands, including the `##[` form it recognises anywhere
-  in a line); review lines carry no prefix the recipe relies on.
-- **The signing recipe** takes a run id (and, for a fork, the pull
-  request's number, since a fork's run lists no pull request). Under
-  the owner's own `gh` token it reads `gh api
-  repos/<base>/actions/runs/<id>` and refuses unless `status` is
-  `completed`, the repository is the base (`origin`'s), `event` is
-  `pull_request_target`, `path` is `.github/workflows/scope-audit.yml`
-  and `head_sha` is the `h` of the signing line, fixing `run_attempt` for
-  what follows — so a run of a workflow the agent wrote on its own
-  branch, printing a look-alike review, is never read; with a number it
-  also checks that the pull request's head is `h`. It downloads the
-  artifact of that attempt into its temporary directory, recomputes the
-  footer, filters the file through `LC_ALL=C tr -c '\n\040-\176' '?'`
-  and shows it in `less` with `LESSSECURE=1` and `LESSOPEN` and
-  `LESSCLOSE` unset (Windows: `Out-Host -Paging` on the filtered text),
-  and reads the single signing line, the last before the footer, whose
-  every field it matches by `case` against an exact hex length. In the
-  bare signing clone it fetches `B` and `h` by full id (precondition 2),
-  checks that `h` and `B` resolve as commits,
-  `rev-parse <h>^{tree}` equals `t`, `B` is an ancestor of `h` and lies on
-  the first-parent line of `origin`'s default ref (a newer default ref
-  than `B` is a warning: the run is stale), and asks `[y/N]`. On `y` it
-  runs `git -c gpg.format=ssh commit-tree <t> -p <h> -S` with the fixed
-  subject `waypost: owner approval of <h>` or `waypost: signed fence
-  commit on <h>` and the trailers `Waypost-Scope-Approval: <h>` or
-  `Waypost-Scope-Fence: <h>` and `Waypost-Scope-Base: <b>`, and prints
-  the new commit's full id and the push of precondition 2 — or no base
-  push when the review says so; the fork form runs its push itself after
-  a second `[y/N]`, since the fork's owner, repository and branch live
-  only in its variables. `commit-tree` starts no hook; the signing
-  configuration comes from the recipe's `-c` file. For the base-push
-  decision the recipe uses an ASCII rule instead of §2's fold: only the
-  exact `.github` and `.github/workflows` are compared, and any other
-  root entry equal to `.github` without case, or holding a byte of
-  0x80 or above, means no push.
-  The key's touch or passphrase is the gate against drift; an agent
-  holding the key could sign anyway (precondition 2).
-- **What is lost.** The owner cannot sign before a run exists or
-  offline; a run whose artifact or log has expired is re-run first. The
-  owner's own content is committed through the recipe's third form and
-  reviewed like the agent's. The large-file fallback below is the
-  recipe's `show-blob <id>`, which writes `git cat-file blob <id>` to a
-  file and shows it through `LC_ALL=C cat -vet` in the pager.
+  ids cross between the two. What follows are invariants; the workflow
+  steps and the recipe are code (`scope-audit.yml`,
+  `scripts/audit/recipes/`) whose tests and live runbook (Acceptance)
+  check each one by its number.
+- **What the review holds.** For `(B, h)`, in the owner-safe form and
+  order below, what an approval or a fence signature on `h` would be a
+  basis for, then the verdict. A fence review covers the full net diff
+  `B:q → h:q` of **every** fence-commit path `q` in `diff(B, h)`,
+  whatever its zone or status in `B` — by name only the views exempt in
+  `B` — then the candidates it will carry and pin, including those
+  carried by an earlier fence commit in `B..h` and now returned to `B`'s
+  content, with the decision `D` it will sign, then the names of the
+  remaining changed paths. An approval review covers the diff `B:p → h:p`
+  of every zone path the range changes; when a crossing or a pin is unmet
+  it says "needs a fence signature" and offers a fence signature
+  instead. The run that renders the review judges the same `(B, h)` with
+  the same code; the run that later judges the approval pull request may
+  have a newer `B` or pin, and the freshness of (ii) then only refuses
+  more, never less.
+- **Invariants of the review (CI).**
+  - **R1 Header and signing line.** The review's first line is `run=<id>
+    attempt=<n> b=<B> h=<h> W=<W>`; when the verdict needs the owner, its
+    last line before `end` is exactly one `sign <approve|fence> h=<h>
+    b=<B> t=<h^{tree}> push=<yes|no>`, `push` decided by precondition 2's
+    workflow rule with §2's fold.
+  - **R2 Carrier.** The review is the file `review.txt` in the artifact
+    `scope-review-<run_attempt>`, uploaded with `if-no-files-found:
+    error` and a retention of 7 days; its last line is `end` (a check
+    against a render that stopped early, nothing more). The log is never
+    what the recipe reads; it carries the verdict and a filtered copy.
+  - **R3 One escaper, enforced by the step.** Every process of the render
+    step — `pin.mjs`, git, `scope-audit.mjs` — runs with stdout and
+    stderr redirected to files; nothing a child, an exception or an
+    unhandled rejection prints reaches the log except through `LC_ALL=C
+    tr -c '\n[ -~]' '[?*]'`. The closure's lint refuses a spawn without
+    explicit piped stdio. `::stop-commands::<random>` comes first and is
+    never resumed.
+  - **R4 Fail-closed verdict.** The verdict file is written last, after
+    `review.txt` is closed, as exactly one line `^[0-9]+$`; the verdict
+    step exits 1 when it is missing, empty or holds anything else, and
+    otherwise with its value. Render exits non-zero only when it cannot
+    run.
+  - **R5 Size.** A review over 64 MiB is a refusal ("split the pull
+    request"), not a summary; below it, the per-path rules of the
+    owner-safe form apply.
+  - **R6 Stale renderer.** A review whose `b` differs from `origin`'s
+    current default in `.github/workflows/scope-audit.yml` or
+    `.github/waypost/` is refused by the recipe; any other newer default
+    is a warning.
+- **Invariants of the signing recipe (owner).**
+  - **S1 Read code only.** The recipe is the owner's own copy, taken from
+    a reviewed `W` (`W₀` first) with `git cat-file blob`, replaced only
+    when a pin review shows a change and the owner takes it.
+  - **S2 Run identity.** Through `gh api` under the owner's token: `status`
+    `completed`, the repository `origin`'s, `event` `pull_request_target`,
+    `path` `.github/workflows/scope-audit.yml`, `head_sha` equal to the
+    header's `h`, `run_attempt` equal to the header's; the artifact
+    fetched with `gh run download <id> -n scope-review-<attempt>` into a
+    private temporary directory; the run re-read afterwards, unchanged.
+  - **S3 Finding the run without the agent's fields.** The owner gives a
+    pull request number; the recipe reads its head sha and the matching
+    runs' ids and attempts with `--jq`, printing hex and numbers only.
+  - **S4 Values.** Under `LC_ALL=C`, every field taken from the review is
+    matched as lower-case hex of the exact length with an explicit set
+    (`[0123456789abcdef]`); fixed words are compared literally, never as
+    patterns.
+  - **S5 Shell discipline.** `/bin/sh` (or PowerShell 7.4, whose pipes
+    carry bytes) with `set -eu` and `LC_ALL=C` exported first; no check
+    inside a pipeline — each step writes a file, checked after; only
+    `git`, `gh`, `ssh-keygen`, `less` (with `LESSSECURE=1`, no
+    `LESSOPEN`), `cat`, `tr`, `cmp`, `mktemp`, `rm` and `shasum` or
+    `sha256sum`.
+  - **S6 Configuration.** Every git call runs with
+    `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL` pointing at the
+    recipe's own config file, written by the owner at setup: identity,
+    `user.signingKey`, `gpg.format=ssh`, `gpg.ssh.program`,
+    `credential.helper`, and the owner's proxy, CA and `insteadOf` lines.
+    The bare clone's own config is compared with the key-and-value
+    snapshot taken at setup (which holds what the platform writes, such
+    as `core.ignorecase` and `core.precomposeunicode` on macOS); any
+    difference is a refusal.
+  - **S7 One fetch rule.** Setup is `git init --bare`, `git remote add
+    origin <url>` and a quiet fetch of the default branch only. Each
+    signature fetches, quietly and with `fetch.fsckObjects=true`,
+    exactly `+refs/heads/<default>`, `+refs/heads/waypost-approval/*` and
+    the full id `<h>` — never all branches, whose names the agent
+    chooses, and never `refs/pull/*`; no git output that may carry an
+    agent's name is shown except through `LC_ALL=C cat -v` from a file.
+  - **S8 Signing.** `h` and `b` resolve as commits, `rev-parse
+    <h>^{tree}` equals `t`, `b` is an ancestor of `h` and lies on the
+    first-parent line of `origin`'s default; the owner reads the review
+    in the pager and answers `[y/N]`; then `commit-tree <t> -p <h> -S`
+    with the fixed subject `waypost: owner approval of <h>` or `waypost:
+    signed fence commit on <h>` and the trailers `Waypost-Scope-Approval:
+    <h>` or `Waypost-Scope-Fence: <h>` and `Waypost-Scope-Base: <b>`. The
+    push of precondition 2 is printed (or run, S10) only when the review
+    says `push=yes` and the recipe's exact recheck agrees.
+  - **S9 Content the owner adds** is never checked out from the agent's
+    trees: the owner writes the files outside any clone, the recipe's
+    content form commits them in the bare clone through a temporary
+    index (`read-tree`, `hash-object -w --no-filters`, `update-index
+    --cacheinfo`, `write-tree`, `commit-tree`, paths checked by git's own
+    path rules), pushes to `waypost-approval/<full id>` and prints the
+    id as the expected `h`; signing then refuses a run whose head is
+    another. GitHub's web editor on an approval branch is the other way.
+    Only the rows of `adr/README.md` are edited by hand; derived views
+    come from the agent's next commit; decisions the agent prepares come
+    whole.
+  - **S10 Forks.** The fork form reads the fork's owner, repository and
+    branch through `gh api` into variables, requires
+    `isCrossRepository` and `maintainerCanModify`, and runs the push
+    itself after a second `[y/N]` with the S6 credentials; otherwise it
+    writes a bundle from `refs/waypost/bundle` for the contributor.
+  - **S11 First pin.** The closure of `W₀` is listed with `ls-tree -r -l
+    -z` under `core.quotePath=true`, each blob written to a file and read
+    through `LC_ALL=C cat -vet`; `D` is computed by the digest recipe
+    under S4–S6, its definition that of §3.
+  - **S12 Re-runs.** Only the owner re-runs the audit (the agent's App
+    has Actions read); a run past GitHub's 30-day re-run window is
+    replaced by closing and reopening the pull request.
 - **The owner-safe form** of everything the review shows: the bytes are
   the agent's, so nothing reaches a log, a pager or a terminal raw.
   - **Which paths**: the list comes from the rule's own plumbing
@@ -943,9 +863,9 @@ zones of `B`.
   - **Size**: every diff up to 1 MiB, measured after escaping, is printed,
     whatever the total. A blob path with a side over 1 MiB by `ls-tree -l`, or
     whose escaped diff exceeds 1 MiB, is printed as modes, full ids, sizes
-    and the SHA-256 of each side's raw blob bytes, with the recipe's
-    `show-blob <id>` for each side to read it; the recipe asks the owner
-    to confirm that path by typing its escaped name before `[y/N]`.
+    and the SHA-256 of each side's raw blob bytes; the recipe shows each
+    side as S11 does and asks the owner to confirm that path by typing
+    its escaped name before `[y/N]`.
     Nothing is ever summarised as a count, and raw `git show` is never the
     suggested way to look.
   - **The summary** covers every candidate for which this commit becomes
@@ -1286,13 +1206,14 @@ revisions.
   20-second timeout (a long hook) and with an explicit `maxBuffer`.
 - `lib-controls.mjs` also serves the owner-safe form of §4.
 - `scripts/audit/`: `scope-audit.mjs`, `pin.mjs`, `recipes/` (the signing
-  recipe and the digest recipe for sh and PowerShell, with `show-blob`)
+  recipe and the digest recipe for sh and PowerShell)
   and the closure's modules of §3, moved there from `scope.mjs`,
   `lib-controls.mjs`, `lib-frontmatter.mjs` and the fold, and imported
   from there by the CLI; wherever this ADR names those files for the
-  audit, the code lands in `scripts/audit/`. The review of §4 with its
-  three workflow steps, the artifact and footer, the single escaper over
-  every byte, `::stop-commands::` and the signing line; the pin-upgrade
+  audit, the code lands in `scripts/audit/`. A story of its own
+  implements `scope-audit.yml` (R1–R6) and the recipes (S1–S12) as code,
+  with a test per invariant and the live runbook on macOS, Linux and the
+  Windows VM, before acceptance; the pin-upgrade
   review with the closure diff, the inventory and the size budget; the
   closure rules as a lint in `tests/`; a test that no copy of the rule
   exists outside the closure; a test comparing `pin.mjs`'s fold with the
@@ -1363,9 +1284,11 @@ revisions.
    runs, and how they treat re-runs; that a tag ruleset also governs
    tags created through the Releases API; that a job with no `name:`
    reports its id as the check name, and whether required-check names
-   match case-sensitively; that `gh run view --log` and the API return a
-   review of several megabytes whole, and how long logs and artifacts are
-   kept; that a `git fetch --depth=1` by a full commit
+   match case-sensitively; how artifacts of several attempts of one run
+   are listed and which `gh run download -n` takes, how artifact storage
+   counts against a private repository's quota, and that GitHub's
+   receive-side fsck keeps out objects a `fetch.fsckObjects` would then
+   refuse; that a `git fetch --depth=1` by a full commit
    id of Waypost's repository succeeds from a runner, and whether
    `Fryva/waypost` stays public (otherwise anonymous fetches from other
    projects fail, and Waypost's own audit needs a token bound to that
@@ -1419,10 +1342,10 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   parsed as a path; a gitlink change inside a zone with `.gitmodules` `ignore
   = all` — seen; signed approvals read with `log.showSignature=true` — same
   trailers; a commit subject shaped like a trailer — not a trailer.
-- **Approval flow**: an agent's plain-git commit — the run red, its log
-  carrying the review and an `approve` signing line; the recipe on that
-  run id, then the approval pushed to `waypost-approval/<id>` — the new
-  run green; the owner's plain-git commit on their own branch — the same;
+- **Approval flow**: an agent's plain-git commit — the run red, its
+  artifact carrying the review and an `approve` signing line; the recipe
+  on that run, then the approval pushed to `waypost-approval/<id>` — the
+  new run green; the owner's content through S9 — the same;
   a fetched agent branch needing a fence — a `fence` signing line, the
   recipe making the empty fence commit on `<h>`, never checking it out;
   a red run — its artifact uploaded, the verdict step red.
@@ -1481,7 +1404,7 @@ from the live runbook, since CI runs only `ubuntu-latest`):
 - **Summary**: two zones of one ADR swapping their path entries — shown per
   entry as a change of effective `allow`; a repaired unreadable candidate —
   classified "repaired"; the warnings repeated right before the signing
-  line; a path over 1 MiB — read with the recipe's `show-blob`, escaped,
+  line; a path over 1 MiB — read as S11 reads a blob, escaped,
   never through raw `git show`.
 - **Squash follow-up**: a branch continued after its pull request with an
   approval was squash-merged — refused, the landed commit `T` found by tree
@@ -1522,53 +1445,53 @@ from the live runbook, since CI runs only `ubuntu-latest`):
 - **Reader**: a zone entry `src/a\u{34f}uth`, `src/\u{2800}`, `"src/auth "`
   or an `allow` entry with a zero-width space — reader failure
   (fail-closed); `café-crème` and `議事録-2024` story ids — accepted.
-- **The artifact, the log and the recipe**: a pin `url` whose server
-  answers with an ERR packet holding newlines and a forged signing line,
-  a path holding a newline, and a parsed file whose `JSON.parse` message
-  carries raw input — none becomes a line of its own in the artifact or
-  the log; a pull request body, title, file name or diff line holding
-  `::add-mask::x`, `::stop-commands::y`, `##[error]`, `***` or an ANSI
-  sequence — no effect, printable ASCII only; a truncated, split or
-  edited artifact — the footer refused; a workflow the agent pushes on
-  its own branch printing a look-alike review — the recipe refuses its
-  run (event, path, repository or `head_sha`); a run not `completed`, or
-  a later attempt — refused, the fixed `run_attempt` read; a fork's run
-  with no pull request listed — the number given and its head checked;
-  a signing line whose `t` differs from `rev-parse <h>^{tree}` — refused;
-  a newer default ref than `b` — warned as stale; a path over 1 MiB —
-  `show-blob` for each side and the name typed before `[y/N]`; the
-  recipe under `/bin/sh`, dash and bash, and the PowerShell one under
-  7.4 — every failure path a non-zero exit with no commit id printed, a
-  failure inside what would have been a pipeline included, the digest
-  recipe never printing the empty-input hash; launched through zsh —
-  refused by its own check; against a branch named
-  `x'$(touch${IFS}PWNED)'` or holding `"` — the sentinel absent, the
-  fork push to the exact branch; a branch named with U+009B `2J` or
-  U+202E — never printed raw, only `<default>` and `<h>` fetched; the
-  bare clone's config with a key outside the allowlist — refused; the
-  owner's content committed through the third form with an agent's
-  `.gitattributes` `filter=lfs` and `.lfsconfig` — no filter run, no
-  request to the agent's host.
-- **Workflow files and pushes**: a fork pull request changing
-  `.github/workflows/ci.yml` — no base push printed, the warning in (2)
-  and (4) and the fork form of the recipe, also with
-  `+refs/pull/*/head:refs/remotes/origin/pr/*` in the global config and
-  with a remote for the fork fetched, and with a fork remote whose
-  default branch already carries the pull request's workflow change —
-  compared with `origin` only, no base push; a `.github/workflows`
-  replaced by a symlink or a gitlink, or a `.github/Workflows/` beside an
-  unchanged `.github/workflows/` — no base push; a same-repository head
-  cut before the owner changed `ci.yml` — both ways out printed with the
-  compared ref's id and date, no push; the owner's own workflow change
-  committed with plain git on their branch — reviewed, approved, no base
-  push printed; a `waypost-approval/` branch with a non-hex suffix
-  pointing at `<h>` — ignored; a same-repository pull request changing
-  `.github/actions/` but no workflow file — the push printed;
-  `origin/HEAD` missing — refused with the `set-head` line; a re-sign
-  after "update branch" of an approval pull request — the push names the
-  approval branch whose tip is `<h>`, never another pull request's; the
-  merge refusal's command from an older refusal after a newer one —
-  restores only the older base's paths.
+- **Invariants R1–R6 and S1–S12**, each by a test of the implementation
+  story and, where it needs GitHub or an OS, by the live runbook on
+  macOS, Linux and the Windows VM:
+  R1 — a header and a single signing line; `push` agreeing with the
+  fold. R2 — `if-no-files-found: error`, a missing `end` refused.
+  R3 — a pin `url` whose server answers with an ERR packet holding
+  newlines and a forged signing line, a path holding a newline passed
+  to git, an unhandled `JSON.parse` exception and an unhandled rejection
+  — none becomes a line of its own in the log or the artifact; a body,
+  title or diff line holding `::add-mask::x`, `##[error]`, `***` or an
+  ANSI sequence — no effect; a spawn without piped stdio — red in the
+  lint. R4 — a verdict file missing, empty, holding `0\n0` or
+  truncated — the check red. R5 — a pull request changing thousands of
+  zone paths past 64 MiB — refused, nothing uploaded past the limit.
+  R6 — a review rendered before a pin upgrade landed — refused by the
+  recipe. S2 — a look-alike run from the agent's own workflow, a run not
+  `completed`, a later attempt, a header disagreeing with the run —
+  refused. S3 — no agent field printed while finding the run. S4 — `B`,
+  `é` or an upper-case hex digit in a field — refused under the owner's
+  UTF-8 locale. S5 — every failure path under `/bin/sh`, dash and bash,
+  and PowerShell 7.4, a non-zero exit with no commit id printed;
+  launched through zsh — refused or correct. S6 — a fresh bare clone on
+  macOS, Linux and Windows accepted by its snapshot, a changed key
+  refused; a private repository fetched over https and a fork pushed with
+  the configured helper. S7 — a branch named with U+009B `2J` or U+202E
+  never printed; the approval branches fetched, so a re-sign names the
+  branch whose tip is `<h>`. S8 — `t` differing from `<h>^{tree}`, `b`
+  off the first-parent line — refused; `push=yes` with a recheck that
+  disagrees — no push. S9 — content with an agent's `.gitattributes`
+  `filter=lfs` and `.lfsconfig` in the base — no filter run, no request
+  to the agent's host; the agent force-pushing the owner's approval
+  branch — refused by the ruleset, and a run on another head refused by
+  the expected `h`. S10 — a fork branch named `x'$(touch${IFS}PWNED)'`
+  or holding `"` — the sentinel absent, the push to the exact branch; an
+  organization's fork — the bundle fast-forwarded, the signature kept.
+  S11 — the digest recipe and `pin.mjs` over Waypost's closure — the
+  same `D`, never the empty-input hash. S12 — a re-run by the agent's
+  App — refused by GitHub.
+- **Workflow files and pushes** (precondition 2): a fork pull request
+  changing `.github/workflows/ci.yml` — no base push, both ways out, the
+  fork form; a `.github/workflows` replaced by a symlink or a gitlink, or
+  a `.github/Workflows/` beside an unchanged `.github/workflows/` — no
+  base push; a same-repository head cut before the owner changed
+  `ci.yml` — "update the branch", no push; a same-repository pull
+  request changing `.github/actions/` but no workflow file — the push
+  printed; the merge refusal's command from an older refusal after a
+  newer one — restores only the older base's paths.
 - **Pin and closure**: `pin.mjs` extracted from the real `scope-audit.yml`
   setup, against a pinned `W` whose subtree holds a symlink, a gitlink, a
   `..` or `.GIT` component, `a\b`, `x.`, `CON`, two entries folding
@@ -2368,9 +2291,27 @@ still uses the branch; break-glass with its ops note.
   editor; GitHub's review as a rejected alternative with Rationale 8;
   the trailers' values; leftovers of the owner flags and the `ownerGate`
   consolidation removed.
-- A thirty-seventh critic pass (the artifact and escaper, the recipe and
-  its checklist, the owner's content form) is due before acceptance.
+- Pass thirty-seven (revision 36): no blockers; the security model held
+  — no way found to obtain a signature or a green check by the agent's
+  actions. Implementation defects, mostly reproduced on macOS: an empty
+  verdict file exiting 0 (the one fail-open); no way to tie an artifact
+  to an attempt; Node's defaults (inherited stderr, unhandled
+  exceptions) breaking the single escaper; the clone allowlist refusing
+  every macOS clone and `GIT_CONFIG_GLOBAL=/dev/null` dropping the
+  credential helper; three fetch rules, one printing raw branch names;
+  the owner's content form contradictory and unbound to the owner's
+  commit; review size chosen by the agent; locale-dependent `case`
+  ranges. Its judgement: the model has converged, the prose has not —
+  two executable documents described in prose in three places. Folded in
+  (the owner chose invariants plus code): precondition 2 reduced to the
+  rules that bound a signature; §4's review and recipe restated as
+  invariants R1–R6 and S1–S12, each tested by number; the workflow steps
+  and the recipes moved to a story of their own as code with tests and a
+  live runbook on three systems; Acceptance keyed to the invariants.
+- A thirty-eighth critic pass on the invariants, and then on the
+  implementation story's code and its runbook results, is due before
+  acceptance.
 
 ---
 
-*Last updated: 2026-11-29*
+*Last updated: 2026-11-30*
