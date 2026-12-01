@@ -19,6 +19,7 @@
 | [WP-22](./WP-22/epic.md) | The owner's global rules on every machine and harness | planned | 2026-10-13 |
 | [WP-23](./WP-23/epic.md) | Solo entry: one person, one harness | done | 2026-10-14 |
 | [WP-24](./WP-24/epic.md) | Portable task handoffs with verifiable evidence | planned | 2026-11-02 |
+| [WP-26](./WP-26/epic.md) | Scope and protected zones | planned | 2026-12-01 |
 
 ---
 
