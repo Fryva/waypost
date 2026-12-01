@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised thirty-nine times (2026-11-07 … 2026-12-01) after fresh-context critic passes |
+| **Status** | proposed — revised forty times (2026-11-07 … 2026-12-01) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR |
@@ -139,6 +139,27 @@ proves them):
    bypass list. Rulesets and environments in a private repository need
    GitHub Pro, Team or Enterprise; on Free they exist only for public
    repositories.
+   **Deputies.** An App, bot or agent other than the owner's recipe that
+   acts on content the agent can write — the Settings app, Copilot's
+   cloud agent, Renovate, a merge bot — holds rights the agent's App
+   lacks, so the precondition covers it too. None may change settings,
+   rulesets, branch protection or collaborators, or hold Workflows,
+   Administration, Checks or Statuses write; the Settings app, which by
+   its own documentation makes whoever can push its file an admin, is
+   not installed at all, and Renovate runs without Workflows. A deputy
+   whose branches can carry workflow files differing from the default's
+   runs nothing there: Copilot's cloud agent is off, or its runs await
+   approval and the owner never approves a branch whose workflow files
+   differ. Dependabot's runs get a read-only token and its
+   `github-actions` updates are upstream versions; the owner still
+   rebuilds them through S9 (Consequences). Every deputy's configuration
+   and the instructions it reads — `renovate.json` wherever Renovate
+   reads it, `.github/copilot-instructions.md`, `.github/instructions/`,
+   `.github/agents/`, `AGENTS.md` — lie in an ADR's zone with an empty
+   `allow`. The owner's own AI assistants that read the project's
+   instructions are the project's code in the sense above and run only
+   in such a sandbox. The live runbook lists the installed Apps and
+   their permissions.
 2. The owner key is protected (a hardware key with touch, or a passphrase not
    cached where the agent runs), and the owner signs from a **signing
    clone**: a bare repository of their own, used for nothing but signing,
@@ -215,7 +236,9 @@ proves them):
    name `scope-audit` is the audit's alone: outside the audit workflow,
    which listens to `pull_request_target` only, every job's displayed
    name — its `name:`, or its id when it has none — is a literal that,
-   trimmed and compared without case, is not `scope-audit`, with no
+   trimmed and compared without case, is not `scope-audit` (GitHub's
+   matrix suffix, as in `node (20)`, is allowed: it never makes that
+   name), with no
    expression and no matrix value, so a
    copied file cannot post a check of that name; no field the agent
    sets (a title, a body, a commit message, an author's name or email,
@@ -285,9 +308,12 @@ protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"
   effect (a `doctor` warning). The rest of `.github` — local actions,
   Dependabot's configuration, Copilot's roles and instructions, which
   Waypost itself regenerates — is the project's to protect with an ADR's
-  zone; one whose workflows run local actions with rights should.
-  Deleting the pin lifts this zone and turns the audit off; an approval
-  does it, and the review warns of it. The review and `scope check` name
+  zone, and must where precondition 1's deputies read it; a local
+  action run by a job with a right or a secret is outside a zone only
+  against precondition 4. Deleting the pin lifts this zone and makes
+  every later audit run red (the render cannot run without it) until the
+  owner also removes the workflow and the requirement; an approval does
+  it, and the review warns of it. The review and `scope check` name
   it "the audit's own zone".
 - **Folding**, applied to entries and paths alike: map Georgian Asomtavruli
   (U+10A0–10C5, 10C7, 10CD) and Nuskhuri (U+2D00–2D25, 2D27, 2D2D) to
@@ -551,7 +577,7 @@ zones of `B`.
     CR, and there is nothing after the third. The workflow and `pin.mjs`
     read it alone, always with `git cat-file blob <ref>:.github/waypost/pin`;
     `scope-audit.yml` holds no pin values. **`pin.mjs`** —
-    `.github/waypost/pin.mjs`, inside the `.github` zone, self-contained
+    `.github/waypost/pin.mjs`, inside the audit's own zone, self-contained
     (its own copy of §2's fold, compared with the main one by a test),
     run only on the runner — is read from `B` with `git cat-file blob`
     and run by the runner's `node` (`node ≥ 22.12`, git ≥ 2.38, both
@@ -633,8 +659,7 @@ zones of `B`.
     guarantee that the closure as a whole was ever signed; the guarantee
     is the pin review;
   - the owner keys are SSH public keys in `.github/waypost/allowed_signers`
-    (an `allowed_signers` text, inside the `.github` zone with an empty
-    `allow`), read from `B` as a git object into the file passed as
+    (an `allowed_signers` text, inside the audit's own zone), read from `B` as a git object into the file passed as
     `--keys` — no YAML parsing; the workflow runs `node <dir>/scope-audit.mjs
     --base <B> --head <h> --keys <file>` with the cwd the project's
     repository, and a missing argument or a missing, empty or unreadable
@@ -681,13 +706,16 @@ zones of `B`.
   owner compares its `pin.mjs` with `<W₀>:scripts/audit/pin.mjs` (`git
   cat-file blob` of both and `cmp`) and its `pin` with the first-pin
   values, and reads `scope-audit.yml` and `allowed_signers` whole — the
-  root of the audit's trust, which the agent cannot push (it holds no
-  workflow right); the owner commits them through the recipe's content
+  root of the audit's trust; the agent cannot push the workflow (it holds
+  no workflow right), and the owner's content replaces whatever it left
+  in `.github/waypost/`; the owner commits them through the recipe's content
   form (S9), pushed under precondition 2's exception. From the first
   base holding the pin, the audit's own zone (§2) covers the workflows
   and `.github/waypost`, so no window opens between adoption and an ADR's
-  zone. The check is made required after its first run; nothing merges
-  in between but the pull request that gives it that run; only then is
+  zone. The first run comes from an owner's pull request (S9) opened
+  after adoption; the owner makes the check required, merges that pull
+  request only on a green run, and merges nothing else in between; only
+  then is
   the agent's App given Contents write (or given it back); the ops note
   records the starting `B` and both times. In Waypost the first signed fence commit is the
   acceptance of this ADR, whose `protect` covers `scripts/audit`.
@@ -754,7 +782,8 @@ zones of `B`.
     (content only; the owner's exception is the recipe's, S8).
   - **R2 Carrier and bytes.** The review is the file `review.txt` in the
     artifact `scope-review-<run_attempt>`, uploaded with
-    `if-no-files-found: error` and a retention of 7 days; it holds only
+    `if-no-files-found: error` and a retention of 7 days (or the
+    repository's maximum, if lower, which S12 then counts); it holds only
     LF and the bytes 0x20–0x7E, and its last line is `end`. The render
     checks both before upload; a review breaking either is replaced by
     the header, one line `refused <reason>` with a reason from a fixed
@@ -773,12 +802,18 @@ zones of `B`.
     codes `0`, `2`, `4` and LF. The verdict step exits 0 only when the
     file is exactly `0` LF, and 1 for anything else — never with the
     file's value, since a shell keeps eight bits of an exit status
-    (`exit 256` is 0). Render exits non-zero only when it cannot run.
+    (`exit 256` is 0). The step appends `end` after the closure exits.
+    A failure of `pin.mjs` or the closure — a `W` not served, an old
+    `node` or git, an exit code other than 0, 2 or 4, a kill — gives R2's
+    refusal form with its reason and verdict `4`; the closure's own `2`
+    and `4` pass through. The render step fails only when it cannot
+    write the review.
   - **R5 Size.** A review over 64 MiB is a refusal ("split the pull
     request"), not a summary; below it, the per-path rules of the
     owner-safe form apply.
   - **R6 Own definition.** The render refuses (R2's refusal form, verdict
-    `4`) when `<github.workflow_sha>` is not in the fetched history, or when
+    `4`) when `merge-base --is-ancestor <github.workflow_sha> <B>` fails,
+    or when
     the blob `<github.workflow_sha>:.github/workflows/scope-audit.yml`
     differs from `B`'s; everything else under `.github/waypost/` is read
     from `B` itself. Every version of the workflow carries this check,
@@ -803,9 +838,12 @@ zones of `B`.
     the fresh default tip (R6, re-checked); the header's `W` equals the
     `commit` line of the fresh tip's `.github/waypost/pin`, and the tree
     `b:.github/waypost` equals the fresh tip's — otherwise a refusal,
-    "render again", so a review from a renderer the owner has since
-    replaced is never signed. An installed recipe differing from
-    `<W>:scripts/audit/recipes/` is a warning.
+    "render again" (by "update branch", a push to the head, or closing
+    and reopening the pull request), so a review from a renderer the
+    owner has since replaced is never signed. An installed recipe
+    differing from `<W>:scripts/audit/recipes/` in the scratch repository
+    of S1 is a warning, and so is a `W` not there ("the recipe for this
+    pin was not taken").
   - **S3 Finding the run without the agent's fields.** The owner gives a
     pull request number; the recipe reads its head sha, then the runs of
     `scope-audit.yml` with event `pull_request_target` and that
@@ -863,9 +901,13 @@ zones of `B`.
     `commit-tree <t> -p <h> -S` with the fixed subject `waypost: owner
     approval of <h>` or `waypost: signed fence commit on <h>` and the
     trailers `Waypost-Scope-Approval: <h>` or `Waypost-Scope-Fence: <h>`
-    and `Waypost-Scope-Base: <b>`. A push to the base repository is
-    printed only when the review says `push=yes` and the recipe's exact
-    recheck agrees, or when `<h>` is recorded (S9) and its first parents
+    and `Waypost-Scope-Base: <b>`. The recipe's recheck compares the
+    `(mode, oid)` of `.github/workflows` and the mode of `.github` in
+    `h` and in the fresh default tip, byte for byte; folded neighbours
+    are the review's, since `h` does not change between the run and the
+    signature. The recipe pushes to the base repository itself, after a
+    second `[y/N]`, and then opens the pull request, only when the review
+    says `push=yes` and the recheck agrees, or when `<h>` is recorded (S9) and its first parents
     through recorded commits reach the fresh default tip; a signature on
     a recorded commit is recorded too, so the owner's content that needs
     a fence signature and an approval lands. The fork form (S10) runs
@@ -887,15 +929,22 @@ zones of `B`.
     `refs/waypost/owner/<full id>` in the signing clone — the expected
     `h` and the bound of precondition 2's exception — pushes to
     `waypost-approval/<full id>` and opens its pull request as S8 does;
-    signing then refuses a run whose head is another. Before the push
+    signing then refuses a run whose head is not the top of a recorded
+    chain reaching the fresh tip. Before the push
     the recipe lists the content's workflow files through `LC_ALL=C cat
     -vet` and the owner checks them against precondition 4's checklist,
     since they run on that branch at once. The recipe never pushes an
-    agent's tree under the exception. While such a pull request is open
-    the owner suspends the App's Contents write, so the agent's merges
-    cannot keep it behind; an owner branch left unmerged is deleted,
-    since an agent may merge it into its own branch while its paths are
-    unchanged on the base. GitHub's web
+    agent's tree under the exception. The owner suspends the App's
+    installation before `read-tree` and restores it only after the merge
+    or a revocation, so the agent's merges cannot keep the branch behind,
+    and signs the approval of their own content last, right before
+    merging. A signed chain the owner abandons stays valid wherever it is
+    merged while its paths are unchanged on the base, and
+    `refs/pull/<n>/head` keeps it after the branch is deleted; so before
+    the installation is restored it is revoked — its paths changed on
+    the base through S9 (a comment line in `allowed_signers`), or, for
+    `pin`, which holds no comment, by rotating the key. Deleting the
+    branch only tidies. GitHub's web
     editor on an approval branch is the other way, for content without
     workflow files. Only the rows of `adr/README.md` are edited by hand;
     derived views come from the agent's next commit; decisions the agent
@@ -914,7 +963,7 @@ zones of `B`.
     recipe under S4–S6, its definition that of §3.
   - **S12 No re-runs.** Nobody re-runs the audit to sign: a re-run of an
     older definition is red by R6, and the agent's App holds Actions
-    read only. Past the artifact's 7 days, a fresh run comes from a push
+    read only. Past the artifact's retention (R2), a fresh run comes from a push
     to the head or from closing and reopening the pull request.
 - **The owner-safe form** of everything the review shows: the bytes are
   the agent's, so nothing reaches a log, a pager or a terminal raw.
@@ -979,7 +1028,7 @@ zones of `B`.
     ADR before or after: its effective `allow` (the intersection over the
     ADR's zones holding it) before and after, or "unprotected by this
     ADR" — a path in the audit's own zone shown as such, with its empty
-    `allow`, whatever an ADR says — — so a swap of entries between two zones of one ADR shows. Per
+    `allow`, whatever an ADR says — so a swap of entries between two zones of one ADR shows. Per
     candidate, the classification (tightening, a fence crossing:
     activated, loosened, lifted, moved, superseded, repaired — or "no
     zone either side" for a settled change of a candidate inactive in
@@ -1012,7 +1061,7 @@ zones of `B`.
 | `waypost merge` with zones | `git merge --no-commit` brings the merged artifacts onto disk first; then as `waypost commit`. A refusal leaves the merge in progress, names the zone paths and the ways out — `git -C "$(git rev-parse --show-toplevel)" --literal-pathspecs restore --source=<full id of b> --staged --worktree --pathspec-from-file="$(git rev-parse --path-format=absolute --git-path waypost/restore-paths-<full id of b>)" --pathspec-file-nul`, with that file of NUL-separated zone paths, relative to the top level, written by Waypost at that same `--git-path` (per worktree, so not ADR-0010's common coordination directory) and named by the base so an older refusal's command never restores newer paths to an older base, `-C` and the absolute file path so it restores the same paths from any subdirectory (pathspecs are read relative to the cwd), and `--literal-pathspecs` so `src/auth/x*` or `src/app/[id]/page.tsx` restores only itself, never a sibling's uncommitted work (which also removes a path the merged branch added, and drops this side's own change of `p` too — the refusal says so) then `waypost commit`, or ask the owner (for a fence commit's paths: commit the merge with plain git, then the owner re-signs it with an empty fence commit) — and never suggests `git merge --abort`, which also unstages and resets what other sessions staged (`scripts/commit.mjs`). Forwards `--story` and `--task` |
 | `waypost scope check [--story <s>] <path…>` | Before editing: per path `ok`, `allowed`, `outside (story scope)`, `protected (ADR id, why)` for a zone path, `protected (the audit's own zone)` for a path in it, `protected (candidate, ADR id)` for a candidate whose change would be a fence crossing. Exit 0 all ok/allowed, 3 some outside and none protected, 4 some protected, 2 usage error |
 | `waypost scope audit --range <b>..<h> [--keys <file>]` | The rule as the required check runs it. Exit 4 on a missing basis, an unmet crossing or pin, or a candidate unreadable in `h`; 2 on an unknown range, a base that is not an ancestor of the head, or missing keys in CI. An ordinary command for the agent and anyone; CI runs the closure's `scope-audit.mjs`, which always requires `--keys` |
-| `doctor` | Validates zones and story scopes, `allow` entries resolving to nothing (a dangling entry admits whoever creates it), a missing or too-long `why`, a zone selecting no tracked file (`warn`), a zone entry inside a submodule, a bound vault whose zones cannot apply, a folded collision under a zone entry among tracked files. No history walk, no graph edge |
+| `doctor` | Validates zones and story scopes, `allow` entries resolving to nothing (a dangling entry admits whoever creates it), a missing or too-long `why`, a zone selecting no tracked file (`warn`), a zone entry inside a submodule, an ADR's `allow` over a path in the audit's own zone (`warn`: no effect), a bound vault whose zones cannot apply, a folded collision under a zone entry among tracked files. No history walk, no graph edge |
 | `waypost-reviewer` | Receives the story's scope and the zones its diff touched |
 | CI | Enforces zones only. Refusing untrailered commits is the rule-compliance ADR's matter, not this audit's |
 | Team publications | `publishCandidate` writes `refs/waypost/teams/…` with `commit-tree`; it is not checked. The owner's merge of it is a pull request judged by the required check |
@@ -1297,11 +1346,15 @@ revisions.
   already in it, so the owner keeps two (a spare hardware key apart);
   losing every key is break-glass.
 - **Bots**: a Dependabot or Renovate pull request updating a workflow
-  cannot be approved in place (`push=no`, not a fork); the owner rebuilds
-  its change through S9.
-- **Copilot**: Waypost writes Copilot's roles and instructions under
-  `.github/`, outside the audit's own zone, so regenerating them needs no
-  approval unless the project zones them.
+  cannot be approved in place (`push=no`, not a fork), and its branch
+  runs its changed workflows before any review — read-only for
+  Dependabot, which is why Renovate holds no Workflows right; the owner
+  rebuilds the change through S9.
+- **Copilot**: Copilot's roles and instructions under `.github/` lie
+  outside the audit's own zone, so regenerating them needs no approval —
+  unless the project runs Copilot's cloud agent, a deputy whose
+  instructions precondition 1 puts in a zone; then each regeneration
+  needs an approval, or the project sets `self_install off`.
 - **Locally**, without the hook, plain git is caught only by the required
   check; without branch protection, not at all.
 - **GitHub behaviour is partly unverified** (open question 2).
@@ -1628,8 +1681,15 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   and crosses a fence — the fence and the approval on it both pushed
   (S8); a fork head with differing workflows — the fork form, a
   same-repository one — no push and no fork form (S8, S10); an
-  abandoned owner branch merged by the agent into its own — recorded,
-  and deleted by the runbook (S9).
+  `allowed_signers` change landing between the run and the signature —
+  refused, "render again" (S2); an installed recipe older than the pin's
+  `W`, or a `W` not in the scratch repository — warned (S2); a closure
+  killed mid-render or exiting 137 — the refusal form, verdict `4` (R4);
+  an abandoned signed owner chain merged by the agent into its own —
+  green while its paths are unchanged on the base (the residual), red
+  after the revocation of S9; the App's installation suspended before
+  `read-tree` and restored after the merge — checked by the runbook
+  (S9).
 - **The audit's own zone** (§2): after adoption, with no ADR zone, a
   local `waypost commit` editing `allowed_signers` or `ci.yml` — refused,
   naming the audit's own zone; `scope check` — `protected (the audit's
@@ -1854,7 +1914,11 @@ titled `scope-audit` and a copied job named `scope-audit` — no check of
 that name but the audit's; a pull request editing the audit workflow —
 red; the event policy limited to `scope-audit.yml` — the audit runs,
 another workflow on `pull_request_target` fails; the agent pushing a tag `main` — refused by the ruleset, and the audit
-still uses the branch; break-glass with its ops note.
+still uses the branch; the installed Apps listed with their permissions —
+no deputy with Workflows, Administration, Checks or Statuses write, no
+Settings app, Copilot's cloud agent off or awaiting approval, and a
+deputy's configuration edited by the agent — red without an approval;
+break-glass with its ops note.
 
 ## Follow-ups
 
@@ -2515,7 +2579,25 @@ still uses the branch; break-glass with its ops note.
   WP-26 "Scope and protected zones"; signatures on recorded commits
   recorded; the remaining points written into R1–R6, S8, S9, What
   changes and Consequences.
-- A fortieth critic pass on the invariants, and then on the
+- Pass forty (revision 39): the recorded chain, the narrowed zone for
+  the audit itself, S2's renderer check and the S8/S10 split held. But
+  no precondition covered deputies — the Settings app (`.github/settings.yml`
+  makes whoever pushes it an admin), Copilot's cloud agent (instructions
+  under `.github`, branches that run new workflows) and Renovate (with
+  Workflows) — which act on the agent's content with rights its App
+  lacks; deleting an abandoned owner branch did not revoke its signed
+  chain, which `refs/pull/<n>/head` keeps; and S8/S9 left the push, the
+  expected head, the recheck, the App's suspension and R4's other exit
+  codes open. Folded in (the owner chose a precondition): deputies in
+  precondition 1 — no settings, rulesets or write rights, no Settings
+  app, Renovate without Workflows, Copilot's cloud agent off or
+  approved by the owner, their configuration and instructions zoned, the
+  Apps listed in the runbook; revocation of an abandoned chain before
+  the installation is restored, the owner's approval signed last; the
+  recipe pushing itself after a second prompt, the chain's top as the
+  expected head, the recheck byte for byte; R4 and R6 completed; the
+  remaining wording and the epic's results aligned with Acceptance.
+- A forty-first critic pass on the invariants, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 

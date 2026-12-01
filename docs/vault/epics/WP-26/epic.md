@@ -39,8 +39,10 @@ The ADR stays `proposed` until its implementation story — the audit
 workflow (invariants R1–R6) and the signing recipes (S1–S12) as code, a
 test per invariant and the live runbook on macOS, Linux and the Windows
 VM — is done and its open question 2 is answered on a throwaway
-repository. This epic holds that work, apart from WP-25, whose stories
-wait for the rule-compliance ADR.
+repository. Its acceptance is itself a signed fence commit that the audit
+judges, so the rule, the closure, the adoption commit, the App and the
+rulesets come first. This epic holds that work, apart from the
+rule-compliance work, which waits for this ADR.
 
 ## Stories
 
@@ -52,9 +54,11 @@ pass a critic. -->
 
 ## Expected Results
 
-- [ ] Every invariant R1–R6 and S1–S12 has a test named by its number.
+- [ ] Every item of the ADR's Acceptance holds, invariants R1–R6 and
+      S1–S12 each by a test named by its number.
 - [ ] The live runbook passes on macOS, Linux and the Windows VM.
 - [ ] Open question 2 answered on a throwaway repository.
+- [ ] A critic pass on the implementation's code and runbook results.
 
 ## Dependencies
 
@@ -70,7 +74,6 @@ pass a critic. -->
 
 - ADR "A story's scope and protected zones: a reminder at every entry, a
   refusal at commit" (proposed)
-- WP-25 "Rule compliance across harnesses, models and context sizes"
 
 ---
 
