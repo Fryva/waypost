@@ -38,8 +38,9 @@ have read.
 The ADR stays `proposed` until its implementation story — the audit
 workflow (invariants R1–R6) and the signing recipes (S1–S12) as code, a
 test per invariant and the live runbook on macOS, Linux and the Windows
-VM — is done and its open question 2 is answered on a throwaway
-repository. Its acceptance is itself a signed fence commit that the audit
+VM — is done, its open question 2 is answered on a throwaway
+repository, open questions 3 and 4 are settled, and `package.json`
+`files` leaves out `docs/vault` and `docs/.waypost`. Its acceptance is itself a signed fence commit that the audit
 judges, so the rule, the closure, the adoption commit, the App and the
 rulesets come first. This epic holds that work, apart from the
 rule-compliance work, which waits for this ADR.
@@ -48,9 +49,12 @@ rule-compliance work, which waits for this ADR.
 
 | Story | Status | Description |
 |-------|--------|-------------|
-<!-- Rows: | `story-slug` | planned | … | — one per story. The first is the
-audit workflow and signing recipes, drafted when the ADR's invariants
-pass a critic. -->
+<!-- Rows: | `story-slug` | planned | … | — one per story, in the ADR's
+open question 1 order: first the rule, the closure, `commit` and
+`scope check`, then the audit workflow and signing recipes (R1–R6,
+S1–S12), drafted when the invariants pass a critic. No story hangs on a
+spec whose `adr` is this ADR: `waypost ready` lists such a spec's
+stories only once its ADR is accepted, and this ADR waits for them. -->
 
 ## Expected Results
 
