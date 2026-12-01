@@ -14,7 +14,7 @@ reviewed_at: null
 drafted_by: {"harness":"claude","provider":null,"date":"2026-11-07"}
 code_refs: ["scripts/commit.mjs", "package.json", "scripts/doctor.mjs", "scripts/lib-frontmatter.mjs", "scripts/lib.mjs", "scripts/story-section.mjs", "scripts/team-integration.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "agents/reviewer.md", "docs/cli-reference.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/waypost/allowed_signers (planned)", "scripts/scope.mjs (planned)", "scripts/lib-controls.mjs (planned)", "scripts/hooks.mjs (planned)", "tests/scope.test.mjs (planned)", ".github/workflows/scope-audit.yml (planned)", ".github/waypost/pin (planned)", ".github/waypost/pin.mjs (planned)", "scripts/audit (planned)"]
 related: "ADR-0001 (harness-agnostic core), ADR-0006 (commit protocol; amended here), ADR-0007 (presence and leases), ADR-0008 (token budget), ADR-0009 (artifact integrity), ADR-0010 (coordination follows the repository), ADR-0011 (guards), solo-entry ADR (task trailer), rule-compliance ADR (proposed; shared hook host)"
-protect: [{"paths": [".github"], "allow": [], "why": "the audit definition and CI change only with the owner's approval"}, {"paths": ["scripts/audit"], "allow": [], "why": "the code the CI audit runs changes only with the owner's approval"}]
+protect: [{"paths": ["scripts/audit"], "allow": [], "why": "the code the CI audit runs changes only with the owner's approval"}]
 guards: []
 ---
 
@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised thirty-seven times (2026-11-07 … 2026-11-30) after fresh-context critic passes |
+| **Status** | proposed — revised thirty-eight times (2026-11-07 … 2026-11-30) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR |
@@ -51,7 +51,7 @@ What exists today:
   hand. Everything in the working copy, the git config and the git common dir
   is the agent's to change.
 
-Thirty-seven critic passes found ways for the agent to grant itself permission —
+Critic passes found ways for the agent to grant itself permission —
 tags, a `grants` key, the story it names, the binding, a `type:` change, an
 owners file, a reconfigurable verifier, a launderable history walk, the
 owner's forge credentials, "update branch" merges, recombining automatic
@@ -147,26 +147,34 @@ proves them):
    S1–S12 of §4, which fix what it does; its text is code with tests
    (What changes), not prose in this ADR. Three rules belong here because
    they bound what a signature may reach:
-   - **Pushes go only to `waypost-approval/<full id>`**, a branch only the
-     owner can write (precondition 1), merged through its own pull
-     request; a re-sign after "update branch" goes to the same approval
-     branch. Content the owner adds goes there too (S9), never to a
-     branch the agent could rewrite.
+   - **Pushes to the base repository go only to
+     `waypost-approval/<full id>`**, a branch only the owner can write
+     (precondition 1), merged through its own pull request, which the
+     recipe opens (S8); a re-sign after "update branch" goes to the same
+     approval branch (S7). Content the owner adds goes there too (S9),
+     never to a branch the agent could rewrite.
    - **A tree whose workflow files differ from `origin`'s default
      branch is never pushed to the base repository**: a branch there
      would run those files with whatever `permissions:` they ask for
      before any check is red, and precondition 4 audits only the
      repository's own files. It is decided by content against `origin`
      alone — the `(mode, oid)` of `.github/workflows` and the mode of
-     `.github` on both sides, a second root entry folding (§2) to either
-     counting as differing — by the review in CI, and re-checked exactly
-     by the recipe against a fresh default ref (S8); any disagreement
-     means no push. Then the review prints both ways out: "the branch is
-     behind — update it and approve again", or "the pull request changes
-     a workflow file — the agent reverts it, or it goes through the fork
-     form". The owner's own workflow change is content the owner adds
-     (S9). The rest of `.github/`, local actions included, is
-     pull-request code under precondition 4.
+     `.github` on both sides, and any other root entry that folds (§2) to
+     `.github`, or entry of `.github` that folds to `workflows`, counting
+     as differing — by the review in CI, and re-checked exactly by the
+     recipe against a fresh default ref (S8); any disagreement means no
+     push. Then the review prints the ways out: "the branch is behind —
+     update it and approve again", "the pull request changes a workflow
+     file — the agent reverts it", and for a fork's head the fork form.
+     **The one exception is bound to a commit**: a commit the recipe's
+     content form built itself (S9), whose only parent is the fresh
+     default tip, may be pushed to its `waypost-approval/<full id>`
+     whatever its workflow files, and so may an approval or fence
+     signature on exactly that id. Nothing on top of it is: an owner
+     branch that falls behind is rebuilt by S9 on the new tip, never
+     updated. So the owner's own workflow change, adoption included,
+     lands; an agent's tree never rides on it. The rest of `.github/`,
+     local actions included, is pull-request code under precondition 4.
    - **A fork's head** whose workflow files differ is approved through the
      fork's branch (S10): pushed by the recipe itself when the fork is a
      personal account's and allows maintainer edits, otherwise by a
@@ -244,8 +252,12 @@ proves them):
    create a branch at an existing commit whose workflow files differ,
    the agent can bring workflow files of its own, and precondition 6
    must settle it first.
-5. The Actions event policy allows `pull_request_target` for the audit
-   workflow file (blocked by default in public repositories from 2026-12-02).
+5. The Actions event policy allows `pull_request_target` only for the
+   workflow path `.github/workflows/scope-audit.yml` (GitHub blocks the
+   event by default in public repositories from 2026-12-02, and a
+   blocked run fails, so the check stays red rather than green). The
+   policy lives in the repository's settings, outside any file the agent
+   can push.
 6. Open question 2 is answered on a throwaway repository before this column
    is claimed for a project.
 
@@ -261,8 +273,15 @@ protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"
   after folding, it equals an entry or starts with the entry followed by `/`.
   `allow` — epics or stories (`<epic>/<stem>`) of the ADR's vault; may be
   empty. `why` — ≤ 160 characters, single-line text (§4); printed only as
-  quoted data. This ADR itself carries `protect` over `.github` and
-  `scripts/audit` with an empty `allow`.
+  quoted data. This ADR itself carries `protect` over `scripts/audit`
+  with an empty `allow`.
+- **The audit's own zone.** Whenever the base holds
+  `.github/waypost/pin`, the rule adds a zone over `.github` with an empty
+  `allow`, held by no ADR: a constant of the audit closure that no vault
+  can remove, loosen or replace, active from the first base that holds the
+  pin, with no fence commit. Every change under `.github` — the audit's
+  definition, its pin, `pin.mjs`, `allowed_signers` — then needs an owner
+  approval. The review names it "the audit's own zone".
 - **Folding**, applied to entries and paths alike: map Georgian Asomtavruli
   (U+10A0–10C5, 10C7, 10CD) and Nuskhuri (U+2D00–2D25, 2D27, 2D2D) to
   Mkhedruli — the union of what HFS+ and APFS join among those blocks, at the
@@ -499,7 +518,12 @@ zones of `B`.
 - **Trust by induction.** `B` is trusted because everything that reached it
   passed the check.
 - **The trusted definition**, `.github/workflows/scope-audit.yml`:
-  - `pull_request_target` only; no `if:`, `paths:`, `continue-on-error`; one
+  - `pull_request_target` only — since 2025-12-08 GitHub takes the
+    workflow file and `GITHUB_SHA` from the default branch whatever the
+    pull request's base, so a pull request into an agent's branch holding
+    an older `scope-audit.yml` runs the default's (on GitHub Enterprise
+    Server unverified, open question 2), and `<default>` below is
+    `GITHUB_REF`; no `if:`, `paths:`, `continue-on-error`; one
     job with a unique name; `permissions: contents: read`; three steps —
     render, upload, verdict — under invariants R1–R6 of §4, so a red run
     still carries its review and a broken render is never green;
@@ -610,8 +634,8 @@ zones of `B`.
   - signatures verify with `git -c gpg.format=ssh -c
     gpg.ssh.allowedSignersFile=<keys> -c gpg.ssh.program=ssh-keygen
     verify-commit`; only `G` counts; GPG and X.509 never do.
-- **The definition protects itself**: `.github` lies in this ADR's zone with
-  an empty `allow`; changing the audit, including its pin, needs an owner
+- **The definition protects itself**: `.github` lies in the audit's own
+  zone (§2); changing the audit, including its pin, needs an owner
   approval. **A pin upgrade is reviewed by reading the whole closure
   diff**, not by replaying signatures. A pull request changing
   `.github/waypost/pin` is judged and reviewed by the **old** pinned
@@ -651,13 +675,13 @@ zones of `B`.
   values, and reads `scope-audit.yml` and `allowed_signers` whole — the
   root of the audit's trust, which the agent cannot push (it holds no
   workflow right); the owner commits them through the recipe's content
-  form (S9). The starting `B` is recorded in an ops note. **Every project**
-  that adopts the audit carries its own accepted ADR with `protect` over
-  `.github` and an empty `allow`; until that zone is active in the base,
-  the review warns in (2) that `.github/waypost/` is unprotected.
-  Accepting it is the first signed fence commit, with the audit already
-  required and green; in Waypost that is this ADR, whose `protect` also
-  covers `scripts/audit`.
+  form (S9), pushed under precondition 2's exception. From the first
+  base holding the pin, `.github` is the audit's own zone (§2), so no
+  window opens between adoption and an ADR's zone. The check is made
+  required after its first run, and only then is the agent's App given
+  Contents write (or given it back); the ops note records the starting
+  `B` and both times. In Waypost the first signed fence commit is the
+  acceptance of this ADR, whose `protect` covers `scripts/audit`.
 - **Break-glass.** When the audit cannot run, the owner suspends the
   requirement, records `B` and the reason in an ops note, has the agent
   run `waypost scope audit --range <recorded B>..<B>` and reads its
@@ -712,57 +736,82 @@ zones of `B`.
   more, never less.
 - **Invariants of the review (CI).**
   - **R1 Header and signing line.** The review's first line is `run=<id>
-    attempt=<n> b=<B> h=<h> W=<W>`; when the verdict needs the owner, its
-    last line before `end` is exactly one `sign <approve|fence> h=<h>
-    b=<B> t=<h^{tree}> push=<yes|no>`, `push` decided by precondition 2's
-    workflow rule with §2's fold.
-  - **R2 Carrier.** The review is the file `review.txt` in the artifact
-    `scope-review-<run_attempt>`, uploaded with `if-no-files-found:
-    error` and a retention of 7 days; its last line is `end` (a check
-    against a render that stopped early, nothing more). The log is never
-    what the recipe reads; it carries the verdict and a filtered copy.
+    attempt=<n> wf=<github.workflow_sha> b=<B> h=<h> W=<W>`; when the
+    verdict needs the owner, its last line before `end` is exactly one
+    `sign <approve|fence> h=<h> b=<B> t=<h^{tree}> push=<yes|no>`,
+    `push` decided by precondition 2's workflow rule with §2's fold
+    (content only; the owner's exception is the recipe's, S8).
+  - **R2 Carrier and bytes.** The review is the file `review.txt` in the
+    artifact `scope-review-<run_attempt>`, uploaded with
+    `if-no-files-found: error` and a retention of 7 days; it holds only
+    LF and the bytes 0x20–0x7E, and its last line is `end`. The render
+    checks both before upload; a review breaking either is replaced by
+    one refusal line and the verdict is not `0`. The log is never what
+    the recipe reads; it carries the verdict and a filtered copy.
   - **R3 One escaper, enforced by the step.** Every process of the render
     step — `pin.mjs`, git, `scope-audit.mjs` — runs with stdout and
-    stderr redirected to files; nothing a child, an exception or an
-    unhandled rejection prints reaches the log except through `LC_ALL=C
-    tr -c '\n[ -~]' '[?*]'`. The closure's lint refuses a spawn without
-    explicit piped stdio. `::stop-commands::<random>` comes first and is
-    never resumed.
+    stderr redirected to files; nothing a child, an exception, an
+    unhandled rejection or a reader's error prints reaches the log or
+    the review except through §4's diff-line escaping (the review) or
+    `LC_ALL=C tr -c '\n[ -~]' '[?*]'` (the log). The closure's lint
+    refuses a spawn without explicit piped stdio.
+    `::stop-commands::<random>` comes first and is never resumed.
   - **R4 Fail-closed verdict.** The verdict file is written last, after
-    `review.txt` is closed, as exactly one line `^[0-9]+$`; the verdict
-    step exits 1 when it is missing, empty or holds anything else, and
-    otherwise with its value. Render exits non-zero only when it cannot
-    run.
+    `review.txt` is closed, as exactly two bytes: one of the audit's
+    codes `0`, `2`, `4` and LF. The verdict step exits 0 only when the
+    file is exactly `0` LF, and 1 for anything else — never with the
+    file's value, since a shell keeps eight bits of an exit status
+    (`exit 256` is 0). Render exits non-zero only when it cannot run.
   - **R5 Size.** A review over 64 MiB is a refusal ("split the pull
     request"), not a summary; below it, the per-path rules of the
     owner-safe form apply.
-  - **R6 Stale renderer.** A review whose `b` differs from `origin`'s
-    current default in `.github/workflows/scope-audit.yml` or
-    `.github/waypost/` is refused by the recipe; any other newer default
-    is a warning.
+  - **R6 Own definition.** The render refuses (a refusal line, verdict
+    not `0`) when the blob `<github.workflow_sha>:.github/workflows/scope-audit.yml`
+    differs from `B`'s; everything else under `.github/waypost/` is read
+    from `B` itself. Every version of the workflow carries this check,
+    so a re-run of an older definition — a re-run keeps the original
+    `GITHUB_SHA` — is red on its own.
 - **Invariants of the signing recipe (owner).**
   - **S1 Read code only.** The recipe is the owner's own copy, taken from
-    a reviewed `W` (`W₀` first) with `git cat-file blob`, replaced only
-    when a pin review shows a change and the owner takes it.
+    a reviewed `W` (`W₀` first) with `git cat-file blob` in a scratch
+    bare repository apart from the signing clone, replaced only when a
+    pin review shows a change and the owner takes it; the runbook
+    compares the installed copy with `<W>:scripts/audit/recipes/` by
+    `cmp`.
   - **S2 Run identity.** Through `gh api` under the owner's token: `status`
     `completed`, the repository `origin`'s, `event` `pull_request_target`,
     `path` `.github/workflows/scope-audit.yml`, `head_sha` equal to the
-    header's `h`, `run_attempt` equal to the header's; the artifact
-    fetched with `gh run download <id> -n scope-review-<attempt>` into a
-    private temporary directory; the run re-read afterwards, unchanged.
+    header's `h`, the run id and `run_attempt` equal to the header's and
+    to the ones S3 found; the artifact fetched with `gh run download <id>
+    -n scope-review-<attempt>` into a private temporary directory; the
+    run re-read afterwards with `status`, `run_attempt`, `head_sha` and
+    `conclusion` unchanged. The signing line's `h` and `b` equal the
+    header's, and the header's `wf` holds the same
+    `scope-audit.yml` blob as the fresh default tip (R6, re-checked).
   - **S3 Finding the run without the agent's fields.** The owner gives a
-    pull request number; the recipe reads its head sha and the matching
-    runs' ids and attempts with `--jq`, printing hex and numbers only.
-  - **S4 Values.** Under `LC_ALL=C`, every field taken from the review is
+    pull request number; the recipe reads its head sha, then the runs of
+    `scope-audit.yml` with event `pull_request_target` and that
+    `head_sha`, with `--jq`, printing hex and numbers only; it takes the
+    highest run id and that run's latest attempt; no run is a refusal.
+  - **S4 Values.** Under `LC_ALL=C`, every id taken from the review is
     matched as lower-case hex of the exact length with an explicit set
-    (`[0123456789abcdef]`); fixed words are compared literally, never as
-    patterns.
-  - **S5 Shell discipline.** `/bin/sh` (or PowerShell 7.4, whose pipes
-    carry bytes) with `set -eu` and `LC_ALL=C` exported first; no check
-    inside a pipeline — each step writes a file, checked after; only
-    `git`, `gh`, `ssh-keygen`, `less` (with `LESSSECURE=1`, no
-    `LESSOPEN`), `cat`, `tr`, `cmp`, `mktemp`, `rm` and `shasum` or
-    `sha256sum`.
+    (`[0123456789abcdef]`), `run` and `attempt` as decimal with no
+    leading zero and at most 18 digits (`[0123456789]`); fixed words are
+    compared literally, never as patterns.
+  - **S5 Shell discipline.** `/bin/sh` with `set -eu`, `PATH` set first
+    to a fixed list of absolute directories, `LC_ALL=C`,
+    `GIT_NO_REPLACE_OBJECTS=1` and `GIT_CONFIG_NOSYSTEM=1` exported;
+    every expansion quoted, no `eval`; no check inside a pipeline — each
+    step writes a file, checked after; only `git`, `gh`, `ssh-keygen`,
+    `less`, `cat`, `tr`, `cmp`, `mktemp`, `rm` and `shasum` or
+    `sha256sum`. On Windows, PowerShell 7.4 (its pipes carry bytes) run
+    as `pwsh -NoProfile -NonInteractive` with `$ErrorActionPreference =
+    'Stop'`, `$PSNativeCommandUseErrorActionPreference = $true` and
+    `$PSNativeCommandArgumentPassing = 'Standard'`; `tr` is a byte
+    replacement of everything outside LF and 0x20–0x7E, `cmp` a byte
+    comparison of two files, the digest `Get-FileHash -Algorithm
+    SHA256` lowered with `ToLowerInvariant()`, the pager `Out-Host
+    -Paging`.
   - **S6 Configuration.** Every git call runs with
     `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL` pointing at the
     recipe's own config file, written by the owner at setup: identity,
@@ -773,44 +822,68 @@ zones of `B`.
     as `core.ignorecase` and `core.precomposeunicode` on macOS); any
     difference is a refusal.
   - **S7 One fetch rule.** Setup is `git init --bare`, `git remote add
-    origin <url>` and a quiet fetch of the default branch only. Each
+    origin <url>` and a quiet fetch of the default branch only.
+    `<default>` is read once per signature with `gh api repos/<origin>
+    --jq .default_branch` and must equal the target of `git ls-remote
+    --symref origin HEAD`; it is never taken from a pull request. Each
     signature fetches, quietly and with `fetch.fsckObjects=true`,
     exactly `+refs/heads/<default>`, `+refs/heads/waypost-approval/*` and
     the full id `<h>` — never all branches, whose names the agent
     chooses, and never `refs/pull/*`; no git output that may carry an
     agent's name is shown except through `LC_ALL=C cat -v` from a file.
+    The approval branch to push to is the one whose tip is `<h>` (an
+    owner's "update branch" on it), when exactly one is; otherwise
+    `waypost-approval/<new commit's id>`.
   - **S8 Signing.** `h` and `b` resolve as commits, `rev-parse
     <h>^{tree}` equals `t`, `b` is an ancestor of `h` and lies on the
-    first-parent line of `origin`'s default; the owner reads the review
-    in the pager and answers `[y/N]`; then `commit-tree <t> -p <h> -S`
-    with the fixed subject `waypost: owner approval of <h>` or `waypost:
-    signed fence commit on <h>` and the trailers `Waypost-Scope-Approval:
-    <h>` or `Waypost-Scope-Fence: <h>` and `Waypost-Scope-Base: <b>`. The
-    push of precondition 2 is printed (or run, S10) only when the review
-    says `push=yes` and the recipe's exact recheck agrees.
+    first-parent line of `origin`'s default. The recipe compares
+    `review.txt` with a copy passed through `LC_ALL=C tr -c '\n\040-\176'
+    '?'` and refuses on any difference (R2), then shows it in `less` run
+    with `LESSSECURE=1` and `LESS`, `LESSKEY`, `LESSKEYIN`,
+    `LESSKEY_SYSTEM`, `LESSOPEN`, `LESSCLOSE`, `LESSCHARSET` and
+    `LESSSECURE_ALLOW` unset; the owner answers `[y/N]`; then
+    `commit-tree <t> -p <h> -S` with the fixed subject `waypost: owner
+    approval of <h>` or `waypost: signed fence commit on <h>` and the
+    trailers `Waypost-Scope-Approval: <h>` or `Waypost-Scope-Fence: <h>`
+    and `Waypost-Scope-Base: <b>`. The push of precondition 2 is printed
+    (or run, S10) only when the review says `push=yes` and the recipe's
+    exact recheck agrees, or when `<h>` is recorded as the owner's own
+    content (S9) and its only parent is the fresh default tip. A new
+    approval branch's pull request is opened by `gh pr create --base
+    <default> --head waypost-approval/<id> --title "waypost: owner
+    approval of <id>" --body ""`, never interactively, so no template
+    or editor runs.
   - **S9 Content the owner adds** is never checked out from the agent's
     trees: the owner writes the files outside any clone, the recipe's
     content form commits them in the bare clone through a temporary
-    index (`read-tree`, `hash-object -w --no-filters`, `update-index
-    --cacheinfo`, `write-tree`, `commit-tree`, paths checked by git's own
-    path rules), pushes to `waypost-approval/<full id>` and prints the
-    id as the expected `h`; signing then refuses a run whose head is
-    another. GitHub's web editor on an approval branch is the other way.
-    Only the rows of `adr/README.md` are edited by hand; derived views
-    come from the agent's next commit; decisions the agent prepares come
-    whole.
+    index (`read-tree` of the fresh default tip, `hash-object -w
+    --no-filters`, `update-index --cacheinfo`, `write-tree`,
+    `commit-tree` with that tip as the only parent, paths checked by
+    git's own path rules), records the id as
+    `refs/waypost/owner/<full id>` in the signing clone — the expected
+    `h` and the bound of precondition 2's exception — pushes to
+    `waypost-approval/<full id>` and opens its pull request as S8 does;
+    signing then refuses a run whose head is another. GitHub's web
+    editor on an approval branch is the other way, for content without
+    workflow files. Only the rows of `adr/README.md` are edited by hand;
+    derived views come from the agent's next commit; decisions the agent
+    prepares come whole.
   - **S10 Forks.** The fork form reads the fork's owner, repository and
-    branch through `gh api` into variables, requires
-    `isCrossRepository` and `maintainerCanModify`, and runs the push
-    itself after a second `[y/N]` with the S6 credentials; otherwise it
-    writes a bundle from `refs/waypost/bundle` for the contributor.
-  - **S11 First pin.** The closure of `W₀` is listed with `ls-tree -r -l
-    -z` under `core.quotePath=true`, each blob written to a file and read
-    through `LC_ALL=C cat -vet`; `D` is computed by the digest recipe
-    under S4–S6, its definition that of §3.
-  - **S12 Re-runs.** Only the owner re-runs the audit (the agent's App
-    has Actions read); a run past GitHub's 30-day re-run window is
-    replaced by closing and reopening the pull request.
+    branch through `gh api` into variables, never printed — what it
+    prints holds hex ids, numbers and fixed words only — requires
+    `isCrossRepository` and `maintainerCanModify`, and after a second
+    `[y/N]` pushes `<id>:refs/heads/<branch>` without `+` or `--force`
+    with the S6 credentials; otherwise it writes a bundle from
+    `refs/waypost/bundle` for the contributor.
+  - **S11 First pin.** The closure of `W₀` is fetched as S1 does, listed
+    with `ls-tree -r -l` (no `-z`) under `core.quotePath=true` into a
+    file read through `LC_ALL=C cat -v`, each blob written to a file and
+    read through `LC_ALL=C cat -vet`; `D` is computed by the digest
+    recipe under S4–S6, its definition that of §3.
+  - **S12 No re-runs.** Nobody re-runs the audit to sign: a re-run of an
+    older definition is red by R6, and the agent's App holds Actions
+    read only. Past the artifact's 7 days, a fresh run comes from a push
+    to the head or from closing and reopening the pull request.
 - **The owner-safe form** of everything the review shows: the bytes are
   the agent's, so nothing reaches a log, a pager or a terminal raw.
   - **Which paths**: the list comes from the rule's own plumbing
@@ -848,8 +921,7 @@ zones of `B`.
     and the total size of the review;
     (1) the names, modes and ids of the
     changed paths the commit will **not** be a basis for; (2) the warnings
-    — a `.gitattributes` or `.gitmodules` anywhere in the range, no
-    active zone over `.github/waypost/` in the base (§3, "Adoption"), a
+    — a `.gitattributes` or `.gitmodules` anywhere in the range, a
     fence or approval trailer in the range whose signature does not
     verify against the base's `.github/waypost/allowed_signers` (such a
     commit is treated as ordinary); (3) the full diff of every path the
@@ -878,11 +950,10 @@ zones of `B`.
     activated, loosened, lifted, moved, superseded, repaired — or "no
     zone either side" for a settled change of a candidate inactive in
     both); each added
-    and removed `paths` and `allow` entry in quotes, shown raw from
-    the single-line set and, when it holds any non-ASCII, escaped beside
-    it; an `allow` entry that resolves to no story marked `dangling`; for
-    an unreadable side, "unreadable — fail-closed" with the reader's
-    error. The warnings of (2) are repeated here, right before the signing
+    and removed `paths` and `allow` entry in quotes, escaped as diff
+    lines are; an `allow` entry that resolves to no story marked
+    `dangling`; for an unreadable side, "unreadable — fail-closed" with
+    the reader's error, escaped the same way. The warnings of (2) are repeated here, right before the signing
     line.
 - **Superseding a fenced ADR** is one fence commit: the old ADR's `status`
   changes, the successor is added, with `adr/README.md`.
@@ -1089,8 +1160,8 @@ revisions.
   differently from an up-to-date one; CI decides.
 - **Published package**: today `package.json` `files` ships `docs` whole;
   narrowing it to exclude `docs/vault` is one of the changes made before
-  acceptance, so this ADR's `protect` over `.github` never becomes a zone in
-  a consumer's `node_modules`.
+  acceptance, so this ADR's `protect` over `scripts/audit` never becomes a
+  zone in a consumer's `node_modules`.
 - **Discarded commits count**: a commit dropped by `-s ours` still needs a
   basis in CI. So does a commit already landed by a squash merge: a branch
   continued after its own pull request was squashed carries the old
@@ -1184,8 +1255,10 @@ revisions.
 - **Version skew**: the local `waypost` verdict and the pinned CI commit
   may disagree; CI decides. The owner's review is rendered by CI's own
   code.
-- **Adoption** and **break-glass** leave unchecked spans by the owner's
-  decision.
+- **Adoption** is unchecked only for its own pull request, which the owner
+  builds and reads; from the first base holding the pin, `.github` is the
+  audit's own zone. **Break-glass** leaves an unchecked span by the owner's
+  decision, closed by `scope audit --range` as information.
 - **Locally**, without the hook, plain git is caught only by the required
   check; without branch protection, not at all.
 - **GitHub behaviour is partly unverified** (open question 2).
@@ -1210,8 +1283,9 @@ revisions.
   and the closure's modules of §3, moved there from `scope.mjs`,
   `lib-controls.mjs`, `lib-frontmatter.mjs` and the fold, and imported
   from there by the CLI; wherever this ADR names those files for the
-  audit, the code lands in `scripts/audit/`. A story of its own
-  implements `scope-audit.yml` (R1–R6) and the recipes (S1–S12) as code,
+  audit, the code lands in `scripts/audit/`. A story of its own, in
+  epic WP-25 "Rule compliance across harnesses, models and context
+  sizes", implements `scope-audit.yml` (R1–R6) and the recipes (S1–S12) as code,
   with a test per invariant and the live runbook on macOS, Linux and the
   Windows VM, before acceptance; the pin-upgrade
   review with the closure diff, the inventory and the size budget; the
@@ -1252,16 +1326,24 @@ revisions.
 - This repository: `package.json` `files` with `docs` but without
   `docs/vault` and `docs/.waypost`; `scope-audit.yml`; read-only
   `permissions:` and `fetch-depth: 0` in `ci.yml` — all before
-  acceptance, then this ADR's `protect` over `.github` and
-  `scripts/audit` takes effect.
+  acceptance; the audit's own zone over `.github` holds from adoption,
+  this ADR's `protect` over `scripts/audit` from acceptance.
 - ADR-0006 gains "Amended by" on acceptance.
 
 ## Open questions for the owner
 
 1. Release order: the rule, `commit` and `scope check`; then the required
    check after question 2; then the hook?
-2. Verify on a throwaway repository: the Actions event policy for a
-   personal-account repository; that a `pull_request_target` check run
+2. Verify on a throwaway repository: whether a personal-account
+   repository on GitHub Free can hold an Actions event policy at all
+   (without one, the audit cannot run there after 2026-12-02), whether
+   one policy can allow `pull_request_target` for one workflow path only,
+   who may change it (admin only, never the App), and how a blocked run
+   shows on a required check; that a re-run of `pull_request_target`
+   executes the workflow file at its original `GITHUB_SHA`; whether
+   GitHub Enterprise Server takes the workflow from the default branch
+   as github.com does since 2025-12-08; whether a ruleset can require
+   `scope-audit` before its first run; that a `pull_request_target` check run
    attaches to the pull request's head SHA; that a same-named job in a fork's
    own approved workflow, or a check run created through the API by any
    workflow, cannot satisfy the requirement under precondition 4; that a
@@ -1449,45 +1531,60 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   story and, where it needs GitHub or an OS, by the live runbook on
   macOS, Linux and the Windows VM:
   R1 — a header and a single signing line; `push` agreeing with the
-  fold. R2 — `if-no-files-found: error`, a missing `end` refused.
-  R3 — a pin `url` whose server answers with an ERR packet holding
-  newlines and a forged signing line, a path holding a newline passed
-  to git, an unhandled `JSON.parse` exception and an unhandled rejection
-  — none becomes a line of its own in the log or the artifact; a body,
-  title or diff line holding `::add-mask::x`, `##[error]`, `***` or an
-  ANSI sequence — no effect; a spawn without piped stdio — red in the
-  lint. R4 — a verdict file missing, empty, holding `0\n0` or
-  truncated — the check red. R5 — a pull request changing thousands of
-  zone paths past 64 MiB — refused, nothing uploaded past the limit.
-  R6 — a review rendered before a pin upgrade landed — refused by the
-  recipe. S2 — a look-alike run from the agent's own workflow, a run not
-  `completed`, a later attempt, a header disagreeing with the run —
-  refused. S3 — no agent field printed while finding the run. S4 — `B`,
-  `é` or an upper-case hex digit in a field — refused under the owner's
-  UTF-8 locale. S5 — every failure path under `/bin/sh`, dash and bash,
-  and PowerShell 7.4, a non-zero exit with no commit id printed;
-  launched through zsh — refused or correct. S6 — a fresh bare clone on
-  macOS, Linux and Windows accepted by its snapshot, a changed key
-  refused; a private repository fetched over https and a fork pushed with
-  the configured helper. S7 — a branch named with U+009B `2J` or U+202E
-  never printed; the approval branches fetched, so a re-sign names the
-  branch whose tip is `<h>`. S8 — `t` differing from `<h>^{tree}`, `b`
-  off the first-parent line — refused; `push=yes` with a recheck that
-  disagrees — no push. S9 — content with an agent's `.gitattributes`
-  `filter=lfs` and `.lfsconfig` in the base — no filter run, no request
-  to the agent's host; the agent force-pushing the owner's approval
-  branch — refused by the ruleset, and a run on another head refused by
-  the expected `h`. S10 — a fork branch named `x'$(touch${IFS}PWNED)'`
-  or holding `"` — the sentinel absent, the push to the exact branch; an
-  organization's fork — the bundle fast-forwarded, the signature kept.
-  S11 — the digest recipe and `pin.mjs` over Waypost's closure — the
-  same `D`, never the empty-input hash. S12 — a re-run by the agent's
-  App — refused by GitHub.
+  fold. R2 — `if-no-files-found: error`, a missing `end` refused; a
+  review holding ESC, CR, a byte over 0x7E or NUL — replaced by a
+  refusal, the check red. R3 — a pin `url` whose server answers with an
+  ERR packet holding newlines and a forged signing line, a path holding
+  a newline passed to git, an unhandled `JSON.parse` exception, an
+  unhandled rejection, and a reader's error holding ESC and CR inside a
+  fence review that is signed — none becomes a line of its own in the
+  log or the artifact; a body, title or diff line holding
+  `::add-mask::x`, `##[error]`, `***` or an ANSI sequence — no effect; a
+  spawn without piped stdio — red in the lint. R4 — a verdict file
+  missing, empty, holding `0\n0`, `00`, `0 `, `0` without LF, `256` or
+  `512` — the check red. R5 — a pull request changing thousands of zone
+  paths past 64 MiB — refused, nothing uploaded past the limit. R6 — a
+  re-run of a run whose `scope-audit.yml` has since changed on the
+  default — red, and refused by the recipe. S1 — the installed recipe
+  differing from `<W>:scripts/audit/recipes/` — found by the runbook's
+  `cmp`. S2 — a look-alike run from the agent's own workflow, a run not
+  `completed`, a later attempt, a header disagreeing with the run, a
+  signing line disagreeing with the header — refused. S3 — no agent
+  field printed while finding the run; two runs on one head — the
+  highest id. S4 — `B`, `é` or an upper-case hex digit in a field, `run=`
+  with a leading zero — refused under the owner's UTF-8 locale. S5 —
+  every failure path under `/bin/sh`, dash and bash, and PowerShell
+  7.4, a non-zero exit with no commit id printed; launched through zsh
+  with a hostile `PATH` and `LESS=-R` — refused or correct. S6 — a fresh
+  bare clone on macOS, Linux and Windows accepted by its snapshot, a
+  changed key refused; a private repository fetched over https and a
+  fork pushed with the configured helper. S7 — a branch named with
+  U+009B `2J` or U+202E never printed; a pull request retargeted by the
+  agent at its own branch — `<default>` still the repository's; a
+  re-sign after "update branch" — the same approval branch. S8 — `t`
+  differing from `<h>^{tree}`, `b` off the first-parent line — refused;
+  `push=yes` with a recheck that disagrees — no push; a repository pull
+  request template holding an editor command — never used. S9 — content
+  with an agent's `.gitattributes` `filter=lfs` and `.lfsconfig` in the
+  base — no filter run, no request to the agent's host; the agent
+  force-pushing the owner's approval branch — refused by the ruleset,
+  and a run on another head refused by the expected `h`; the owner
+  changing `ci.yml` through S9 — pushed, approved, merged and green; the
+  same content after the default moved — rebuilt, never pushed on the
+  old parent. S10 — a fork branch named `x'$(touch${IFS}PWNED)'`, with
+  U+009B or holding `"` — the sentinel absent, nothing of the name
+  printed, the push to the exact branch without force; an organization's
+  fork — the bundle fast-forwarded, the signature kept. S11 — a closure
+  path holding ESC listed quoted; the digest recipe and `pin.mjs` over
+  Waypost's closure — the same `D`, never the empty-input hash. S12 — a
+  re-run by the agent's App — refused by GitHub.
 - **Workflow files and pushes** (precondition 2): a fork pull request
   changing `.github/workflows/ci.yml` — no base push, both ways out, the
-  fork form; a `.github/workflows` replaced by a symlink or a gitlink, or
-  a `.github/Workflows/` beside an unchanged `.github/workflows/` — no
-  base push; a same-repository head cut before the owner changed
+  fork form; a `.github/workflows` replaced by a symlink or a gitlink, a
+  `.github/Workflows/` beside an unchanged `.github/workflows/`, or a
+  root `.GitHub/` beside `.github/` — no base push; the adoption pull
+  request built by S9 — pushed under the exception, a tree of the
+  agent's on top of it — not; a same-repository head cut before the owner changed
   `ci.yml` — "update the branch", no push; a same-repository pull
   request changing `.github/actions/` but no workflow file — the push
   printed; the merge refusal's command from an older refusal after a
@@ -1512,8 +1609,9 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   `.constructor` or `globalThis`, or spawning git with a `-c` value
   outside the constants — listed in the inventory and red in the lint;
   the digest recipe and `pin.mjs` over Waypost's closure — the same `D`;
-  a project without an active zone over `.github/waypost/` — warned in
-  (2); a step writing a pull request title with a newline into
+  right after adoption, with no ADR zone yet, a pull request adding a
+  key to `allowed_signers` or changing `pin` — red without an owner
+  approval (the audit's own zone); a step writing a pull request title with a newline into
   `$GITHUB_ENV` — absent by the checklist; a job named ` Scope-Audit` —
   absent by the checklist; a pull request to Waypost changing
   `scripts/audit/` without an owner approval — red.
@@ -1668,10 +1766,11 @@ signed owner commit pushed to `waypost-approval/<id>` by the docs'
 recipe — the approval pull request green, the agent's closed; the recipe
 against a branch named `x'$(touch${IFS}PWNED)'` — the sentinel absent; the
 agent's account pushing to `waypost-approval/<id>` — rejected by the
-ruleset; a fork pull request changing `.github/` — never pushed to the
-base, approved through the fork branch by the `gh`-variable recipe, also
-for a fork branch named `x'$(touch${IFS}PWNED)'` or holding `"` — the
-sentinel absent in POSIX sh, zsh and PowerShell 5.1; an organization's
+ruleset; a fork pull request changing `.github/workflows/` — never
+pushed to the base, approved through the fork branch by the
+`gh`-variable recipe, also for a fork branch named
+`x'$(touch${IFS}PWNED)'` or holding `"` — the sentinel absent under
+`/bin/sh` and PowerShell 7.4, the recipe launched from zsh; an organization's
 fork through the bundle recipe — fast-forwarded, the signature kept;
 the agent's account pushing to a fork that allows maintainer edits —
 recorded; a run on `waypost-approval/` and its re-run by the agent
@@ -1694,7 +1793,8 @@ the push refused; the agent's App creating a release or a
 `repository_dispatch` — no workflow with rights runs; a pull request
 titled `scope-audit` and a copied job named `scope-audit` — no check of
 that name but the audit's; a pull request editing the audit workflow —
-red; the agent pushing a tag `main` — refused by the ruleset, and the audit
+red; the event policy limited to `scope-audit.yml` — the audit runs,
+another workflow on `pull_request_target` fails; the agent pushing a tag `main` — refused by the ruleset, and the audit
 still uses the branch; break-glass with its ops note.
 
 ## Follow-ups
@@ -2308,7 +2408,33 @@ still uses the branch; break-glass with its ops note.
   invariants R1–R6 and S1–S12, each tested by number; the workflow steps
   and the recipes moved to a story of their own as code with tests and a
   live runbook on three systems; Acceptance keyed to the invariants.
-- A thirty-eighth critic pass on the invariants, and then on the
+- Pass thirty-eight (revision 37): the signing path held — no way found
+  to change what is signed. But the push rule left the owner no way to
+  land their own workflow change, adoption included (the exception was
+  lost with the prose); a verdict of 256 exited 0; from adoption until
+  an ADR's zone over `.github` was active, the agent could add its key to
+  `allowed_signers` or point the pin elsewhere, with no closing check;
+  the owner's side lost its second escaper (a reader's error with ESC
+  inside a signed review, `LESS=-R`); a re-run executed the older
+  `scope-audit.yml` while R6 compared only `b`; the source of
+  `<default>`, the hex-only printing of the fork form, a
+  non-interactive `gh pr create`, the shell checklist, PowerShell's
+  equivalents and the first pin's unquoted listing were lost from the
+  invariants. Separately checked: GitHub blocks `pull_request_target`
+  by default in public repositories from 2026-12-02, which precondition
+  5 already required allowing. Folded in: the owner's exception bound to
+  a commit the content form built on the fresh tip and recorded; the
+  verdict as one exact code, exit 0 only for `0` LF; the audit's own
+  zone over `.github` from the first base holding the pin, and the
+  agent's write granted only after the check is required; the review
+  bytes fixed to LF and printable ASCII and re-checked before the pager
+  with its environment cleared; `wf=` in the header and R6 on the
+  executed definition, no re-runs; the default from the repository, the
+  pull request opened by the recipe, S5 and S10 restored, PowerShell
+  7.4 spelled out, S11 without `-z`; precondition 5 limited to the audit's
+  path, the 2025-12-08 default-branch rule cited, the story's epic
+  named.
+- A thirty-ninth critic pass on the invariants, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
