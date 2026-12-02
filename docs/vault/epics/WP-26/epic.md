@@ -52,7 +52,8 @@ rule-compliance work, which waits for this ADR.
 <!-- Rows: | `story-slug` | planned | … | — one per story, in the ADR's
 open question 1 order: first the rule, the closure, `commit` and
 `scope check`, then the audit workflow and signing recipes (R1–R6,
-S1–S12), drafted when the invariants pass a critic. No story hangs on a
+S1–S12), drafted when the invariants pass a critic; the hook is its own
+story after them, its tests part of the ADR's Acceptance. No story hangs on a
 spec whose `adr` is this ADR: `waypost ready` lists such a spec's
 stories only once its ADR is accepted, and this ADR waits for them. -->
 
@@ -61,7 +62,12 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 - [ ] Every item of the ADR's Acceptance holds, invariants R1–R6 and
       S1–S12 each by a test named by its number.
 - [ ] The live runbook passes on macOS, Linux and the Windows VM.
-- [ ] Open question 2 answered on a throwaway repository.
+- [ ] Open question 2 answered on a throwaway repository; open
+      questions 3 and 4 settled.
+- [ ] `package.json` `files` without `docs/vault` and `docs/.waypost`.
+- [ ] Adopted in this repository: the agent's App, the tag, approval
+      and hold rulesets, deputies within the allow-list, the adoption
+      commit merged under the hold and the check required.
 - [ ] A critic pass on the implementation's code and runbook results.
 
 ## Dependencies
@@ -76,8 +82,9 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 
 ## Related
 
-- ADR "A story's scope and protected zones: a reminder at every entry, a
-  refusal at commit" (proposed)
+- [A story's scope and protected zones: a reminder at every entry, a
+  refusal at commit](../../adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
+  (ADR, proposed)
 
 ---
 

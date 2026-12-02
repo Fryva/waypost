@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised forty-one times (2026-11-07 … 2026-12-01) after fresh-context critic passes |
+| **Status** | proposed — revised forty-two times (2026-11-07 … 2026-12-01) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR |
@@ -136,7 +136,15 @@ proves them):
    list, so the agent can create, move or delete no tag; a
    branch ruleset on `waypost-approval/**` restricts creations, updates and
    deletions, with only the Repository admin role (the owner) in its
-   bypass list. Rulesets and environments in a private repository need
+   bypass list. A **hold ruleset** on the default branch restricts
+   updates, with only the Repository admin role in its bypass list and
+   apart from the ruleset that requires the audit (precondition 3, no
+   bypass); it is kept with enforcement disabled and made active by the
+   owner for adoption and for S9, and while it is active nothing but the
+   owner moves the default branch — no merge or push by the agent's App,
+   by a token it minted earlier, by a workflow's token or by a deputy.
+   The agent's App, holding no Administration right, cannot lift it, and
+   the agent keeps working on its own branches. Rulesets and environments in a private repository need
    GitHub Pro, Team or Enterprise; on Free they exist only for public
    repositories.
    **Deputies.** An App, bot or agent other than the owner's recipe that
@@ -146,28 +154,40 @@ proves them):
    Workflows, Administration, Actions, Checks, Statuses, Deployments,
    Environments, Secrets, Variables or Custom properties write, and no
    settings, rulesets, branch protection or collaborators — except as
-   named here. **Dependabot** is the one exception: it writes workflow
-   files, but only as upstream version bumps of `uses:` lines in files
-   already on the default branch; its runs are read-only only because
-   precondition 4's checklist keeps every file read-only on such refs (a
-   file's `permissions:` raises its token); its `github-actions` updates
-   are rebuilt through S9 (Consequences); and `.github/dependabot.yml`
-   lies in an ADR's zone with an empty `allow`, its version updates off
-   until that zone is active. Nothing creates a deployment or a
-   deployment status at any SHA but a commit of the default branch or a
-   release tag, so a deploy App previewing pull request heads is not
-   installed. Nor is the Settings app, which by its own documentation
-   makes whoever can push its file an admin. Renovate runs only
-   self-hosted, under its own App with this allow-list (the hosted App
-   requires Checks, Statuses and Workflows write), with a global
-   configuration the owner holds outside the repository that allows no
-   post-upgrade command and no package script, so the repository's
-   Renovate configuration widens neither its rights nor what it runs.
-   **Copilot's cloud agent is off**: GitHub holds for approval only the
-   runs Copilot itself starts, and a push by the agent's App on top of
-   Copilot's branch, leaving the workflow file Copilot wrote unchanged,
-   runs that file at once with the `permissions:` it asks for. It may be
-   turned on only once a ruleset lets nobody but the owner write
+   named here. GitHub Actions itself is governed by precondition 4, not
+   by this paragraph. **Dependabot** is the one exception: it writes
+   workflow files, but only as upstream version bumps of `uses:` lines
+   in the files of the branch its configuration targets; its runs are
+   read-only only because precondition 4's checklist keeps every file
+   read-only on such refs (a file's `permissions:` raises its token); its
+   `github-actions` updates are rebuilt through S9 (Consequences); and
+   its configuration, under either name GitHub reads, lies in the audit's
+   own zone (§2), so it targets no branch but the default without the
+   owner's approval. Code scanning's default setup, which writes only
+   its own alerts and check, is a named exception too. Nothing creates a
+   deployment or a deployment status at any SHA but a commit of the
+   default branch or a release tag, so a deploy App previewing pull
+   request heads is not installed and Pages publishes only from the
+   default branch. Nor is the Settings app, which by its own
+   documentation makes whoever can push its file an admin. **A deputy
+   that executes the repository's content** — Renovate runs its build
+   files, an external CI runs its scripts — is installed on this
+   repository only, runs where the agent may run and never under the
+   owner's account, and holds no credential beyond the allow-list on
+   this repository, since the agent's code runs with whatever it holds.
+   So Renovate runs only self-hosted, under its own App with this
+   allow-list (the hosted App requires Checks, Statuses and Workflows
+   write), with a global configuration the owner holds outside the
+   repository: no `allowedCommands`, no package scripts, an empty
+   `allowedUnsafeExecutions`, `allowPlugins` and `exposeAllEnv` off; and
+   an external CI App, which needs Checks or Statuses write, is given up
+   for Actions under precondition 4. **Coding agents on GitHub are
+   off** — Copilot's cloud agent and the third-party agents GitHub
+   enables apart from it: GitHub holds for approval only the runs such
+   an agent itself starts, and a push by the agent's App on top of its
+   branch, leaving the workflow file it wrote unchanged, runs that file
+   at once with the `permissions:` it asks for. One may be turned on
+   only once a ruleset lets nobody but the owner write
    `.github/workflows/**` on any branch (open question 2). Copilot's code
    review, which only comments, acts on nothing. A deputy's instructions —
    `AGENTS.md`, Copilot's or any harness's files — are not a control: a
@@ -175,8 +195,10 @@ proves them):
    rights bound it. The owner's own AI assistants that read the project's
    instructions are the project's code in the sense above and run only
    in such a sandbox. The live runbook lists the installed Apps with
-   their permissions and, apart, the built-in deputies — Dependabot,
-   Copilot's cloud agent and its switch, Copilot's code review.
+   their permissions, the repositories each is installed on and where
+   each runs, and, apart, the built-in deputies — Dependabot, code
+   scanning, Pages, the coding agents and their switches, Copilot's code
+   review.
 2. The owner key is protected (a hardware key with touch, or a passphrase not
    cached where the agent runs), and the owner signs from a **signing
    clone**: a bare repository of their own, used for nothing but signing,
@@ -317,15 +339,16 @@ protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"
   with an empty `allow`.
 - **The audit's own zone.** Whenever the base holds
   `.github/waypost/pin`, the rule adds a zone over `.github/workflows` and
-  `.github/waypost` with an empty `allow`, held by no ADR: a constant of
+  `.github/waypost`, and over `.github/dependabot.yml` and
+  `.github/dependabot.yaml` (precondition 1), with an empty `allow`, held
+  by no ADR: a constant of
   the audit closure that no vault can remove, loosen or replace, active
   from the first base that holds the pin, with no fence commit. Every
   change to a workflow, the audit's pin, `pin.mjs` or `allowed_signers`
   then needs an owner approval; an ADR's `allow` over those paths has no
   effect (a `doctor` warning). The rest of `.github` — local actions,
-  Dependabot's configuration, Copilot's roles and instructions, which
-  Waypost itself regenerates — is the project's to protect with an ADR's
-  zone, and must for `.github/dependabot.yml` (precondition 1); a local
+  Copilot's roles and instructions, which Waypost itself regenerates —
+  is the project's to protect with an ADR's zone; a local
   action run by a job with a right or a secret is outside a zone only
   against precondition 4. Deleting the pin lifts this zone and makes
   every later audit run red (the render cannot run without it) until the
@@ -723,21 +746,24 @@ zones of `B`.
   can be made required only after its first run. Before merging it the
   owner compares its `pin.mjs` with `<W₀>:scripts/audit/pin.mjs` (`git
   cat-file blob` of both and `cmp`) and its `pin` with the first-pin
-  values, and reads `scope-audit.yml` and `allowed_signers` whole — the
-  root of the audit's trust; the agent cannot push the workflow (it holds
+  values, and reads `scope-audit.yml`, `allowed_signers` and any
+  Dependabot configuration whole — the root of the audit's trust; the agent cannot push the workflow (it holds
   no workflow right), and the owner's content replaces whatever it left
   in `.github/waypost/`; the owner commits them through the recipe's content
   form (S9), pushed under precondition 2's exception. From the first
   base holding the pin, the audit's own zone (§2) covers the workflows
   and `.github/waypost`, so no window opens between adoption and an ADR's
-  zone. The first run comes from an owner's pull request (S9) opened
-  after adoption; the owner makes the check required, merges that pull
-  request only on a green run, and nothing merges in between: the
-  repository's "Allow auto-merge" setting stays off and every deputy with
-  Contents write stays suspended until the check is required. Only then
-  are the agent's App and those deputies given Contents write (or given
-  it back); the ops note records the starting `B`, the deputies
-  suspended and both times. In Waypost the first signed fence commit is the
+  zone. The owner makes the hold ruleset (precondition 1) active before
+  merging the adoption pull request, so nothing moves the default branch
+  in between — no merge, and no push by a workflow's token that a job
+  started by the adoption merge, a schedule or a comment might make. The
+  first run comes from an owner's pull request (S9) opened after
+  adoption; the owner makes the check required, merges that pull request
+  only on a green run, checks that its merge's first parent is the
+  adoption merge, and only then disables the hold and gives the agent's
+  App Contents write (or gives it back). Any other commit in between is
+  break-glass. The ops note records the adoption merge as the starting
+  `B` and both times. In Waypost the first signed fence commit is the
   acceptance of this ADR, whose `protect` covers `scripts/audit`.
 - **Break-glass.** When the audit cannot run, the owner suspends the
   requirement, records `B` and the reason in an ops note, has the agent
@@ -799,7 +825,9 @@ zones of `B`.
     verdict needs the owner, its last line before `end` is exactly one
     `sign <approve|fence> h=<h> b=<B> t=<h^{tree}> push=<yes|no>`,
     `push` decided by precondition 2's workflow rule with §2's fold
-    (content only; the owner's exception is the recipe's, S8).
+    (content only; the owner's exception is the recipe's, S8). A field
+    with no value — no readable pin, `B` not fetched — is written `-`,
+    which S4 refuses as not hex; such a run carries R2's refusal form.
   - **R2 Carrier and bytes.** The review is the file `review.txt` in the
     artifact `scope-review-<run_attempt>`, uploaded with
     `if-no-files-found: error` and a retention of 7 days (or the
@@ -858,10 +886,12 @@ zones of `B`.
     the fresh default tip (R6, re-checked); the header's `W` equals the
     `commit` line of the fresh tip's `.github/waypost/pin`, and the tree
     `b:.github/waypost` equals the fresh tip's — otherwise a refusal,
-    "render again" (for an agent's pull request by "update branch" or a
-    push to its head; for the owner's own content, which is never
-    updated, by closing and reopening the pull request or a rebuild
-    through S9), so a review from a renderer the
+    "render again": each of these means the base has moved, so the head
+    is brought up to date first — for an agent's pull request by "update
+    branch", for the owner's own content, which is never updated, by a
+    rebuild through S9 — and closing and reopening the pull request
+    renders again only on an unchanged base, past the artifact's
+    retention (S12). So a review from a renderer the
     owner has since replaced is never signed. An installed recipe
     differing from `<W>:scripts/audit/recipes/` in the scratch repository
     of S1 is a warning, and so is a `W` not there ("the recipe for this
@@ -957,30 +987,22 @@ zones of `B`.
     -vet` and the owner checks them against precondition 4's checklist,
     since they run on that branch at once. The recipe never pushes an
     agent's tree under the exception. Before `read-tree` the owner
-    suspends the agent's App installation themselves, in the web
-    interface of the account that owns it, and checks there that it is
-    suspended by them: the agent holds the App's key and could suspend
-    the installation itself and lift the suspension later. Where the
-    repository's owner does not own the installation (an organization's
-    owner does), or under the token form of precondition 1, the agent's
-    account is lowered to the Read role and its token revoked instead.
-    Tokens minted before the suspension live up to an hour, and GitHub
-    does not document that the suspension stops their pushes and merges
-    (open question 2), so until that is answered the owner waits an hour
-    before `read-tree`. The installation or role is restored only after
-    the merge or a revocation, so the agent's merges cannot keep the
-    branch behind (deputies with Contents write may still move the tip,
-    which costs a rebuild, not safety), and the owner signs the approval
-    of their own content last, right before merging. A signed chain the
-    owner abandons stays valid wherever it is merged while its paths are
-    unchanged on the base, and `refs/pull/<n>/head` keeps it after the
-    branch is deleted; so before the installation is restored it is
-    revoked as "Approvals and fence commits persist" (Consequences)
-    says: every path its approvals cover is changed on the base through
-    S9 (a comment line in `allowed_signers`; a path the chain adds that
-    the base lacks takes two steps, adding it and then changing it), or,
-    where a path holds no comment, as `pin` does, the key is rotated.
-    Deleting the branch only tidies. GitHub's web
+    makes the hold ruleset (precondition 1) active, and disables it only
+    after the merge or a revocation: from then on nothing but the owner
+    moves the default branch, whichever token, workflow or deputy tries,
+    so the branch cannot fall behind and an abandoned chain cannot be
+    merged, while the agent keeps working on its own branches. The owner
+    signs the approval of their own content last, right before merging.
+    A signed chain the owner abandons stays valid wherever it is merged
+    while what it signed is unchanged on the base, and
+    `refs/pull/<n>/head` keeps it after the branch is deleted; so before
+    the hold is disabled it is revoked as "Approvals and fence commits
+    persist" (Consequences) says, through S9: every path its approvals
+    cover is changed on the base (a comment line in `allowed_signers`;
+    adding a path the base lacks already changes it), and one candidate
+    of each fence decision it carries (a `proposed` stub where all are
+    new), or, where a path holds no comment, as `pin` does, the key is
+    rotated. Deleting the branch only tidies. GitHub's web
     editor on an approval branch is the other way, for content without
     workflow files. Only the rows of `adr/README.md` are edited by hand;
     derived views come from the agent's next commit; decisions the agent
@@ -1381,6 +1403,8 @@ revisions.
 - **Owner keys**: `allowed_signers` changes only with an approval by a key
   already in it, so the owner keeps two (a spare hardware key apart);
   losing every key is break-glass.
+- **The hold** stops every merge but the owner's while it is active:
+  each adoption and each S9 pauses the agent's merges, not its work.
 - **Bots**: a Dependabot pull request updating a workflow cannot be
   approved in place (`push=no`, not a fork), and its branch runs its
   changed workflows before any review, read-only only by precondition
@@ -1429,8 +1453,9 @@ revisions.
   `.github/waypost/pin.mjs`; the agent's
   GitHub App with the allow-list of precondition 1, installed on this
   repository only; the tag ruleset and the `waypost-approval/**` branch
-  ruleset of precondition 1; deputies within its allow-list, Copilot's
-  cloud agent off; every action pinned by SHA — before acceptance.
+  ruleset of precondition 1, and its hold ruleset, disabled; deputies
+  within its allow-list, coding agents on GitHub off; every action
+  pinned by SHA — before acceptance.
 - **Not a precondition of this ADR — protection for npm users**, in a
   release runbook: npm trusted publishing with `npm stage publish` only
   (exactly one trusted publisher, direct publish and dist-tag off, the
@@ -1499,8 +1524,11 @@ revisions.
    workflow runs also holds runs that other actors start on its branch,
    and whether a ruleset restricting `.github/workflows/**` to the owner
    exists on this plan (only then may Copilot's cloud agent be on);
-   whether suspending an App's installation stops git pushes and merges
-   by tokens minted before it;
+   that an active ruleset restricting updates of the default branch,
+   with only Repository admin in bypass, refuses merges as well as
+   pushes — by an App, by a token minted before it was made active, by
+   a workflow's `GITHUB_TOKEN`, by auto-merge — while the owner merges
+   past it and a separate ruleset still requires the audit for them;
    whether GitHub's workflow execution protections (generally available
    2026-09-17) could replace part of precondition 4's checklist, forbid
    the agent's App `repository_dispatch`, `release` and `issue_comment`
@@ -1732,13 +1760,16 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   killed mid-render or exiting 137 — the refusal form, verdict `4` (R4);
   an abandoned signed owner chain merged by the agent into its own —
   green while its paths are unchanged on the base (the residual), red
-  after the revocation of S9, a path the chain added revoked in two
-  steps; the App's installation suspended by the owner in the web
-  interface before `read-tree` (its suspender shown as the owner), a
-  suspension the agent set itself not accepted, and restored after the
-  merge — checked by the runbook (S9); the agent's App pushing on top of
-  a branch whose workflow file asks for `checks: write` — no green
-  `scope-audit` (precondition 4; Copilot's cloud agent off).
+  after the revocation of S9 — red already after a path the chain added
+  appears on the base, and a chain with a fence commit red after one of
+  its candidates changes; the hold active from before `read-tree` to
+  after the merge, and under it a merge or push by the agent's App, by a
+  token minted before it, by a workflow's token and by a deputy —
+  refused (S9); no workflow file at any branch tip asking for `checks`
+  or `statuses` write outside the audit, by precondition 4's checklist,
+  and none written by a coding agent, all of them off — while on the
+  throwaway repository such a file posting `scope-audit` is shown, as
+  the ground of the rule.
 - **The audit's own zone** (§2): after adoption, with no ADR zone, a
   local `waypost commit` editing `allowed_signers` or `ci.yml` — refused,
   naming the audit's own zone; `scope check` — `protected (the audit's
@@ -1966,10 +1997,15 @@ another workflow on `pull_request_target` fails; the agent pushing a tag `main` 
 still uses the branch; the installed Apps listed with their permissions —
 no deputy beyond the agent's allow-list but Dependabot, no Settings
 app, no deploy App acting on pull request heads, Renovate self-hosted
-or absent, Copilot's cloud agent off, the built-in deputies listed
-apart, `.github/dependabot.yml` edited by the agent — red without an
-approval; auto-merge off and deputies with Contents write suspended
-until the check is required;
+under this repository's App with the global configuration of
+precondition 1 or absent, no external CI App, coding agents on GitHub
+off, each App's installation scope and place of running listed, the
+built-in deputies listed apart; `.github/dependabot.yml` or
+`.github/dependabot.yaml` added or edited by the agent — red without an
+approval (the audit's own zone); the hold active from before the
+adoption merge until the check is required, a workflow with `contents:
+write` pushing to the default branch in that window — refused, the
+first owner pull request's first parent the adoption merge;
 break-glass with its ops note.
 
 ## Follow-ups
@@ -2674,7 +2710,30 @@ break-glass with its ops note.
   tokens, revocation per path; "render again" split; `pin.mjs`
   failures as R4's verdict `4`; R6's test, the approval-branch ruleset
   and open question 2 completed.
-- A forty-second critic pass on the invariants, and then on the
+- Pass forty-two (revision 41): deputies on the allow-list held. But
+  the adoption window closed merges only, so a job with `contents:
+  write` started by the adoption merge, a schedule or a comment could
+  push a new key into `allowed_signers` before the check was required;
+  S9's suspension could not be told from one the agent set through its
+  App's key, could not be lifted from the web interface, had no
+  equivalent for an App in an organization and cost an hour per rebuild;
+  Dependabot's configuration had a second name, could appear before any
+  ADR zone and could target the agent's branch; deputies that execute
+  the repository's content were bounded by their GitHub rights alone;
+  revocation covered approvals, not a chain's fence decisions, and its
+  "two steps" contradicted (ii); "render again" by reopening could not
+  help on a moved base; R1 had no placeholder; a test expected GitHub
+  to refuse what precondition 4 forbids. Folded in (the owner chose a
+  ruleset): a hold ruleset restricting updates of the default branch,
+  active over adoption and S9, in place of the App's suspension and the
+  auto-merge and deputy switches; the adoption merge recorded as the
+  first parent; both Dependabot names in the audit's own zone; deputies
+  that execute content scoped to this repository, run where the agent
+  runs, Renovate's unsafe executions, plugins and environment off,
+  external CI given up; coding agents on GitHub off; revocation by
+  path and by fence candidate; "render again" by update or rebuild;
+  `-` for an empty header field; the precondition 4 test recast.
+- A forty-third critic pass on the invariants, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
