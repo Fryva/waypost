@@ -67,7 +67,9 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 - [ ] `package.json` `files` without `docs/vault` and `docs/.waypost`.
 - [ ] Adopted in this repository: the agent's App, the tag, approval
       and hold rulesets, deputies within the allow-list, the adoption
-      commit merged under the hold and the check required.
+      commit merged under the hold through the merge form, the check
+      required, and the hold disabled only after the first owner pull
+      request's first parent is checked and recorded in an ops note.
 - [ ] A critic pass on the implementation's code and runbook results.
 
 ## Dependencies
@@ -78,7 +80,8 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 
 ## Open Questions
 
-- [ ]
+- [ ] The ADR's open question 2 (GitHub behaviour on a throwaway
+      repository), on which the hold ruleset and the merge form rest.
 
 ## Related
 
