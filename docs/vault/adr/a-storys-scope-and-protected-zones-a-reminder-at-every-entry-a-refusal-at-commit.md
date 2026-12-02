@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised forty-three times (2026-11-07 … 2026-12-01) after fresh-context critic passes |
+| **Status** | proposed — revised forty-four times (2026-11-07 … 2026-12-02) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR |
@@ -112,14 +112,19 @@ proves them):
    gets classic tokens only), with the Write role and a fine-grained token
    with the same allow-list, also qualifies where the organization's
    policy allows such tokens. The App is installed on this repository
-   only, not on "All repositories"; it is registered by the owner's
-   account, with device flow off, no callback URL, "Request user
+   only, not on "All repositories"; it is a private App registered by
+   the account that owns the repository (in an organization's
+   repository, an organization App whose settings no owner or App
+   manager but the owner may change), with device flow off, no callback URL, "Request user
    authorization (OAuth) during installation" off and no client secret
    where the agent runs, so no user access token acts for the owner
    through it (an agent asking the owner to "authorize a device" would
    otherwise hold the owner's role, and their ruleset bypass, with the
    App's rights) — the live runbook checks these settings and the
-   owner's "Authorized GitHub Apps"; its private key, which mints its
+   owner's "Authorized GitHub Apps" and "Authorized OAuth Apps"; the
+   owner never enters a device code or approves an authorization the
+   agent relays, for any App or OAuth App, GitHub CLI included, whose
+   token would carry the owner's `repo` scope; its private key, which mints its
    tokens, is held where the agent runs and nowhere the owner's process
    reads; and the agent can write to no other repository the owner
    pulls, installs or runs from (dotfiles, a tap, a Waypost checkout) —
@@ -144,17 +149,22 @@ proves them):
    branch ruleset on `waypost-approval/**` restricts creations, updates and
    deletions, with only the Repository admin role (the owner) in its
    bypass list. A **hold ruleset** on the default branch restricts
-   updates, with only the Repository admin role in its bypass list and
+   updates, with `update_allows_fetch_and_merge` off and no other rule,
    apart from the ruleset that requires the audit (precondition 3, no
    bypass); it is kept with enforcement disabled and made active by the
-   owner for adoption and for S9, and while it is active nothing but the
+   owner for adoption, for S9 and for break-glass, and while it is active nothing but the
    owner moves the default branch — no merge or push by the agent's App,
    by a token it minted earlier, by a workflow's token or by a deputy.
    The agent's App, holding no Administration right, cannot lift it, and
-   the agent keeps working on its own branches. Its bypass names the
-   owner's user where GitHub offers user bypass (otherwise the
-   Repository admin role, which in an organization includes its owners),
-   in the mode that allows merging a pull request and no push; the
+   the agent keeps working on its own branches. Its bypass is one
+   actor: the owner's user (`actor_type` `User`; GitHub offers user
+   bypass for repository rulesets since 2026-05-07 — the Repository
+   admin role only on a plan without it, which in an organization
+   includes its owners), in the `pull_request` mode, which allows
+   merging a pull request and no push; setup records the ruleset's id,
+   the actor's type and id and the mode (S6). A new ruleset in the web
+   interface comes with its deletion and force-push rules checked; the
+   owner unchecks them, since the hold carries `update` alone. The
    owner merges past it only through S8's merge form and never disables
    it in order to merge. The recipe checks it (S6, S8). If open question
    2 shows that it does not refuse merges or that the owner cannot merge
@@ -261,8 +271,10 @@ proves them):
      that safe.
 3. The protected branch is the default branch, requires the audit check
    (source: GitHub Actions) with no bypass, requires branches to be up to
-   date, blocks force pushes and deletion with no bypass, and allows
-   merge commits or squash only. No merge queue.
+   date, blocks force pushes and deletion with no bypass; the
+   repository allows merge commits (squash optional, rebase off), since
+   the merge form merges with a merge commit, and S6 checks both. No
+   merge queue.
 4. Decided by the ref a run executes, whoever starts or re-runs it
    (the Write role may re-run any run, with its original actor, commit
    and ref): every run on a ref other than the default branch and
@@ -369,8 +381,8 @@ protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"
   action run by a job with a right or a secret is outside a zone only
   against precondition 4. Deleting the pin lifts this zone and makes
   every later audit run red (the render cannot run without it) until the
-  owner also removes the workflow and the requirement; an approval does
-  it, and the review warns of it. The review and `scope check` name
+  owner also removes the workflow (S9's removal) and the requirement;
+  an approval does it, and the review warns of it. The review and `scope check` name
   it "the audit's own zone".
 - **Folding**, applied to entries and paths alike: map Georgian Asomtavruli
   (U+10A0–10C5, 10C7, 10CD) and Nuskhuri (U+2D00–2D25, 2D27, 2D2D) to
@@ -778,8 +790,8 @@ zones of `B`.
   no merge, and no push by a workflow's token that a job started by the
   adoption merge, a schedule or a comment might make. The adoption pull
   request is merged through S8's merge form, which binds it to the
-  recorded commit: head `waypost-approval/<full id>` at that id, base
-  the default, and the merge's first parent the tip the content was
+  recorded commit: head `waypost-approval/<root>` at the recorded
+  chain's top, base the default, and the merge's first parent the tip the content was
   built on. The first run comes from an owner's pull request (S9) opened
   after adoption; the owner makes the check required and merges that
   pull request through the merge form on a green run, its first parent
@@ -787,12 +799,20 @@ zones of `B`.
   between is break-glass. The ops note records the adoption merge as the
   starting `B` and the times the hold was made active and disabled. In Waypost the first signed fence commit is the
   acceptance of this ADR, whose `protect` covers `scripts/audit`.
-- **Break-glass.** When the audit cannot run, the owner suspends the
-  requirement, records `B` and the reason in an ops note, has the agent
-  run `waypost scope audit --range <recorded B>..<B>` and reads its
-  output in the browser or through `cat -v`, as information, and
-  re-enables it; induction
-  restarts from `B` by the owner's decision, and the note says so.
+- **Break-glass.** When the audit cannot run, the owner first makes the
+  hold ruleset active (precondition 1, checked as S6 says), then
+  suspends the requirement and records `B`, the reason and the times in
+  an ops note. In that window only the owner merges, and only through
+  S8's merge form with `--break-glass <note>`, which requires the
+  audit's ruleset to be disabled instead of active; the agent's pull
+  requests wait. The owner re-enables the requirement and only then
+  disables the hold; so the unchecked span holds the owner's merges
+  alone, and an agent's merge in it (a key added to `allowed_signers`,
+  say) is refused rather than found afterwards. Then the owner has the
+  agent run `waypost scope audit --range <recorded B>..<B>` and reads
+  its output in the browser or through `cat -v`, as information;
+  induction restarts from `B` by the owner's decision, and the note
+  says so.
 
 ### 4. Trailers, signing, text
 
@@ -951,12 +971,26 @@ zones of `B`.
     snapshot taken at setup (which holds what the platform writes, such
     as `core.ignorecase` and `core.precomposeunicode` on macOS); any
     difference is a refusal. The same setup records the hold ruleset's
-    id. Before `read-tree`, before each push, before the last signature
-    and before a merge the recipe reads `gh api
-    repos/<origin>/rulesets/<id>` and requires `enforcement` `active`,
-    the default branch as the only target, `update` as the only rule and
-    exactly precondition 1's bypass actor and mode; otherwise a refusal
-    naming the hold, printed in fixed words.
+    id, its bypass actor's type and id and its mode (precondition 1),
+    read once through `gh api` and confirmed by the owner, and the id of
+    the ruleset that requires the audit (precondition 3). The hold is
+    checked where it must hold — before S9's `read-tree`, before each
+    push of a recorded chain and the last signature on it, and in the
+    merge form — and nowhere else: an approval of an agent's pull
+    request (S8) and the fork form (S10) run with the hold disabled.
+    The check reads `gh api repos/<origin>/rulesets/<id>` and requires
+    `enforcement` `active`, the default branch as the only target,
+    `update` with `update_allows_fetch_and_merge` false as the only rule,
+    and exactly the recorded actor and mode as its bypass. The merge form
+    also reads the audit's ruleset and requires `enforcement` `active`
+    (`disabled` under `--break-glass`), exactly one required status
+    check, `scope-audit` from GitHub Actions, with the strict policy,
+    the `non_fast_forward` and `deletion` rules and no bypass actor, and
+    the repository's `allow_merge_commit` true. GitHub returns
+    `bypass_actors` only to a token that may administer rulesets, so the
+    recipe's `gh` token is the owner's with Administration read; a
+    ruleset returned without them is a refusal. Any difference is a
+    refusal naming the ruleset, printed in fixed words.
   - **S7 One fetch rule.** Setup is `git init --bare`, `git remote add
     origin <url>` and a quiet fetch of the default branch only.
     `<default>` is read once per signature with `gh api repos/<origin>
@@ -999,21 +1033,35 @@ zones of `B`.
     owner approval of <id>`, `waypost: signed fence commit on <id>` or
     `waypost: owner content <id>`, never interactively, so no template
     or editor runs. **The merge form**, used under the hold: given a pull
-    request number, the recipe checks the hold (S6), reads the pull
-    request through `gh api` and requires its head repository to be the
-    base, its head ref `waypost-approval/<full id>`, its head sha the
-    expected id (the recorded chain's top, or the recipe's signature on
-    it) and its base the default; it merges with `gh api -X PUT
-    repos/<origin>/pulls/<n>/merge -f sha=<id> -f merge_method=merge`,
-    fetches the default as S7 does and requires the new tip's second
-    parent to be the id and its first parent the tip the content was
-    built on (S9) — otherwise break-glass. It prints hex ids, numbers and
-    fixed words only.
+    request number and the recorded content commit `<root>` (S9), the
+    recipe checks the hold and the audit's ruleset (S6) and takes
+    `<top>`, the top of the recorded chain from `<root>` (`<root>`
+    itself, or the recipe's signature on it, recorded too); it reads the
+    pull request through `gh api` and requires it open, its head
+    repository the base, its head ref `waypost-approval/<root>`, its head
+    sha `<top>` and its base the default; it fetches the default as S7
+    does and requires `<root>^1` to be the fresh tip — otherwise a
+    refusal, and the owner rebuilds the content on the new tip. It
+    merges with `gh api -X PUT repos/<origin>/pulls/<n>/merge -f
+    sha=<top> -f merge_method=merge` and a fixed `commit_title`
+    (`waypost: owner merge of <top>`) and `commit_message`, so no title
+    the agent edited enters the owner's merge commit. Afterwards — and
+    when the PUT fails or times out, before anything is retried — it
+    reads the pull request again and fetches the default: merged, its
+    base still the default, and a new tip whose second parent is `<top>`
+    and first parent `<root>^1` is success; not merged with the default
+    unmoved is a refusal that may be repeated; a merge into another base
+    (the agent's App may retarget a pull request between the read and
+    the PUT) is a refusal telling the owner to open a new pull request
+    from the same approval branch; a default tip with any other parents
+    is break-glass. It prints hex ids, numbers and fixed words only.
   - **S9 Content the owner adds** is never checked out from the agent's
     trees: the owner writes the files outside any clone, the recipe's
     content form commits them in the bare clone through a temporary
     index (`read-tree` of the fresh default tip, `hash-object -w
-    --no-filters`, `update-index --cacheinfo`, `write-tree`,
+    --no-filters`, `update-index --cacheinfo` for the files the owner
+    wrote and `update-index --force-remove` for the paths the owner
+    lists to remove, both shown before the push, `write-tree`,
     `commit-tree` with that tip as the only parent, paths checked by
     git's own path rules), records the id as
     `refs/waypost/owner/<full id>` in the signing clone — the expected
@@ -1026,7 +1074,8 @@ zones of `B`.
     since they run on that branch at once. The recipe never pushes an
     agent's tree under the exception. Before `read-tree` the owner
     makes the hold ruleset (precondition 1) active, and disables it only
-    after the merge or a revocation: from then on nothing but the owner
+    after the merge or a revocation (after adoption, only once the first
+    owner pull request is merged and checked, as Adoption says): from then on nothing but the owner
     moves the default branch, whichever token, workflow or deputy tries,
     so the branch cannot fall behind unless the owner merges something
     else meanwhile, and an abandoned chain cannot be merged, while the
@@ -1041,11 +1090,14 @@ zones of `B`.
     cover is changed on the base (a comment line in `allowed_signers`;
     adding a path the base lacks already changes it), one candidate of
     each fence decision it carries (a `proposed` stub where all are new),
-    and each other path of its fence commits that a zone covers and that
-    freshness judges by path (`adr/README.md`, an ADR body outside its
-    candidates); a path whose mere presence acts — a workflow, a
-    Dependabot configuration — is added and then removed, and where a
-    path holds no comment, as `pin` does, the key is rotated. Deleting
+    and each other path of its fence commits that freshness judges by
+    path (`adr/README.md`, an ADR body outside its candidates), whether
+    or not a zone covers it now, since a later zone would make the fence
+    commit its basis again; a path whose mere presence acts — a
+    workflow, a Dependabot configuration — is added and then removed,
+    and where a path holds no comment, as `pin` does, the key is
+    rotated. The revocation is merged first; content built before it is
+    rebuilt on the new tip, since that merge moves the base. Deleting
     the branch only tidies. GitHub's web
     editor on an approval branch is the other way, for content without
     workflow files. Only the rows of `adr/README.md` are edited by hand;
@@ -1443,12 +1495,14 @@ revisions.
 - **Adoption** is unchecked only for its own pull request, which the owner
   builds and reads; from the first base holding the pin, the workflows and
   `.github/waypost` are the audit's own zone. **Break-glass** leaves an unchecked span by the owner's
-  decision, closed by `scope audit --range` as information.
+  decision, held under the hold so that it holds the owner's merges
+  alone, closed by `scope audit --range` as information.
 - **Owner keys**: `allowed_signers` changes only with an approval by a key
   already in it, so the owner keeps two (a spare hardware key apart);
   losing every key is break-glass.
 - **The hold** stops every merge but the owner's while it is active:
-  each adoption and each S9 pauses the agent's merges, not its work.
+  each adoption, each S9 and each break-glass pauses the agent's
+  merges, not its work.
 - **Bots**: a Dependabot pull request updating a workflow cannot be
   approved in place (`push=no`, not a fork), and its branch runs its
   changed workflows before any review, read-only only by precondition
@@ -1460,7 +1514,9 @@ revisions.
   regenerating them needs no approval; instructions are not a control
   (precondition 1). Coding agents on GitHub stay off, the price of
   keeping workflow files on their branches out of the agent's reach;
-  code scanning runs as advanced setup only.
+  code scanning runs as advanced setup only, and since precondition 4
+  leaves pull request runs without `security-events: write`, it reports
+  on the default branch, not on pull requests.
 - **Locally**, without the hook, plain git is caught only by the required
   check; without branch protection, not at all.
 - **GitHub behaviour is partly unverified** (open question 2).
@@ -1496,11 +1552,15 @@ revisions.
 - This repository: `.github/waypost/allowed_signers` with the owner's key,
   added with `scope-audit.yml`, `.github/waypost/pin` and
   `.github/waypost/pin.mjs`; the agent's
-  GitHub App with the allow-list of precondition 1, installed on this
-  repository only; the tag ruleset and the `waypost-approval/**` branch
-  ruleset of precondition 1, and its hold ruleset, disabled; deputies
-  within its allow-list, coding agents on GitHub off; every action
-  pinned by SHA — before acceptance.
+  GitHub App with the allow-list of precondition 1, private, installed
+  on this repository only, with device flow, callback URL and user
+  authorization on install off; the tag ruleset and the
+  `waypost-approval/**` branch ruleset of precondition 1, and its hold
+  ruleset, disabled, with `update` alone and the owner's user in
+  `pull_request` bypass; precondition 3's ruleset with force pushes and
+  deletion blocked and merge commits allowed; deputies within its
+  allow-list, coding agents on GitHub off, code scanning's default setup
+  off; every action pinned by SHA — before acceptance.
 - **Not a precondition of this ADR — protection for npm users**, in a
   release runbook: npm trusted publishing with `npm stage publish` only
   (exactly one trusted publisher, direct publish and dist-tag off, the
@@ -1578,7 +1638,10 @@ revisions.
    names, and a separate ruleset still requires the audit for them;
    whether a role-based bypass also applies to a user access token of
    an App acting for an admin, and whether user bypass exists on this
-   plan;
+   plan; which owner token reads a ruleset's `bypass_actors` (a
+   fine-grained token with Administration read, or only a classic one),
+   and whether a private repository's ruleset, once the plan drops to
+   Free, still reads `enforcement` `active` while it is not enforced;
    whether GitHub's workflow execution protections (generally available
    2026-09-17) could replace part of precondition 4's checklist, forbid
    the agent's App `repository_dispatch`, `release` and `issue_comment`
@@ -1814,17 +1877,25 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   green while its paths are unchanged on the base (the residual), red
   after the revocation of S9 — red already after a path the chain added
   appears on the base, and a chain with a fence commit red after one of
-  its candidates changes, a fence commit's `adr/README.md` under a zone
-  revoked by its change, an added workflow file revoked by adding and
-  removing it; the hold active from before `read-tree` to after the
+  its candidates changes, a fence commit's `adr/README.md` revoked by
+  its change whether or not a zone covers it, an added workflow file
+  revoked by adding it and removing it through `--force-remove`; the hold active from before `read-tree` to after the
   merge, and under it a merge or push by the agent's App, by a token
   minted before it, by a workflow's token and by a deputy — refused
   (S9); the recipe with the hold disabled, retargeted, given another
-  rule or another bypass actor — refused before `read-tree`, a push, the
-  last signature and a merge (S6); the merge form on a pull request
-  whose head is the recorded id plus an agent's commit, on a head ref
-  outside `waypost-approval/`, and on a stale base — refused, and a
-  merge whose first parent is not the content's tip — break-glass (S8); no workflow file at any branch tip asking for `checks`
+  rule, `update_allows_fetch_and_merge` on, or another bypass actor or
+  mode — refused before `read-tree`, a push of a recorded chain, its
+  last signature and the merge form, while an approval of an agent's
+  pull request and the fork form pass with the hold disabled (S6); the
+  merge form with the audit's ruleset disabled, not strict, with a
+  bypass actor or another check, or with merge commits off — refused
+  (S6); the merge form on a pull request whose head is the recorded top
+  plus an agent's commit, on a head ref other than
+  `waypost-approval/<root>`, and on a base the default has moved past —
+  refused before the PUT; a head that is the signature over `<root>` —
+  merged with `sha=<top>`; a base retargeted between the read and the
+  PUT — refused after it; a PUT that times out — read again before any
+  retry; a default tip with other parents — break-glass (S8); no workflow file at any branch tip asking for `checks`
   or `statuses` write outside the audit, by precondition 4's checklist,
   and none written by a coding agent, all of them off — while on the
   throwaway repository such a file posting `scope-audit` is shown, as
@@ -2069,9 +2140,12 @@ tip as its first parent and the first owner pull request's first parent
 the adoption merge; the agent's App with device flow, a callback URL or
 user authorization on install, or in the owner's "Authorized GitHub
 Apps" — refused by the runbook; code scanning's default setup on —
-refused by the runbook; a force push or deletion of the default branch
-by the agent's App — refused;
-break-glass with its ops note.
+refused by the runbook; the owner's "Authorized OAuth Apps" checked by
+the runbook; a force push to the default branch by the agent's App —
+refused; a repository allowing squash only — refused by S6;
+break-glass under the hold with its ops note, a merge by the agent's
+App in its window refused and the owner's through the merge form with
+`--break-glass`.
 
 ## Follow-ups
 
@@ -2817,10 +2891,29 @@ break-glass with its ops note.
   revocation of non-candidate and presence-acting paths; force pushes
   and deletion blocked; a new revision, not a fallback, if the hold
   fails open question 2.
-- A forty-fourth critic pass on the invariants, and then on the
+- Pass forty-four (revision 43): the hold checked by id and the merge
+  bound by `sha` held, and the App no longer issued user tokens. But
+  break-glass ran without the hold, so the agent's App could merge its
+  key into `allowed_signers` in the window; S6 checked the hold before
+  every push, which refused approvals of the agent's pull requests and
+  the fork form; the merge form named the content commit and the
+  signature over it by one id and checked no base before the PUT;
+  precondition 3 allowed squash only, under which the merge form could
+  not merge; S9 could not remove a path; nothing checked the audit's
+  ruleset before the hold was lifted; precondition 1 named two bypass
+  actors; device codes of other OAuth Apps were left open. Folded in:
+  break-glass under the hold; the hold checked only where it must hold,
+  with its actor recorded and `update_allows_fetch_and_merge` off; the
+  merge form with `<root>` and `<top>`, a base check before the PUT, a
+  re-read after it or a timeout, and fixed commit text; merge commits
+  required; S9's removal; the audit's ruleset checked by the merge
+  form; the App private to the owning account; no relayed device codes;
+  revocation of fence paths whatever the zones; the revocation merged
+  before a rebuild.
+- A forty-fifth critic pass on the invariants, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
 ---
 
-*Last updated: 2026-12-01*
+*Last updated: 2026-12-02*
