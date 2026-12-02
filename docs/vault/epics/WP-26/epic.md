@@ -5,7 +5,7 @@ title: "Scope and protected zones"
 status: planned
 priority: p2
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 external_refs: {}
 tags: []
 code_refs: []
@@ -65,14 +65,18 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 - [ ] Open question 2 answered on a throwaway repository; open
       questions 3 and 4 settled.
 - [ ] `package.json` `files` without `docs/vault` and `docs/.waypost`.
-- [ ] Adopted in this repository: the agent's private App with user
-      authorization off, the tag, approval and hold rulesets, the
-      audit's ruleset with force pushes and deletion blocked and merge
-      commits allowed, deputies within the allow-list, code scanning's
-      default setup off, the adoption
+- [ ] Adopted in this repository: everything the ADR's "What changes /
+      This repository" lists — the agent's private App on this
+      repository only, every App's user authorization off, the tag,
+      approval and hold rulesets (the hold with `update` alone and the
+      owner's user in `pull_request` bypass), the audit's ruleset with
+      force pushes and deletion blocked, the repository allowing merge
+      commits and no rebase merges, deputies within the allow-list,
+      coding agents on GitHub and code scanning's default setup off,
+      every action pinned by SHA — and the adoption
       commit merged under the hold through the merge form, the check
       required, and the hold disabled only after the first owner pull
-      request's first parent is checked, the times the hold was made
+      request's first parent is checked by `hold release`, the times the hold was made
       active and disabled recorded in an ops note.
 - [ ] A critic pass on the implementation's code and runbook results.
 
