@@ -71,13 +71,14 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       approval and hold rulesets (the hold with `update` alone and the
       owner's user in `pull_request` bypass), the audit's ruleset with
       force pushes and deletion blocked, the repository allowing merge
-      commits and no rebase merges, deputies within the allow-list,
+      commits and no rebase merges, no classic protection rule on the
+      default, deputies within the allow-list,
       coding agents on GitHub and code scanning's default setup off,
       every action pinned by SHA — and the adoption
       commit merged under the hold through the merge form, the check
       required, and the hold disabled only after the first owner pull
       request's first parent is checked by `hold release`, which closes the
-      recipe's window (break-glass's `--accept` the only other way out), the times the hold was made
+      recipe's window (or `hold rebaseline` when the hold did not keep it), the times the hold was made
       active and disabled recorded in an ops note.
 - [ ] A critic pass on the implementation's code and runbook results.
 
