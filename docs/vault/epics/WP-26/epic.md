@@ -78,7 +78,7 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       commit merged under the hold through the merge form, the check
       required, and the hold disabled only after the first owner pull
       request's first parent is checked by `hold release`, which closes the
-      recipe's window (or `hold rebaseline` when the hold did not keep it), the times the hold was made
+      recipe's window (after `hold rebaseline`'s re-adoption when the hold did not keep it), the times the hold was made
       active and disabled recorded in an ops note.
 - [ ] A critic pass on the implementation's code and runbook results.
 

@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised forty-nine times (2026-11-07 … 2026-12-03) after fresh-context critic passes |
+| **Status** | proposed — revised fifty times (2026-11-07 … 2026-12-03) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR |
@@ -256,7 +256,8 @@ proves them):
      file — the agent reverts it", and for a fork's head the fork form.
      **The one exception is bound to a commit**: a commit the recipe's
      content form built and signed itself (S9, `Waypost-Owner-Content:
-     <parent>`), whose only parent is the fresh default tip, may be pushed to its `waypost-approval/<full id>`
+     <parent>`) and verifying under the key set S8 names, whose only
+     parent is the fresh default tip, may be pushed to its `waypost-approval/<full id>`
      whatever its workflow files, and so may the recipe's own signatures
      on it (S8). Nothing else on top of it is: an owner branch that falls
      behind is rebuilt by S9 on the new tip, never updated. So the
@@ -803,11 +804,13 @@ zones of `B`.
   `<root>`'s chain, base the default, and the merge's first parent the tip the content was
   built on; in adoption's window — opened while the audit's ruleset
   still lacks its required check, a state only the owner sets — the
-  merge form takes that ruleset without the check for the window's
-  first merge only (S6), and adoption's content first removes every
-  entry the tip holds at or under `.github/waypost` and both Dependabot
-  names the owner does not write, whoever put them there, printing only
-  their number (S9). The first run comes from an owner's pull request (S9) opened
+  merge form takes that ruleset without the check, or disabled, for
+  the window's first merge only (S6), which must be adoption content
+  carrying its mark (S8); that content first removes every entry the
+  tip holds at or under `.github/waypost`, the Dependabot names the
+  owner does not write, and `.github` or `.github/workflows` when one is
+  not a tree, whoever put them there, printing their number and those
+  fixed names only (S9). The first run comes from an owner's pull request (S9) opened
   after adoption; the owner makes the check required and merges that
   pull request through the merge form on a green run, its first parent
   the adoption merge; only once `hold release` (S8) agrees is the hold
@@ -834,32 +837,46 @@ zones of `B`.
   since `B` that is not an owner merge (the hold failed or was switched
   off mid-window, adoption put off after agent merges), `B` off the
   tip's first-parent line (a force push while the audit's ruleset was
-  off), the audit's or the approval ruleset changed since the last
+  off), the audit's, the approval or the tag ruleset changed since the last
   release, no release record (a clone set up after adoption), or every
   owner key lost. It does not judge the span step by step: what that
   would need — check runs, which GitHub deletes with the Actions
   retention period, and merge trees, which the agent may have chosen
   while the audit's ruleset was off — is gone or the agent's. It
-  re-adopts the audit's own zone instead. `hold rebaseline <note>
-  [--key <fp>]` (S8) prints the span's first-parent steps in hex and
-  the paths outside the audit's own zone they changed, which the owner
-  judges once, in the note, and opens an adoption window on the fresh
-  tip, keyed to setup's key or, when every key is lost, to the new one
-  `--key` names. The owner disables the audit's ruleset as break-glass
-  does (S6) and writes the audit's own zone whole as adoption's content
-  (S9) — `scope-audit.yml`, `pin` and `pin.mjs` compared with `<W>` and
-  the pinned values, `allowed_signers` with the owner's keys alone,
-  Dependabot's configuration if any — which clears whatever stands at
-  `.github/waypost` and the Dependabot names, while every workflow file
-  of the new tree is read whole through `LC_ALL=C cat -vet` against
-  precondition 4's checklist. That merge goes through the merge form;
-  the owner re-enables the audit's ruleset, and the window closes as
-  adoption's does, on an owner pull request with a successful run.
-  Whatever the agent put in the audit's own zone during the span is
-  gone or read by the owner, and the code outside it that the span
-  brought is one recorded decision rather than a list of ids.
-  Re-adoption frees no chain from revocation. The ops note records the
-  reason and the times; induction restarts from the re-adoption merge.
+  re-adopts the audit's own zone instead. `hold rebaseline` (S8) shows
+  the span first — the paths `diff-tree -r --name-only` finds between
+  the release record's tip (with none, the commit `--from <id>` names,
+  for display only) and the fresh tip, ADR candidates and the rest of
+  `.github/` first, then each first-parent step in hex — through `less`
+  as S8's review is shown, and only then asks `[y/N]` and the note,
+  which is the owner's one decision on what they saw and whose hash the
+  release record keeps. It opens an adoption window on the fresh tip
+  flagged as a re-adoption, keyed to setup's key or, when every key is
+  lost, to the public key `--key <fp>` names: the `user.signingKey`
+  whose `ssh-keygen -lf` fingerprint is `<fp>`. The owner disables the
+  audit's ruleset as break-glass does (S6) and writes the audit's own
+  zone as adoption content (S9, S8): `pin` and `scope-audit.yml` taken
+  from the release record's tip and compared with `cmp` — with no
+  release record, `pin` from a `W` reviewed in S1's scratch repository
+  with `D` recomputed by the digest recipe, and `scope-audit.yml` read
+  whole under S11 —, `pin.mjs` compared with `<W>:scripts/audit/pin.mjs`,
+  `allowed_signers` with the owner's keys alone (a key the span removed
+  comes back only when the owner names it), and Dependabot's
+  configuration if any; the clean-up clears whatever stands at
+  `.github/waypost` and the Dependabot names, and every workflow file of
+  the new tree is read whole through `LC_ALL=C cat -vet` against
+  precondition 4's checklist. That content merges through the merge
+  form, the owner re-enables the audit's ruleset, and the window closes
+  as adoption's does: never on a tip still `B`, never with the audit's
+  ruleset disabled, and only once the last owner merge in it has a
+  successful run. A decision against the span is carried out by content
+  the owner merges in the same window. Whatever the agent put in the
+  audit's own zone during the span is gone or read by the owner; the
+  code outside it that the span brought is the owner's decision on what
+  they saw; and chains are counted merged or revoked only outside the
+  span (S8), so re-adoption frees no chain from revocation. The ops
+  note records the reason and the times; induction restarts from the
+  re-adoption merge.
 
 ### 4. Trailers, signing, text
 
@@ -1042,12 +1059,14 @@ zones of `B`.
     form. The same ruleset without its `required_status_checks` rule,
     which cannot exist before the audit's first run, is taken — and so
     is the disabled form — by the merge form only for the first merge of
-    an adoption window, which `hold open` opens only while the ruleset
-    reads the form without the check and the release record holds it
-    too (a state only the owner sets, which no file the agent can add
-    decides) and `hold rebaseline` opens as a re-adoption; by `hold open
-    --break-glass` and `hold release` in an adoption window; and by
-    `hold release` on a tip whose last owner merge removed
+    an adoption window, which must be adoption content (S8) and which
+    `hold open` opens only while the ruleset reads the form without the
+    check and the release record holds it too (a state only the owner
+    sets, which no file the agent can add decides) and `hold rebaseline`
+    opens as a re-adoption; and by `hold open --break-glass` in an
+    adoption window. `hold release` never takes the disabled form, and
+    takes the form without the check only for a first adoption put off
+    on a tip still `B`, and on a tip whose last owner merge removed
     `.github/workflows/scope-audit.yml`, the audit removed whole (§2). `gh api repos/<origin>/rules/branches/<default>` lists no rule
     beyond these two rulesets' (no merge queue, linear history or
     required review from elsewhere, which would stall the merge form),
@@ -1055,17 +1074,17 @@ zones of `B`.
     404 with the message `Branch not protected` — classic branch
     protection is not listed there, and a 404 also comes from a token
     without the right. The
-    `waypost-approval/**` ruleset (precondition 1) is read as well — its
-    target, its creation, update and deletion rules and its bypass.
+    `waypost-approval/**` and tag rulesets (precondition 1) are read as
+    well — their targets, their creation, update and deletion rules and
+    their bypass.
     Continuity rests on each ruleset's own `updated_at`, read by the same
     `gh api repos/<origin>/rulesets/<id>`, not on its history, which
     GitHub keeps for a limited time and exports without its bypass: the
     window records the hold's and the approval ruleset's, and the release
-    record the audit's and the approval ruleset's (S8); within a window
-    the hold's and the approval ruleset's do not change (the merge form
-    and `hold release` compare them), and `hold open` from no window
-    requires the audit's and the approval ruleset's equal to the release
-    record's — a difference
+    record the audit's, the approval and the tag ruleset's (S8); within a
+    window the hold's and the approval ruleset's do not change (the merge
+    form and `hold release` compare them), and `hold open` from no window
+    requires those three equal to the release record's — a difference
     or a doubt is a refusal whose way out is `hold rebaseline`. The
     audit's ruleset is otherwise checked live, at every merge and at
     release. The repository's
@@ -1159,14 +1178,29 @@ zones of `B`.
     subject `waypost: owner content on <parent>` and the trailer
     `Waypost-Owner-Content: <parent>` naming its only parent — to the
     rule an ordinary commit, which grants nothing. Its signature is
-    judged by the exit code of `git -c gpg.format=ssh -c
-    gpg.ssh.allowedSignersFile=<file> verify-commit` (git 2.34 and
-    OpenSSH 8.2 or later; any other signature format is a refusal), the
-    file written from a blob through `mktemp` and `cat-file`, against a
-    **key set** chosen by state, never by whether a file exists: for the
-    first merge of an adoption window, the key the window records
-    (setup's, or the one `hold rebaseline --key` names); otherwise
-    `allowed_signers` of the parent, which then holds the pin.
+    judged only when the commit's `gpgsig` header begins with `-----BEGIN
+    SSH SIGNATURE-----`, and then by the exit code of `git -c
+    gpg.format=ssh -c gpg.openpgp.program=<absolute path of false> -c
+    gpg.x509.program=<the same> -c gpg.ssh.allowedSignersFile=<file>
+    verify-commit` (git 2.34 and OpenSSH 8.2 or later), the file written
+    from a blob through `mktemp` and `cat-file`: git picks the verifying
+    program by the signature's armour, not by `gpg.format`, so a PGP
+    signature would otherwise reach the owner's keyring — GitHub's
+    web-flow key, which signs what an App commits through the API, among
+    what it may hold. CI's rule judges every signature it reads the same
+    way. **Adoption content** is owner content the content form built
+    in an adoption window after its clean-up (S9), writing
+    `scope-audit.yml`, `pin`, `pin.mjs` and `allowed_signers`, with the
+    subject `waypost: owner adoption on <parent>` and the trailer
+    `Waypost-Owner-Adoption: <parent>` beside `Waypost-Owner-Content`;
+    its tree's `.github/waypost` holds exactly `pin`, `pin.mjs` and
+    `allowed_signers`, and `.github/workflows/scope-audit.yml` is
+    present. The first merge of an adoption window must be adoption
+    content, and no other content carries the mark. The **key set** is
+    chosen by state, never by whether a file exists: for adoption
+    content, the key its window records (setup's, or `--key`'s), which
+    the release record keeps with that merge's id once the window
+    closes; for other content, `allowed_signers` of its parent.
     Precondition 2's exception and signing (above) take the same set. A
     **chain** is such a content commit `<root>` with the recipe's
     signatures over it, each with `<root>`'s tree and the one below as
@@ -1178,18 +1212,23 @@ zones of `B`.
     of the owner's. An **owner merge** is a first-parent step `M` of the
     default with exactly two parents `P1` and `P2`, where `P2` is the top
     of a chain whose root carries `Waypost-Owner-Content: <P1>` and
-    verifies under the key set for `P1`, and `M`'s tree equals `P2`'s.
+    verifies under the key set for it, and `M`'s tree equals `P2`'s.
     Whoever made it, such a step lands exactly the content the owner
-    signed on exactly that base. A chain is **merged** when its root is
-    the root under some owner merge's `P2` on the default's first-parent
-    line, and **revoked** when such a root carries
-    `Waypost-Owner-Revokes: <its root>`; a root reached any other way
-    counts as neither. A chain **binds** while any approval or fence
-    signature in it verifies under the fresh tip's `allowed_signers`; a
-    root with no such signature binds nothing. The **rotated keys** are
-    derived, not stored: every key some version of `allowed_signers` on
-    the first-parent line held and a later one dropped; content (S9) and
-    a signature over a head that adds one back are refused.
+    signed on exactly that base. A **re-baselined span** runs from the
+    release record's tip before a re-baseline to the first parent of the
+    re-adoption merge; the release record keeps each. A chain is
+    **merged** when its root is the root under some owner merge's `P2` on
+    the default's first-parent line outside every re-baselined span, and
+    **revoked** when such a root carries `Waypost-Owner-Revokes: <its
+    root>`; a root reached any other way counts as neither. A chain
+    **binds** while any approval or fence signature in it verifies under
+    the fresh tip's `allowed_signers`; a root with no such signature
+    binds nothing. The **rotated keys** are the keys the recipe recorded
+    as rotated (`refs/waypost/rotated/<fingerprint>`, which no force
+    push erases) together with every key a version of `allowed_signers`
+    on the first-parent line held and a later one dropped, outside every
+    re-baselined span; content (S9) and a signature over a head that adds
+    one back are refused.
     **The local state** in the signing clone, written only by the
     recipe and each by compare-and-swap (`update-ref <ref> <new>
     <old>`), is small: `refs/waypost/lock`, taken first by `git
@@ -1197,61 +1236,64 @@ zones of `B`.
     exists in either object format, and dropped on exit (a lock a killed
     run left is dropped only by `unlock`, which the owner runs knowing no
     other run is live); the **window**, `refs/waypost/hold/B`, a blob
-    with `B`, the kind (S9, adoption or break-glass), the note
-    (break-glass and re-baseline), an adoption window's key, and the
-    hold's and the approval ruleset's `updated_at`; and the **release
-    record**, `refs/waypost/hold/released`, a blob with the tip the last
-    release left, the form the audit's ruleset then read and the audit's
-    and the approval ruleset's `updated_at`. Setup writes the first
-    release record only before adoption — a tip without
+    with `B`, the kind (S9, adoption or break-glass), an adoption
+    window's flag (first or re-adoption) and key, the note (break-glass
+    and re-baseline), and the hold's and the approval ruleset's
+    `updated_at`; the **release record**, `refs/waypost/hold/released`,
+    a blob with the tip the last release left, the form the audit's
+    ruleset then read, the audit's, the approval and the tag ruleset's
+    `updated_at`, each adoption merge with its key and each re-baselined
+    span with its note's hash; and the rotated keys. Setup writes the
+    first release record only before adoption — a tip without
     `.github/workflows/scope-audit.yml` and the audit's ruleset in the
-    form without its check (S6) — so a clone set up later has none, and
-    its first `hold open` refuses until `hold rebaseline`. A run killed
-    after a push is finished by the next (S9); one killed after a PUT
-    has its merge read from GitHub (the merge form); a lock it left
-    needs `unlock`. The chains stay on GitHub, where `hold release`
-    finds them.
+    form without its check (S6). A signing clone moves to another device
+    with its `refs/waypost/*` fetched from the old one, which spares a
+    re-adoption; a clone set up after adoption without them has no
+    release record, and its first `hold open` refuses until `hold
+    rebaseline`. A run killed after a push is finished by the next (S9);
+    one killed after a PUT has its merge read from GitHub (the merge
+    form); a lock it left needs `unlock`. The chains stay on GitHub,
+    where `hold release` finds them.
     **The window** has four states — none, S9, adoption and break-glass
     — and these moves only: `hold open` from none to adoption (while the
     audit's ruleset and the release record both hold the form without
     its check) or to S9; `hold open --break-glass` from S9 or adoption
-    to break-glass, keeping `B`; `hold rebaseline` from any state to
-    adoption on the fresh tip, a re-adoption; `hold release` from any
-    window to none, when each step since `B` is an owner merge. In a
-    re-adoption window only the owner merges, so `hold release` closes
-    it as it closes adoption's, and every state has a way out.
+    to break-glass, keeping `B` and an adoption window's flag and key;
+    `hold rebaseline` from any state to adoption on the fresh tip, a
+    re-adoption; `hold release` from any window to none, when each step
+    since `B` is an owner merge. In a re-adoption window only the owner
+    merges, so `hold release` closes it as it closes adoption's, and
+    every state has a way out.
     **The hold forms.** `hold open [--break-glass <note>]` checks the
-    hold, the approval ruleset and the audit's ruleset (S6); from none it
-    refuses without a release record, or when the audit's or the
-    approval ruleset's `updated_at` differs from it — the way out of
-    both is `hold rebaseline` — and records `B`, the fresh tip, with the
+    hold, the approval and tag rulesets and the audit's ruleset (S6);
+    from none it refuses without a release record, or when any of those
+    three rulesets' `updated_at` differs from it — the way out of both is
+    `hold rebaseline` — and records `B`, the fresh tip, with the
     window's kind; with `--break-glass` inside a window it compares only
     the window's own `updated_at`s. `hold release` requires an open
     window and checks: the hold's and the approval ruleset's `updated_at`
     unchanged since the window opened; the audit's ruleset in the form
-    S6 allows; `B` on the fresh tip's first-parent line and every step
-    after it an owner merge; in an adoption window either the tip still
-    `B` (adoption put off) or a first owner merge whose content writes
-    `scope-audit.yml`, `pin`, `pin.mjs` and `allowed_signers` — the
-    (re-)adoption — and then an owner merge whose `P2` carries a
-    successful `scope-audit` run, its first parent the adoption merge;
-    and, reconciling with GitHub, no chain that binds and is neither
-    merged nor revoked, looking at the tip of every `waypost-approval/`
-    branch fetched as S7 does and the head of every pull request from
-    such a branch of the base repository, open or closed, fetched by its
+    S6 allows release, never disabled; `B` on the fresh tip's
+    first-parent line and every step after it an owner merge; in a
+    window flagged adoption, the first owner merge after `B` adoption
+    content and the last one's `P2` carrying a successful `scope-audit`
+    run — or, for a first adoption only, the tip still `B` (adoption put
+    off); and, reconciling with GitHub, no chain that binds and is
+    neither merged nor revoked, looking at the tip of every
+    `waypost-approval/` branch fetched as S7 does and the head of every
+    pull request from such a branch of the base repository, open or
+    closed, updated since the release record was written, fetched by its
     full id. It then writes the release record and removes the window in
     one `update-ref --stdin` transaction and says, in fixed words, that
-    the hold may be disabled. `hold rebaseline <note> [--key <fp>]` is
-    §3's re-baseline: it checks the hold and the audit's ruleset in
-    S6's form as they are now and compares no recorded `updated_at`,
-    closes any open window, prints in hex the first-parent steps since
-    the release record's tip, when there is one, and through `LC_ALL=C
-    cat -v` from a file the paths outside the audit's own zone they
-    changed, and opens an adoption window on the fresh tip with setup's
-    key or the one `--key` names. The merge form under `--break-glass`
-    requires a break-glass window with the same note. All of them print
-    hex ids, numbers, fixed words and, through `cat -v`, path names only
-    — never a message, a title or a file the agent wrote.
+    the hold may be disabled. `hold rebaseline [--key <fp>] [--from
+    <id>]` is §3's re-baseline: it checks the hold and the audit's
+    ruleset in S6's form as they are now and compares no recorded
+    `updated_at`, closes any open window, shows the span and asks for
+    the decision as §3 says, and opens a re-adoption window on the fresh
+    tip. The merge form under `--break-glass` requires a break-glass
+    window with the same note. All of them print hex ids, numbers,
+    fixed words and, through `cat -v` or `less` as S8 runs it, path
+    names only — never a message, a title or a file the agent wrote.
   - **S9 Content the owner adds** is never checked out from the agent's
     trees: the owner writes the files outside any clone, the recipe's
     content form commits them in the bare clone through a temporary
@@ -1290,7 +1332,10 @@ zones of `B`.
     finished by the next, which finds the `waypost-approval/` branch
     whose tip is owner content on the fresh tip with the tree it would
     build and opens that branch's pull request instead of building
-    another root. Before the push
+    another root. Inside a window the content form refuses to build on a
+    tip that `B` does not reach through owner merges, and it builds
+    adoption content (S8), with its mark, exactly when the window is
+    flagged adoption and no owner merge follows its `B`. Before the push
     the recipe lists the content's workflow files (for adoption, every
     workflow file of the new tree) through `LC_ALL=C cat -vet` and the owner checks them against precondition 4's checklist,
     since they run on that branch at once. The recipe never pushes an
@@ -1326,9 +1371,10 @@ zones of `B`.
     configuration of `version: 2` and `updates: []`) and then removed,
     and where a path holds no comment — `pin`, a binary file — the key
     is rotated, and a rotated key is never added to `allowed_signers`
-    again, which would revive every chain it signed: the recipe derives
+    again, which would revive every chain it signed: the recipe records
     it (S8) and refuses content, and a signature over a head, that adds
-    it back. The revocation
+    it back — except a key a re-baselined span removed, which
+    re-adoption restores when the owner names it. The revocation
     carries `Waypost-Owner-Revokes: <root>` in its signed content
     (`--revokes <root>`) and counts once it is merged; the recipe takes `--revokes` only on
     content that changes every path this list names for that chain, so
@@ -1902,7 +1948,9 @@ revisions.
    `merge-async`, and whether the agent can make the owner's pull
    request part of a stack that endpoint refuses; whether the default
    branch stays undeletable while the audit's ruleset is disabled and
-   the hold carries `update` alone; whether Dependabot accepts
+   the hold carries `update` alone — every re-baseline now disables
+   that ruleset, so whether the hold should carry `deletion` too;
+   whether Dependabot accepts
    `updates: []`; whether a ruleset's own `updated_at` moves with every
    change, its enforcement included; whether
    `branches/<default>/protection` answers an unprotected branch with
@@ -2181,7 +2229,8 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   signed by a current key is neither merged nor revoked — one found
   only on GitHub after the signing clone is lost included — while the
   hold's `updated_at` changed, while the audit's ruleset is off or
-  differs, while `B` is not an ancestor, and while a first-parent step
+  differs, while `B` is off the fresh tip's first-parent line (an
+  ancestor that is not on it included), and while a first-parent step
   since `B` is not an owner merge (S8); `hold open` refused while a
   window is open, with the hold inactive, without a release record,
   and when the audit's or the approval ruleset's `updated_at` differs
@@ -2204,7 +2253,21 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   binding; a root merged other than under an owner merge — neither
   merged nor revoked; a rotated key added back by an agent's pull
   request — its approval refused; `.github` planted as a file — removed
-  by adoption's clean-up;
+  by adoption's clean-up; a commit with a PGP signature in `gpgsig`
+  and a header claiming owner content, its key in the owner's keyring —
+  refused, by the recipe and by CI; `release` of a re-adoption window on
+  a tip still `B`, and with the audit's ruleset disabled — refused; S9
+  content built before `hold rebaseline` merged as a window's first
+  merge — refused for want of the adoption mark; content built on a tip
+  `B` does not reach through owner merges — refused; re-adoption's
+  `pin` or `scope-audit.yml` differing from the release record's tip —
+  refused; an agent's `Waypost-Owner-Revokes` merged in a re-baselined
+  span — revoking nothing; both owner keys removed in a span — restored
+  by re-adoption when named; break-glass opened from an adoption window
+  — keeping its flag and key, closed only on a successful run; the
+  span's decision asked after the paths are shown, its hash in the
+  release record; a tag ruleset changed between windows — `hold open`
+  refused; a clone moved with its `refs/waypost/*` — no re-adoption;
   the audit removed whole and `release` taking the form without the
   check after it; a run killed after a push — its content found and its
   pull request opened by the next run — and after a PUT — its merge
@@ -3340,7 +3403,27 @@ runbook.
   SSH signatures only; the clean-up of `.github` and
   `.github/workflows` when not trees, Dependabot names printed;
   `rebaseline` and `unlock` in What changes.
-- A fiftieth critic pass on the invariants, and then on the
+- Pass fifty (revision 49): re-baseline as re-adoption held as the
+  level of the fix. But `verify-commit` under `gpg.format=ssh` still
+  hands a PGP signature to `gpg` (checked on git 2.54), so an App's
+  web-flow-signed commit could pass as owner content; `hold release`
+  could not tell that a re-adoption happened — an unmoved tip, a
+  disabled ruleset and ordinary S9 content all closed the window, so
+  the agent's `allowed_signers` survived a re-baseline; re-adoption's
+  values had no trusted source; chains were counted, and rotated keys
+  derived, through the broken span the agent wrote; break-glass lost an
+  adoption window's flag; the owner's one decision was taken before
+  seeing the span; the tag ruleset was outside continuity; a moved
+  clone forced a re-adoption. Folded in: the SSH armour check and
+  `gpg.openpgp.program`/`gpg.x509.program` set to `false`, in the recipe
+  and CI; adoption content with its own signed mark, required of an
+  adoption window's first merge; release never on a disabled ruleset
+  nor on an unmoved re-adoption; `pin` and `scope-audit.yml` from the
+  release record's tip; re-baselined spans excluded from merged,
+  revoked and rotated; adoption keys kept in the release record; the
+  flag kept through break-glass; the span shown before `[y/N]`; the tag
+  ruleset's `updated_at`; a clone moved with its refs.
+- A fifty-first critic pass on the invariants, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
