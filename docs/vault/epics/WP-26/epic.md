@@ -20,7 +20,7 @@ reviewed_at: null
 | **Status** | planned |
 | **Priority** | p2 |
 | **Created** | 2026-12-01 |
-| **Updated** | 2026-12-01 |
+| **Updated** | 2026-12-02 |
 
 ---
 
@@ -67,7 +67,7 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 - [ ] `package.json` `files` without `docs/vault` and `docs/.waypost`.
 - [ ] Adopted in this repository: everything the ADR's "What changes /
       This repository" lists — the agent's private App on this
-      repository only, every App's user authorization off, the tag,
+      repository only, every App registered as its precondition 1 says, the tag,
       approval and hold rulesets (the hold with `update` alone and the
       owner's user in `pull_request` bypass), the audit's ruleset with
       force pushes and deletion blocked, the repository allowing merge
@@ -76,7 +76,8 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       every action pinned by SHA — and the adoption
       commit merged under the hold through the merge form, the check
       required, and the hold disabled only after the first owner pull
-      request's first parent is checked by `hold release`, the times the hold was made
+      request's first parent is checked by `hold release`, which closes the
+      recipe's window, the times the hold was made
       active and disabled recorded in an ops note.
 - [ ] A critic pass on the implementation's code and runbook results.
 
