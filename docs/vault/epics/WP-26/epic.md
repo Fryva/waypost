@@ -5,7 +5,7 @@ title: "Scope and protected zones"
 status: planned
 priority: p2
 created: 2026-12-01
-updated: 2026-12-02
+updated: 2026-12-03
 external_refs: {}
 tags: []
 code_refs: []
@@ -20,7 +20,7 @@ reviewed_at: null
 | **Status** | planned |
 | **Priority** | p2 |
 | **Created** | 2026-12-01 |
-| **Updated** | 2026-12-02 |
+| **Updated** | 2026-12-03 |
 
 ---
 
@@ -77,7 +77,7 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       commit merged under the hold through the merge form, the check
       required, and the hold disabled only after the first owner pull
       request's first parent is checked by `hold release`, which closes the
-      recipe's window, the times the hold was made
+      recipe's window (break-glass's `--accept` the only other way out), the times the hold was made
       active and disabled recorded in an ops note.
 - [ ] A critic pass on the implementation's code and runbook results.
 
@@ -100,4 +100,4 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 
 ---
 
-*Last updated: 2026-12-02*
+*Last updated: 2026-12-03*
