@@ -38,7 +38,8 @@ have read.
 Break-glass and recovery from a broken window are split into the ADR
 "Scope audit recovery: break-glass, and re-adoption when the hold's
 record breaks" (proposed), decided after a live run on a throwaway
-repository; until then a broken window fails closed. The ADR stays
+repository and before adoption in this repository; until then a broken
+state fails closed. The ADR stays
 `proposed` until its implementation story — the audit
 workflow (invariants R1–R6) and the signing recipes (S1–S12) as code, a
 test per invariant and the live runbook on macOS, Linux and the Windows
@@ -66,6 +67,8 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 - [ ] Every item of the ADR's Acceptance holds, invariants R1–R6 and
       S1–S12 each by a test named by its number.
 - [ ] The live runbook passes on macOS, Linux and the Windows VM.
+- [ ] The recovery ADR decided after its live run on a throwaway
+      repository, before adoption in this repository.
 - [ ] Open question 2 answered on a throwaway repository; open
       questions 3 and 4 settled.
 - [ ] `package.json` `files` without `docs/vault` and `docs/.waypost`.
@@ -74,7 +77,7 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       repository only, every App registered as its precondition 1 says, the tag,
       approval and hold rulesets (the hold with `update` and `deletion` and the
       owner's user in `pull_request` bypass), the audit's ruleset with
-      force pushes and deletion blocked, the repository allowing merge
+      a pull request required and force pushes and deletion blocked, the repository allowing merge
       commits and no rebase merges, no classic protection rule on the
       default, deputies within the allow-list,
       coding agents on GitHub and code scanning's default setup off,

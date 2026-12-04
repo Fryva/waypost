@@ -12,7 +12,8 @@ superseded_by: null
 review_status: pending
 reviewed_at: null
 drafted_by: {"harness":"claude","provider":null,"date":"2026-12-04"}
-related: "A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed; this ADR's parent)"
+related: "A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed; this ADR's parent, amended here)"
+code_refs: ["scripts/audit (planned)"]
 guards: []
 ---
 
@@ -20,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04); not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised once after critic pass 52; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -29,25 +30,29 @@ guards: []
 
 ## Context
 
-The ADR "A story's scope and protected zones: a reminder at every entry,
-a refusal at commit" (the *scope ADR*) makes a required CI check refuse
+The ADR [A story's scope and protected zones: a reminder at every entry,
+a refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
+(the *scope ADR*) makes a required CI check refuse
 zone changes without a basis, and lets the owner add their own content
 and approvals from a signing clone under a **hold ruleset** that keeps
 everyone but the owner off the default branch while a **window** is open
 (its S6, S8 and S9). Its healthy path is closed: `hold open`, owner
 merges through the merge form, `hold release` checking that every
-first-parent step since the window's `B` is an owner merge, and
-`hold abandon` for a first adoption that protected nothing yet.
+first-parent step since the window's `B` is kept (an owner merge, or
+in an S9 window a merge on a green check under the audit's unchanged
+ruleset), and `hold abandon` before the first adoption merge.
 
-Everything else is a **broken window** there — the audit cannot run or
-pass (a pin whose `W` is no longer served, a broken render), a step since
-`B` that is not an owner merge (the hold failed, or was switched off
-mid-window), `B` off the tip's first-parent line (a force push while the
-audit's ruleset was off), a ruleset's `updated_at` changed since the
-window or the release record, no release record (a clone lost or set up
-after adoption), every owner key lost. The scope ADR fails closed on all
-of them: the recipe refuses, the hold stays active, and the way out is
-this ADR.
+Everything else is a **broken state** there (its §3), of two kinds.
+GitHub's: the audit cannot run or pass (a pin whose `W` is no longer
+served, a broken render), so the required check stops every merge.
+The recipe's: a step since `B` that is not kept, `B` or the release
+record's tip off the tip's first-parent line, a ruleset's `updated_at`
+changed since the window or the release record, no release record (a
+clone lost or set up after adoption), every owner key lost. The scope
+ADR fails closed on both: the owner's forms refuse — no S9 content, no
+approval — and the way out is this ADR. The agent cannot cause either;
+the owner can (a web merge in an adoption window, a ruleset switched
+off and on, a lost clone or keys), and so can a GitHub-side failure.
 
 Revisions 44–50 of the scope ADR carried break-glass and re-baseline
 inside it. Critic passes 47–51 found a new way to lose state in each:
@@ -63,8 +68,29 @@ decided after a live run on a throwaway repository.
 ## Decision
 
 Not taken yet. This section holds revision 50's design as the starting
-point, with what critic pass 51 found still open. Nothing here is
-implemented before this ADR is `accepted`.
+point, with what critic passes 51 and 52 found still open. Nothing here
+is implemented before this ADR is `accepted`. In Waypost it is decided
+— accepted or rejected — after its live run and before the scope audit
+is adopted in Waypost's own repository (epic WP-26).
+
+### What it amends in the scope ADR
+
+- **S6**: a form of the audit's ruleset read `disabled` with exactly the
+  rules S6 requires, taken by the merge form under `--break-glass` and
+  by `hold open --break-glass`; the scope ADR now says no form takes
+  the ruleset disabled.
+- **S8**: the window's states (break-glass, and an adoption window
+  flagged re-adoption with its key), the forms `hold open
+  --break-glass <note>`, `hold rebaseline [--key <fp>] [--from <id>]`
+  and the merge form's `--break-glass <note>` (the window's note
+  required), and the release record's re-adoption merges with their
+  keys and the span decisions with their notes' hashes; the scope ADR
+  now says every state but its own is broken.
+- **S9**: re-adoption's clean-up — whatever stands at
+  `.github/waypost` and the Dependabot names cleared, every workflow
+  file of the new tree read whole through `LC_ALL=C cat -vet` against
+  precondition 4's checklist — and the restoring of a key a broken span
+  removed when the owner names it.
 
 ### Starting point (scope ADR revision 50)
 
@@ -101,6 +127,35 @@ implemented before this ADR is `accepted`.
   last owner merge has a successful run. A decision against the span is
   owner content merged in the same window. Re-baselined spans are
   recorded and left out of the chain and rotated-key accounting.
+  Induction restarts from the re-adoption merge.
+- **Details revision 50 fixed**: break-glass in an adoption window only
+  marks the window (nothing is required yet), keeping its flag and key;
+  `hold rebaseline` checks the hold and the audit's ruleset as they are
+  now, compares no recorded `updated_at` and closes any open window; a
+  re-adoption window never closes on a tip still `B` nor with the
+  audit's ruleset disabled; its first merge must be adoption content.
+- **Revision 50's Acceptance items for recovery**, carried here as the
+  test list to revise: `hold rebaseline` after the hold failed or was
+  switched off and on mid-window, a forgotten `release` with agent
+  merges, a force push past `B`, a clone set up after adoption, and
+  every key lost with `--key` — each opening a re-adoption window that
+  `release` closes, the span's `.github/waypost` and Dependabot names
+  gone and its workflow files read whole, a merge whose tree differs
+  from its green second parent changing nothing; `hold open
+  --break-glass` in adoption's window after the check was made
+  required — accepted; `release` of a re-adoption window on a tip
+  still `B` or with the ruleset disabled — refused; S9 content built
+  before `hold rebaseline` as the window's first merge — refused;
+  re-adoption's `pin` or `scope-audit.yml` differing from the release
+  record's tip — refused; both owner keys removed in a span — restored
+  when named; break-glass from an adoption window — keeping its flag
+  and key, closed only on a successful run; the span's decision asked
+  after the paths are shown, its hash in the record; a break-glass
+  merge with another note — refused. Runbook: break-glass under the
+  hold with its ops note, the agent's merge in its window refused and
+  the owner's through the merge form with `--break-glass`; every key
+  lost, a new `allowed_signers` merged by re-adoption with `--key` and
+  the next approval green.
 
 ### Open after critic pass 51
 
@@ -138,6 +193,33 @@ implemented before this ADR is `accepted`.
 6. **Keys a broken span removed.** Re-adoption may restore an owner key
    the agent removed, but only one the owner names, and never one the
    recipe recorded as rotated.
+7. **The span's own line** (critic pass 52). The scope ADR now relies on
+   its audit ruleset's pull request rule to keep every push — a
+   fast-forward to a merge whose first parent is an older `X` included —
+   off the default. A broken span may have run without that rule, so
+   `rev-list --first-parent` over it can be rewritten as the agent
+   chose; a span must be defined without trusting its own first-parent
+   line.
+8. **Approvals signed in a broken state.** The scope ADR stops the
+   approval form once the release record disagrees with the live
+   rulesets; approvals signed before that was noticed, on a review a
+   changed pin rendered, survive any recovery that keeps the key.
+9. **States with no window.** A ruleset changed between windows, or a
+   lost clone, breaks nothing the agent can use; whether recovery needs
+   the hold at all there, or only a new release record after the owner
+   reads what changed, is open.
+10. **GitHub's kind.** A pin whose `W` is gone stops every merge, the
+   pin upgrade that would fix it included; recovery code itself can
+   reach a frozen repository only as such an upgrade. Break-glass, or
+   the audit's ruleset disabled outside the recipe, is the only way;
+   this ADR must say which and how it is recorded.
+11. **Tags and approval branches** created while their rulesets were
+   off, and what the owner deletes and checks before any window closes.
+
+The alternative "remove the audit and adopt anew" is not available
+inside the scope ADR in a broken state either: removing the audit is S9
+content, which needs `hold open`; it is itself a decision outside the
+recipe.
 
 ### To be shown live before acceptance
 
@@ -146,8 +228,14 @@ On a throwaway repository, with the scope ADR's recipe: a forgotten
 force push past `B`, a lost clone, every key lost, the audit's,
 approval and tag rulesets disabled and re-enabled mid-window, a pin
 whose `W` is no longer served, and the audit removed whole then
-adopted again. Each must end in a closed window whose next owner pull
-request is green, with the span's decision recorded.
+adopted again; also the owner's merge in the web interface mid-window,
+a hold switched off and on with no agent merge, a red first run after
+the adoption merge, a broken state with no window open, tags and
+approval branches created while their rulesets were off, an agent's
+fast-forward push tried while the audit's ruleset lacks its pull
+request rule, and the recovery code landing in a frozen repository.
+Each must end in a closed window whose next owner pull request is
+green, with the span's decision recorded.
 
 ## Rationale
 
@@ -184,10 +272,10 @@ against in the live run.
 - The scope ADR's healthy path and its tests stand on their own.
 
 **Negative / trade-offs**:
-- Until this ADR is accepted, a broken window freezes the default
-  branch; the owner's only way forward is a decision outside the
-  recipe, recorded in an ops note and outside the scope ADR's
-  guarantee.
+- Until this ADR is accepted, a broken state stops every owner form of
+  the scope ADR's recipe for good (and GitHub's kind every merge); the
+  owner's only way forward is a decision outside the recipe, recorded
+  in an ops note and outside the scope ADR's guarantee.
 
 **What changes in code / process**:
 - `hold open --break-glass`, `hold rebaseline` and the merge form's
@@ -195,9 +283,10 @@ against in the live run.
 
 ## References
 
-- A story's scope and protected zones: a reminder at every entry, a
-  refusal at commit — revision 50 (`a41dd44`) for the starting point,
-  critic pass 51 for the open items.
+- [A story's scope and protected zones: a reminder at every entry, a
+  refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
+  — revision 50 (`a41dd44`) for the starting point, critic passes 51
+  and 52 for the open items.
 
 ---
 
