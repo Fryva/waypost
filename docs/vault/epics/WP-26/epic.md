@@ -5,7 +5,7 @@ title: "Scope and protected zones"
 status: planned
 priority: p2
 created: 2026-12-01
-updated: 2026-12-03
+updated: 2026-12-04
 external_refs: {}
 tags: []
 code_refs: []
@@ -20,7 +20,7 @@ reviewed_at: null
 | **Status** | planned |
 | **Priority** | p2 |
 | **Created** | 2026-12-01 |
-| **Updated** | 2026-12-03 |
+| **Updated** | 2026-12-04 |
 
 ---
 
@@ -35,7 +35,11 @@ have read.
 
 ## Context
 
-The ADR stays `proposed` until its implementation story — the audit
+Break-glass and recovery from a broken window are split into the ADR
+"Scope audit recovery: break-glass, and re-adoption when the hold's
+record breaks" (proposed), decided after a live run on a throwaway
+repository; until then a broken window fails closed. The ADR stays
+`proposed` until its implementation story — the audit
 workflow (invariants R1–R6) and the signing recipes (S1–S12) as code, a
 test per invariant and the live runbook on macOS, Linux and the Windows
 VM — is done, its open question 2 is answered on a throwaway
@@ -68,7 +72,7 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 - [ ] Adopted in this repository: everything the ADR's "What changes /
       This repository" lists — the agent's private App on this
       repository only, every App registered as its precondition 1 says, the tag,
-      approval and hold rulesets (the hold with `update` alone and the
+      approval and hold rulesets (the hold with `update` and `deletion` and the
       owner's user in `pull_request` bypass), the audit's ruleset with
       force pushes and deletion blocked, the repository allowing merge
       commits and no rebase merges, no classic protection rule on the
@@ -77,8 +81,8 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       every action pinned by SHA — and the adoption
       commit merged under the hold through the merge form, the check
       required, and the hold disabled only after the first owner pull
-      request's first parent is checked by `hold release`, which closes the
-      recipe's window (after `hold rebaseline`'s re-adoption when the hold did not keep it), the times the hold was made
+      request is merged on the adoption merge and `hold release` closes
+      the recipe's window, the times the hold was made
       active and disabled recorded in an ops note.
 - [ ] A critic pass on the implementation's code and runbook results.
 
@@ -98,7 +102,10 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](../../adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   (ADR, proposed)
+- [Scope audit recovery: break-glass, and re-adoption when the hold's
+  record breaks](../../adr/scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks.md)
+  (ADR, proposed; split out at the scope ADR's revision 51)
 
 ---
 
-*Last updated: 2026-12-03*
+*Last updated: 2026-12-04*
