@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `waypost doctor --memory` reports a lost Memory index (ADR "Project Memory at scale: pointers grouped in one index, volume reduced by the owner", accepted): `memory-index-lost`, an `issue` (exit 1), for `MEMORY.md` absent beside at least 10 topics, fewer than 10 % of at least 10 topics pointed, or — when the Memory directory is itself a git work tree — at least 5 fewer pointers than `MEMORY.md` at its `HEAD` or `HEAD`'s `Format:` line gone. `HEAD` is only read (`git --no-optional-locks show`); any git failure is silent. In a live run an OpenCode session had replaced a 294-pointer index with a 321-byte one and doctor exited 0. More than half of the topics with no pointer is now a `warn`; a part `<name>--NN-*.md` counts as pointed when `<name>.md` is pointed and links it within its first 20 000 characters; both size findings end with a sentence for the owner.
+
 ### Fixed
 
 - `waypost commit` refuses a path, or an option it does not know, placed before `--` (or with no `--` at all) instead of ignoring it and committing the whole index. PowerShell drops a bare `--` when it calls the npm `.ps1` shim, which turned `waypost commit -m x -- a.md` into a commit of everything another session had staged; the refusal says to quote it, `'--'` (WP-15).
