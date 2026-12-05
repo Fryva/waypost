@@ -395,7 +395,9 @@ and two have body headings at `## ` — both files under 20 000 characters, read
    Memory path. The owner's edits applied on the macOS host the same day: rules 4
    (`stop` text) and 6 (with "and doctor exits 0") in `~/.codex/AGENTS.md` and
    `~/.config/opencode/AGENTS.md`, `autoDreamEnabled: false`, and Fryva's Memory with the
-   header line (without the parts sentence) under git. Guest hosts are not yet set.
+   header line (without the parts sentence) under git. `autoDreamEnabled: false` also set
+   on the Parallels guests that run Claude Code (Debian, Windows 11); Fedora and the second
+   Windows guest have none.
 
 ## References
 
