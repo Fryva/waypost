@@ -2,15 +2,15 @@
 type: adr
 id: "project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner"
 title: "Project Memory at scale: pointers grouped in one index, volume reduced by the owner"
-status: proposed
+status: accepted
 date: 2026-12-04
 authors: ["Ivan Morozov"]
 tags: ["memory", "doctor", "context-spend"]
 external_refs: {"claude-code-memory": "https://code.claude.com/docs/en/memory"}
 supersedes: null
 superseded_by: null
-review_status: pending
-reviewed_at: null
+review_status: reviewed
+reviewed_at: 2026-12-05
 drafted_by: {"harness":"claude","provider":null,"date":"2026-12-04"}
 guards: []
 code_refs: ["scripts/memory.mjs", "tests/memory.test.mjs", "tests/harness.test.mjs", "docs/cli-reference.md", "docs/benchmarks/2026-12-04-memory-live-run/README.md"]
@@ -20,10 +20,10 @@ code_refs: ["scripts/memory.mjs", "tests/memory.test.mjs", "tests/harness.test.m
 
 | Field | Value |
 |---|---|
-| **Status** | proposed |
+| **Status** | accepted (2026-12-05, by the owner) |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
-| **Related** | [project-memory-one-directory-for-every-harness-measured-on-request](./project-memory-one-directory-for-every-harness-measured-on-request.md) (its Decision 1 stands; its Decision 3 is amended by Decisions 3 and 8 here — parts, orphan severity, a finding for `absent` — with an *Amended by* note there when this ADR is accepted), [rule-compliance-is-enforced-where-waypost-has-a-control-point-not-requested-of-the-model](./rule-compliance-is-enforced-where-waypost-has-a-control-point-not-requested-of-the-model.md), [ADR-0005](./0005-harness-registry.md), [ADR-0008](./0008-token-budget.md) |
+| **Related** | [project-memory-one-directory-for-every-harness-measured-on-request](./project-memory-one-directory-for-every-harness-measured-on-request.md) (its Decision 1 stands; its Decision 3 is amended by Decisions 3 and 8 here — parts, orphan severity, a finding for `absent` — with an *Amended by* note there), [rule-compliance-is-enforced-where-waypost-has-a-control-point-not-requested-of-the-model](./rule-compliance-is-enforced-where-waypost-has-a-control-point-not-requested-of-the-model.md), [ADR-0005](./0005-harness-registry.md), [ADR-0008](./0008-token-budget.md) |
 
 ---
 
@@ -355,8 +355,8 @@ byte-identical after a run), `tests/harness.test.mjs` (the budget fixture with a
 finding, the orphan `warn`, and "(create it there)" for `absent` qualified by "when
 doctor exits 0"). The owner's edits: rules 4 and 6 in
 `~/.codex/AGENTS.md` and `~/.config/opencode/AGENTS.md`, `autoDreamEnabled: false`, the
-header line and `git init` in each large Memory. On acceptance: an *Amended by* note in
-the Project Memory ADR at its Decision 3, for Decisions 3 and 8 here.
+header line and `git init` in each large Memory. The Project Memory ADR carries an *Amended
+by* note at its Decision 3, for Decisions 3 and 8 here.
 
 **Fryva**: add the header line and `git init`; until its `check-memory.mjs` knows the
 parts rule (below), the header leaves out the sentence on parts, since that checker
@@ -389,6 +389,13 @@ and two have body headings at `## ` — both files under 20 000 characters, read
    reports `warn`, stops on exit 1; the sentence at 60 characters; counts corrected; the
    `stop` rule scripted as run 3 (cases 2 and 6), then run: 7 of 8 as asked, one
    OpenCode session writing past an exit 1.
+8. Accepted by the owner on 2026-12-05 and implemented in the story "Doctor sees a lost
+   Memory index and reaches parts through their parent" (epic WP-22). Measured: the
+   budget fixture with every finding firing prints 899 characters with a 207-character
+   Memory path. The owner's edits applied on the macOS host the same day: rules 4
+   (`stop` text) and 6 (with "and doctor exits 0") in `~/.codex/AGENTS.md` and
+   `~/.config/opencode/AGENTS.md`, `autoDreamEnabled: false`, and Fryva's Memory with the
+   header line (without the parts sentence) under git. Guest hosts are not yet set.
 
 ## References
 

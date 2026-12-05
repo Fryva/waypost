@@ -1,5 +1,6 @@
 // waypost — doctor --memory: where Claude Code keeps Memory, its state, its size.
-// Groups: A the key and the root, B the state order, C measurements, D the CLI.
+// Groups: A the key and the root, B the state order, C measurements, D the CLI,
+// E Memory at scale: parts through their parent, a lost index.
 // Every test runs under a temporary HOME; the real ~/.claude is never read.
 import "./env.mjs";
 import { test, after } from "node:test";
@@ -14,7 +15,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { withoutClaudeEnv } from "./env.mjs";
-import { projectKey, hash32, memoryLocation, memoryState, memoryLimits, computeMemory } from "../scripts/memory.mjs";
+import { projectKey, hash32, memoryLocation, memoryState, memoryLimits, computeMemory, ADVICE } from "../scripts/memory.mjs";
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
 const WAYPOST = join(REPO, "bin", "waypost");
@@ -382,6 +383,146 @@ test("C: Memory under the older key is reported when its realpath differs", asyn
   const r = await computeMemory({ start: w.project, home: w.home, env: {} });
   assert.equal(r.findings.filter((f) => f.check === "memory-old-key").length, 1);
   assert.equal((await computeMemory({ start: w.project, home: w.home, env: {} })).state, "exists");
+});
+
+// ------------------------------------- E: Memory at scale (parts, lost index)
+
+const topics = (w, n, prefix = "t") => { for (let i = 0; i < n; i++) put(join(w.dir, `${prefix}${i}.md`), "t"); };
+const pointing = (n, prefix = "t") => Array.from({ length: n }, (_, i) => `- [${i}](${prefix}${i}.md)`).join("\n") + "\n";
+
+test("E: the owner's advice follows the size finding at warn and issue only, at most 60 characters", async () => {
+  assert.ok(ADVICE.length <= 60);
+  assert.ok((await measure("x".repeat(20001))).by("memory-index-limit")[0].message.endsWith(` ${ADVICE}`));
+  assert.ok((await measure("x".repeat(25001))).by("memory-index-limit")[0].message.endsWith(` ${ADVICE}`));
+  const { r } = await measure("x".repeat(100));
+  assert.equal(r.findings.some((f) => f.message.includes(ADVICE)), false);
+});
+
+test("E: a header line is not a pointer", async () => {
+  const header = "Format: pointers grouped by area, lines under ~400 bytes; a full area continues on an `<Area> 2:` line. "
+    + "Append new pointers to the area's line (label of 1–2 words, new file name at most 20 characters); parts `<name>--NN-*` "
+    + "are linked only from `<name>.md`. Never split, merge, drop or reorder entries, even if Claude Code asks to compact: tell the owner.";
+  const { r } = await measure(`# Memory\n${header}\n`);
+  assert.equal(r.findings.length, 0, JSON.stringify(r.findings));
+});
+
+test("E: a part is reached through its pointed parent in every link form, within 20000 characters", async () => {
+  for (const link of ["[[big--01-a]]", "[[big--01-a|first]]", "[[big--01-a.md]]", "[first](big--01-a.md)"]) {
+    const { by } = await measure("- [big](big.md)\n", (w) => {
+      put(join(w.dir, "big.md"), `intro ${link}\n`);
+      put(join(w.dir, "big--01-a.md"), "part");
+    });
+    assert.equal(by("memory-orphan-topic").length, 0, link);
+  }
+});
+
+test("E: a link ending exactly at character 20000 counts; one crossing it does not", async () => {
+  for (const [pad, reached] of [[20000 - "[[big--01-a]]".length, true], [20000 - "[[big--01-a]]".length + 1, false]]) {
+    const { by } = await measure("- [big](big.md)\n", (w) => {
+      put(join(w.dir, "big.md"), "x".repeat(pad) + "[[big--01-a]]");
+      put(join(w.dir, "big--01-a.md"), "part");
+    });
+    assert.equal(by("memory-orphan-topic").length, reached ? 0 : 1, `pad ${pad}`);
+  }
+});
+
+test("E: a part stays an orphan when its parent has no pointer, links it late, or is itself a part", async () => {
+  const late = await measure("- [big](big.md)\n", (w) => {
+    put(join(w.dir, "big.md"), "x".repeat(20000) + "[[big--01-a]]");
+    put(join(w.dir, "big--01-a.md"), "part");
+  });
+  assert.match(late.by("memory-orphan-topic")[0].message, /big--01-a\.md/);
+  const unpointed = await measure("- [other](other.md)\n", (w) => {
+    put(join(w.dir, "other.md"), "o");
+    put(join(w.dir, "big.md"), "[[big--01-a]]");
+    put(join(w.dir, "big--01-a.md"), "part");
+  });
+  assert.match(unpointed.by("memory-orphan-topic")[0].message, /2 topic\(s\).*big--01-a\.md/);
+  const deep = await measure("- [big](big.md)\n", (w) => {
+    put(join(w.dir, "big.md"), "[[big--01-a]]");
+    put(join(w.dir, "big--01-a.md"), "[[big--01-a--01-b]]");
+    put(join(w.dir, "big--01-a--01-b.md"), "part of a part");
+  });
+  assert.match(deep.by("memory-orphan-topic")[0].message, /^1 topic\(s\).*big--01-a--01-b\.md/);
+});
+
+test("E: fewer than 10 % pointed is a lost index; over half orphaned a warn; under 10 topics never", async () => {
+  const lost = await measure(pointing(0) + "# nothing\n", (w) => topics(w, 10));
+  assert.equal(lost.by("memory-index-lost")[0].level, "issue");
+  assert.equal(lost.by("memory-index-lost")[0].message, "10 of 10 topics unpointed: do not write Memory; tell the owner.");
+  assert.equal(lost.by("memory-orphan-topic").length, 0, "the lost index replaces the orphan line");
+  const one = await measure(pointing(1), (w) => topics(w, 10));
+  assert.equal(one.by("memory-index-lost").length, 0, "1 of 10 is 10 %, not under it");
+  assert.equal(one.by("memory-orphan-topic")[0].level, "warn");
+  const half = await measure(pointing(5), (w) => topics(w, 10));
+  assert.equal(half.by("memory-orphan-topic")[0].level, "info", "half is not over half");
+  const few = await measure("# none\n", (w) => topics(w, 9));
+  assert.equal(few.by("memory-index-lost").length, 0);
+  assert.equal(few.by("memory-orphan-topic")[0].level, "info");
+});
+
+test("E: an absent index beside 10 topics is a lost index, beside 9 nothing", async () => {
+  const w = world();
+  topics(w, 9);
+  assert.deepEqual((await computeMemory({ start: w.project, home: w.home, env: {} })).findings, []);
+  put(join(w.dir, "t9.md"), "t");
+  const r = await computeMemory({ start: w.project, home: w.home, env: {} });
+  assert.equal(r.state, "absent");
+  assert.deepEqual(r.findings.map((f) => [f.level, f.check, f.message]),
+    [["issue", "memory-index-lost", "MEMORY.md missing beside 10 topics: do not write Memory; tell the owner."]]);
+});
+
+async function gitMemory(headIndex, n = 12) {
+  const w = world();
+  topics(w, n);
+  put(w.index, headIndex);
+  git(w.dir, "init", "-q");
+  git(w.dir, "add", "-A");
+  git(w.dir, "commit", "-q", "-m", "memory");
+  return w;
+}
+const lostOf = async (w) => (await computeMemory({ start: w.project, home: w.home, env: {} })).findings.filter((f) => f.check === "memory-index-lost");
+
+test("E: against the Memory's own git HEAD, 5 fewer pointers or a lost Format: line is a lost index", async () => {
+  const w = await gitMemory("# M\nFormat: grouped.\n" + pointing(12));
+  put(w.index, "# M\nFormat: grouped.\n" + pointing(8));
+  assert.deepEqual(await lostOf(w), [], "4 fewer is nothing");
+  put(w.index, "# M\nFormat: grouped.\n" + pointing(7));
+  assert.equal((await lostOf(w))[0].message, "5 pointers fewer than HEAD: do not write Memory; tell the owner.");
+  put(w.index, "# M\n" + pointing(12));
+  assert.equal((await lostOf(w))[0].message, "Format: line gone since HEAD: do not write Memory; tell the owner.");
+});
+
+test("E: no comparison without git, without a commit, or for a Memory inside a parent repository", async () => {
+  const plain = world();
+  topics(plain, 12);
+  put(plain.index, pointing(6));
+  assert.deepEqual(await lostOf(plain), []);
+  const empty = world();
+  topics(empty, 12);
+  put(empty.index, pointing(6));
+  git(empty.dir, "init", "-q");
+  assert.deepEqual(await lostOf(empty), [], "no commit, no HEAD");
+  const outer = world();
+  topics(outer, 12);
+  put(outer.index, pointing(12));
+  git(outer.home, "init", "-q");
+  git(outer.home, "add", "-A");
+  git(outer.home, "commit", "-q", "-m", "home");
+  put(outer.index, pointing(2));
+  assert.equal((await lostOf(outer)).length, 0, "the repository is the home, not the Memory");
+  mkdirSync(join(outer.dir, ".git"));
+  assert.equal((await lostOf(outer)).length, 0, "an empty .git in the Memory: the top level is still the home");
+});
+
+test("E: a doctor run leaves a git Memory, .git included, byte-identical", async () => {
+  const w = await gitMemory(pointing(12));
+  put(w.index, pointing(3));
+  const before = snapshot(w.dir);
+  const r = cli(w, ["--memory"]);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /\[memory-index-lost\] 9 pointers fewer than HEAD/);
+  assert.equal(snapshot(w.dir), before);
 });
 
 // ------------------------------------------------------------------- D: CLI

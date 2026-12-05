@@ -130,7 +130,12 @@ block Waypost installs elsewhere does not. So `brief` cannot be the channel.
    true, in every state, never `off`. Sources Waypost cannot see — `--settings`,
    `--setting-sources`, session toggles, managed, flag and server-side
    settings — are listed in `docs/cli-reference.md`, not in every output.
-3. **`waypost doctor --memory` runs in any directory, bound or not**, only
+3. *Amended by [Project Memory at scale: pointers grouped in one index, volume reduced by the owner](./project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md)
+   (2026-12-05), its Decisions 3 and 8: a part is reached through its pointed parent; a
+   lost index (`absent` beside topics, under 10 % pointed, a drop against the Memory's own
+   git `HEAD`) is an `issue`, more than half orphaned a `warn`; `absent` means "create it
+   here" only when doctor exits 0.*
+   **`waypost doctor --memory` runs in any directory, bound or not**, only
    its own section, from the project root. Its first line is always one of
    `memory: exists <dir>` (a `MEMORY.md` is there), `memory: absent <dir>`
    (create it here), `memory: overridden — <source>` or

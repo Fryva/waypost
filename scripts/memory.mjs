@@ -11,11 +11,20 @@
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, normalize, resolve, sep } from "node:path";
 import { homedir } from "node:os";
+import { spawnSync } from "node:child_process";
 
 const KEY_MAX = 200;
 const INDEX_WARN_SHARE = 0.8;      // Claude Code's own after-write threshold
 const TOPIC_BIG = 50000;           // characters: due to be split
 const TOPIC_BY_SECTION = 20000;    // characters: read by section (the owner's rule)
+// The ADR "Project Memory at scale": the owner's advice on the size finding, the
+// share of pointed topics below which the index counts as lost, and the drop
+// against the Memory's own git HEAD that counts as a lost part of it.
+export const ADVICE = "Owner only: group pointers under a Format: line, prune.";
+const LOST_MIN_TOPICS = 10;
+const LOST_POINTED_SHARE = 0.1;
+const LOST_HEAD_DROP = 5;
+const PART = /^(.+)--\d\d-.*\.md$/;
 const SETTINGS_ENV = "CLAUDE_CODE_DISABLE_AUTO_MEMORY";
 const PROCESS_FLAGS = ["CLAUDE_CODE_SIMPLE", "CLAUDE_CODE_SAFE_MODE", "CLAUDE_CODE_REMOTE"];
 const MOVERS = ["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_PROJECT_DIR_NAME", "CLAUDE_COWORK_MEMORY_PATH_OVERRIDE", "CLAUDE_CODE_REMOTE_MEMORY_DIR"];
@@ -243,30 +252,13 @@ export function measureMemory(dir, limits) {
     findings.push(finding("info", "memory-limits", `limits unknown: ${limits.unknown}; index is ${chars} characters, ${lines} lines.`));
   } else if (chars > limits.chars || lines > limits.lines) {
     findings.push(finding("issue", "memory-index-limit",
-      `MEMORY.md is ${chars} characters, ${lines} lines; Claude Code loads at most ${limits.chars} characters and ${limits.lines} lines and cuts the rest.`, indexPath));
+      `MEMORY.md is ${chars} characters, ${lines} lines; Claude Code loads at most ${limits.chars} characters and ${limits.lines} lines and cuts the rest. ${ADVICE}`, indexPath));
   } else if (chars > limits.chars * INDEX_WARN_SHARE || lines > limits.lines * INDEX_WARN_SHARE) {
     findings.push(finding("warn", "memory-index-limit",
-      `MEMORY.md is ${chars} characters, ${lines} lines: over 80% of Claude Code's limit (${limits.chars} characters, ${limits.lines} lines).`, indexPath));
+      `MEMORY.md is ${chars} characters, ${lines} lines: over 80% of Claude Code's limit (${limits.chars} characters, ${limits.lines} lines). ${ADVICE}`, indexPath));
   }
 
-  // pointers: relative markdown links, one line at a time
-  const rawLines = raw.split("\n");
-  const pointed = new Set();
-  const dead = [];
-  const pointerLines = [];
-  rawLines.forEach((line, i) => {
-    let has = false;
-    for (const m of line.matchAll(LINK)) {
-      let t = m[1];
-      if (isUrl(t) || isAbsolute(t)) continue;
-      try { t = decodeURIComponent(t); } catch { /* keep as written */ }
-      has = true;
-      const target = resolve(dir, t);
-      pointed.add(target);
-      if (!existsSync(target) && !dead.includes(t)) dead.push(t);
-    }
-    if (has) pointerLines.push({ n: i + 1, len: line.replace(/\r$/, "").length });
-  });
+  const { pointed, dead, pointerLines } = pointersOf(raw, dir);
   if (dead.length) {
     findings.push(finding("issue", "memory-dead-pointer",
       `${dead.length} pointer(s) to missing topic files: ${dead.slice(0, 5).join(", ")}${dead.length > 5 ? `, … (${dead.length - 5} more)` : ""}.`, indexPath));
@@ -293,12 +285,90 @@ export function measureMemory(dir, limits) {
     const top = pointerLines.slice().sort((a, b) => b.len - a.len).slice(0, 3);
     findings.push(finding("info", "memory-long-lines", `longest pointer lines: ${top.map((l) => `line ${l.n} (${l.len} chars)`).join(", ")}.`));
   }
-  const orphans = names.filter((n) => !pointed.has(join(dir, n)));
-  if (orphans.length) {
-    findings.push(finding("info", "memory-orphan-topic",
+  const reached = withParts(pointed, names, dir);
+  const orphans = names.filter((n) => !reached.has(join(dir, n)));
+  const lost = lostAgainstHead(raw, reached.size, names, dir)
+    || (names.length >= LOST_MIN_TOPICS && names.length - orphans.length < names.length * LOST_POINTED_SHARE
+      ? `${orphans.length} of ${names.length} topics unpointed` : null);
+  if (lost) {
+    findings.push(finding("issue", "memory-index-lost", lostMessage(lost), indexPath));
+  } else if (orphans.length) {
+    const most = names.length >= LOST_MIN_TOPICS && orphans.length * 2 > names.length;
+    findings.push(finding(most ? "warn" : "info", "memory-orphan-topic",
       `${orphans.length} topic(s) with no pointer in MEMORY.md: ${orphans.slice(0, 5).join(", ")}${orphans.length > 5 ? ", …" : ""}.`));
   }
   return findings;
+}
+
+const lostMessage = (what) => `${what}: do not write Memory; tell the owner.`;
+
+// Relative markdown links in an index text, one line at a time.
+function pointersOf(raw, dir) {
+  const pointed = new Set();
+  const dead = [];
+  const pointerLines = [];
+  raw.split("\n").forEach((line, i) => {
+    let has = false;
+    for (const m of line.matchAll(LINK)) {
+      let t = m[1];
+      if (isUrl(t) || isAbsolute(t)) continue;
+      try { t = decodeURIComponent(t); } catch { /* keep as written */ }
+      has = true;
+      const target = resolve(dir, t);
+      pointed.add(target);
+      if (!existsSync(target) && !dead.includes(t)) dead.push(t);
+    }
+    if (has) pointerLines.push({ n: i + 1, len: line.replace(/\r$/, "").length });
+  });
+  return { pointed, dead, pointerLines };
+}
+
+// A part `<name>--NN-*.md` is reached when `<name>.md` is pointed from the
+// index itself and links it within the first TOPIC_BY_SECTION characters, as
+// [[stem]], [[stem|…]], [[stem.md]] or ](stem.md). One level only.
+function withParts(pointed, names, dir) {
+  const reached = new Set(pointed);
+  const heads = new Map();
+  for (const n of names) {
+    const m = PART.exec(n);
+    if (!m || reached.has(join(dir, n))) continue;
+    const parent = join(dir, `${m[1]}.md`);
+    if (!pointed.has(parent)) continue;
+    if (!heads.has(parent)) heads.set(parent, (readTextOrNull(parent) || "").slice(0, TOPIC_BY_SECTION));
+    const head = heads.get(parent);
+    const stem = n.slice(0, -3);
+    if (head.includes(`[[${stem}]]`) || head.includes(`[[${stem}|`) || head.includes(`[[${n}]]`) || head.includes(`](${n})`)) {
+      reached.add(join(dir, n));
+    }
+  }
+  return reached;
+}
+
+const FORMAT_LINE = /^Format:/m;
+
+// The Memory directory's own git HEAD, read and never written: only when the
+// directory is itself the top of a work tree, without optional locks, and
+// silent on any failure. Returns what was lost against it, or null.
+function lostAgainstHead(raw, reachedNow, names, dir) {
+  if (!existsSync(join(dir, ".git"))) return null;
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
+  const git = (args) => {
+    try {
+      const r = spawnSync("git", ["--no-optional-locks", ...args], {
+        cwd: dir, encoding: "utf8", timeout: 5000, maxBuffer: 16 * 1024 * 1024,
+        stdio: ["ignore", "pipe", "ignore"], env: { ...env, GIT_OPTIONAL_LOCKS: "0" },
+      });
+      return r.status === 0 && typeof r.stdout === "string" ? r.stdout : null;
+    } catch { return null; }
+  };
+  const top = git(["rev-parse", "--show-toplevel"]);
+  if (!top || real(top.trim()) !== real(dir)) return null;
+  const head = git(["show", "HEAD:MEMORY.md"]);
+  if (head === null) return null;
+  const before = withParts(pointersOf(head, dir).pointed, names, dir).size;
+  if (before - reachedNow >= LOST_HEAD_DROP) return `${before - reachedNow} pointers fewer than HEAD`;
+  if (FORMAT_LINE.test(head) && !FORMAT_LINE.test(raw)) return "Format: line gone since HEAD";
+  return null;
 }
 
 // ---- the command ---------------------------------------------------------
@@ -313,6 +383,13 @@ export async function computeMemory({ start, home = homedir(), env = process.env
     return { state: st.state, dir: null, source: st.source, findings };
   }
   const dir = st.loc.dir;
+  if (st.state === "absent") {
+    let topics = 0;
+    try { topics = readdirSync(dir).filter((n) => n.endsWith(".md") && n !== "MEMORY.md").length; } catch { /* no directory */ }
+    if (topics >= LOST_MIN_TOPICS) {
+      findings.push(finding("issue", "memory-index-lost", lostMessage(`MEMORY.md missing beside ${topics} topics`)));
+    }
+  }
   if (st.state === "exists") {
     try { findings.push(...measureMemory(dir, await memoryLimits())); }
     catch (e) { findings.push(finding("info", "memory-read", `MEMORY.md could not be read: ${String(e && e.message || e).split("\n")[0]}`)); }

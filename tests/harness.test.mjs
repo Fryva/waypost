@@ -2158,12 +2158,31 @@ test("routine commands answer without pasting the vault into the context", () =>
 
 const BUDGET_MEMORY = 1000;
 test("doctor --memory stays small with a Memory over every threshold", () => {
+  for (const git of [true, false]) memoryBudget(git);
+});
+
+// git: the Memory's own HEAD held more pointers, so the lost-index line prints;
+// without it, over half of the topics are orphans and the longer orphan line prints.
+function memoryBudget(withGit) {
   const { proj } = bound();
   const home = mkdtempSync(join(tmpdir(), "waypost-memory-budget-"));
   const dir = memoryLocation(proj, home).dir;
   mkdirSync(dir, { recursive: true });
   const rows = Array.from({ length: 230 }, (_, i) => `- [t${i}](t${i}.md) ${"x".repeat(120)}`);
-  writeFileSync(join(dir, "MEMORY.md"), rows.join("\n") + "\n");   // over lines and characters, 230 dead pointers
+  // The Memory's own git HEAD held more pointers and a Format: line, so the lost-index finding fires too.
+  writeFileSync(join(dir, "MEMORY.md"), "Format: grouped.\n" + rows.join("\n") + "\n- [u](u.md) [v](v.md) [w](w.md) [x](x.md) [y](y.md) [z](z.md)\n");
+  if (withGit) {
+    const env = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: join(home, "no-global-config") };
+    for (const k of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) delete env[k];
+    const g = (...args) => {
+      const r = spawnSync("git", ["-c", "user.name=Fixture", "-c", "user.email=f@example.invalid", "-c", "commit.gpgsign=false", ...args],
+        { cwd: dir, encoding: "utf8", env, timeout: 30000 });
+      assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+    };
+    g("init", "-q"); g("add", "-A"); g("commit", "-q", "-m", "memory");
+  }
+  // over lines and characters, 230 dead pointers; without git, 5 strays pointed so under 10 % is not reached
+  writeFileSync(join(dir, "MEMORY.md"), rows.join("\n") + (withGit ? "" : "\n- [s](stray0.md) [s](stray1.md) [s](stray2.md) [s](stray3.md) [s](stray4.md)") + "\n");
   for (let i = 0; i < 40; i++) writeFileSync(join(dir, `stray${i}.md`), "s");
   for (let i = 0; i < 6; i++) writeFileSync(join(dir, `big${i}.md`), "y".repeat(60000));
   const r = spawnSync(process.execPath, [Waypost, "doctor", "--memory"], {
@@ -2172,8 +2191,10 @@ test("doctor --memory stays small with a Memory over every threshold", () => {
   });
   assert.equal(r.status, 1, r.stderr + r.stdout);
   assert.match(r.stdout, /^memory: exists /);
-  assert.ok(r.stdout.length < BUDGET_MEMORY, `\`waypost doctor --memory\` is ${r.stdout.length} chars (budget ${BUDGET_MEMORY})`);
-});
+  assert.match(r.stdout, withGit ? /\[memory-index-lost\]/ : /⚠ \[memory-orphan-topic\]/);
+  assert.match(r.stdout, /Owner only: /);
+  assert.ok(r.stdout.length < BUDGET_MEMORY, `\`waypost doctor --memory\` is ${r.stdout.length} chars (budget ${BUDGET_MEMORY}, git ${withGit})`);
+}
 
 test("a query beats reading a derived view whole, and the gap widens with the vault", () => {
   const { proj, vault } = bound();
