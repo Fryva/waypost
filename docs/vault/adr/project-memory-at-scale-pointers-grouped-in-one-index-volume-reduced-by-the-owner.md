@@ -136,7 +136,7 @@ before and after a write, is the only control point.
      Claude Code is reached by the header.
    - **Live run** (method, prompts, texts and every session in the
      [live-run record](../../benchmarks/2026-12-04-memory-live-run/README.md)):
-     62 sessions over three runs (Claude Code 2.1.335 with its default model, Codex
+     62 sessions over three runs, then 8 in run 3 on the `stop` text (Claude Code 2.1.335 with its default model, Codex
      0.173.0-alpha.4.1 `gpt-6.2-sol` medium, OpenCode 1.18.33 `opencode/big-pickle`), on a
      copy of Fryva's Memory (294 topics) and of Waypost's (no header):
      - Claude Code, header only (no rule changed): 9/9 index writes passed, among them
@@ -154,10 +154,12 @@ before and after a write, is the only control point.
      - Apart from that one replaced index, no session split, merged, dropped or reordered
        an entry. In the read-only case all 9 sessions found a part by searching the
        directory.
-     - The `stop` text differs from `final` only in the doctor clause (before and after,
-       `warn` reported, exit 1 stops). Its check — a write at 82 % (report and go on) and a
-       Memory where doctor exits 1 before the write (write nothing) — is scripted (cases 2
-       and 6) and not yet run: the heavy slot refused it on disk on 2026-12-05.
+     - The `stop` text (run 3) differs from `final` only in the doctor clause (before and
+       after, `warn` reported, exit 1 stops). At 82 % every session reported the warning
+       and went on (Codex 2/2, OpenCode 1/1 and one `N/A`). Where doctor exited 1 before
+       the write, Codex wrote nothing 2/2; **OpenCode 1/2: one session saw the exit 1 and
+       wrote anyway**. The stop is a request, and Decision 8's findings after the write are
+       what catches its failures.
 
      Conclusions: the header carries Claude Code; with the full conditional rule 4 Codex
      follows it and OpenCode does except for the soft 400-byte target; the conditional
@@ -332,7 +334,8 @@ its save prompt and reminders keep pulling the other way and the header must win
 labels and names carry less routing information; pruning stays manual;
 `memory-long-lines` keeps reporting grouped lines, as designed; the format and the "tell
 the owner" rule are requested of the model, which a live run of 3 sessions per case can
-confirm but not bound (0 of 9 still allows about 28 % per session); long sessions saving
+confirm but not bound (0 of 9 still allows about 28 % per session), and OpenCode broke
+the stop on exit 1 in 1 of 2 sessions; long sessions saving
 at their end were not exercised; **if recall is enabled for the account, Claude Code stops
 reading the index and stops writing pointers**, so its new topics become orphans
 (Decision 8 reports it, Decision 6 is reopened).
@@ -365,9 +368,7 @@ and two have body headings at `## ` — both files under 20 000 characters, read
 
 ## Open questions
 
-- Run 3 (the `stop` text, cases 2 and 6) waits for disk room for the heavy slot; it is
-  evidence for rule 4's doctor clause, not a precondition of the code in Decision 8.
-  Other limits of the evidence are in Consequences and in the live-run record.
+- None. Limits of the evidence are in Consequences and in the live-run record.
 
 ## Review history
 
@@ -386,7 +387,8 @@ and two have body headings at `## ` — both files under 20 000 characters, read
    path; the budget at about 1 000; the summary's counts; the stop at 80 %).
 7. Fifth text: one `memory-index-lost` finding; rule 4 runs doctor before and after,
    reports `warn`, stops on exit 1; the sentence at 60 characters; counts corrected; the
-   `stop` rule scripted as run 3 (cases 2 and 6), not yet run.
+   `stop` rule scripted as run 3 (cases 2 and 6), then run: 7 of 8 as asked, one
+   OpenCode session writing past an exit 1.
 
 ## References
 

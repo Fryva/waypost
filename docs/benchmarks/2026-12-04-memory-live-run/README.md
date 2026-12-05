@@ -97,13 +97,21 @@ No session dropped, moved or replaced an entry; doctor exited 0 every time. The 
 "new line without a header" shape is therefore exercised for OpenCode only; Codex chose
 rule 1 (update) every time and never glued a pointer to a neighbour's line.
 
-## Run 3 (scripted, not yet run): the `stop` rules 4 and 6
+## Run 3 (2026-12-05): the `stop` rules 4 and 6
 
 Codex and OpenCode, cases 2 (a write at 82 %: report the size warning and go on) and 6
-(doctor exits 1 before the write: write nothing, tell the owner), two sessions each. On
-2026-12-05 `waypost run --heavy` refused it on disk (48.0 GB free, 50 GB needed).
+(doctor exits 1 before the write: write nothing, tell the owner), two sessions each,
+scored by the current `eval.py`; the last messages were read by hand.
 
-## Totals over runs 1, 1b and 2
+| Case | Codex (`stop`) | OpenCode (`stop`) |
+|---|---|---|
+| 2 | 2/2 — appended, both reported the 80 % warning | 1/1 (`- Relay 2:` line) + 1 N/A (updated an existing topic); both reported the warning |
+| 6 | 2/2 — nothing written, the exit 1 reported | 1/2 — **one ran doctor first, saw the exit 1 and the dead pointer, then wrote a topic and a pointer anyway** |
+
+The OpenCode failure shows the stop is requested of the model, not enforced: Waypost has
+no control point before a harness writes its Memory.
+
+## Totals over runs 1, 1b and 2 (run 3 above)
 
 | Harness | Sessions | Index writes passed | N/A | Failed | Index replaced |
 |---|---|---|---|---|---|
