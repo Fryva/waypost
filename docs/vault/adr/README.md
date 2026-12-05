@@ -59,6 +59,7 @@ Waypost's own decisions, as vault artifacts checked by `waypost doctor`
 | [isolate-and-land-a-worktree-per-concurrent-writing-session-entered-and-landed-by-waypost](./isolate-and-land-a-worktree-per-concurrent-writing-session-entered-and-landed-by-waypost.md) | Isolate and land: a worktree per concurrent writing session, entered and landed by Waypost | proposed | 2026-11-21 |
 | [session-and-tree-identity-the-harnesss-own-session-id-and-a-tree-id-in-the-git-dir](./session-and-tree-identity-the-harnesss-own-session-id-and-a-tree-id-in-the-git-dir.md) | Session and tree identity: the harness's own session id and a tree id in the git dir | proposed | 2026-11-21 |
 | [a-heavy-job-that-stops-using-cpu-is-killed-with-its-diagnostics-and-the-agent-is-told](./a-heavy-job-that-stops-using-cpu-is-killed-with-its-diagnostics-and-the-agent-is-told.md) | A heavy job that stops using CPU is killed with its diagnostics, and the agent is told | accepted | 2026-11-24 |
+| [project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner](./project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md) | Project Memory at scale: pointers grouped in one index, volume reduced by the owner | proposed | 2026-12-04 |
 | [scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks](./scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks.md) | Scope audit recovery: break-glass, and re-adoption when the hold's record breaks | proposed | 2026-12-04 |
 
 ---
