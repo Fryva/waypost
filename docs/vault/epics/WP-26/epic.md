@@ -5,7 +5,7 @@ title: "Scope and protected zones"
 status: planned
 priority: p2
 created: 2026-12-01
-updated: 2026-12-04
+updated: 2026-12-05
 external_refs: {}
 tags: []
 code_refs: []
@@ -20,7 +20,7 @@ reviewed_at: null
 | **Status** | planned |
 | **Priority** | p2 |
 | **Created** | 2026-12-01 |
-| **Updated** | 2026-12-04 |
+| **Updated** | 2026-12-05 |
 
 ---
 
@@ -57,7 +57,10 @@ rule-compliance work, which waits for this ADR.
 <!-- Rows: | `story-slug` | planned | … | — one per story, in the ADR's
 open question 1 order: first the rule, the closure, `commit` and
 `scope check`, then the audit workflow and signing recipes (R1–R6,
-S1–S12), drafted when the invariants pass a critic; the hook is its own
+S1–S12), drafted when the invariants pass a critic; then the recovery
+ADR's live run on a throwaway repository and, if it is accepted, its
+implementation in the recipes of the `W` this repository adopts, since
+recovery code reaches a frozen repository only through that pin; the hook is its own
 story after them, its tests part of the ADR's Acceptance. No story hangs on a
 spec whose `adr` is this ADR: `waypost ready` lists such a spec's
 stories only once its ADR is accepted, and this ADR waits for them. -->
@@ -68,7 +71,9 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       S1–S12 each by a test named by its number.
 - [ ] The live runbook passes on macOS, Linux and the Windows VM.
 - [ ] The recovery ADR decided after its live run on a throwaway
-      repository, before adoption in this repository.
+      repository, before adoption in this repository: accepted and
+      implemented in the adopted `W`, or rejected with its fallback
+      named.
 - [ ] Open question 2 answered on a throwaway repository; open
       questions 3 and 4 settled.
 - [ ] `package.json` `files` without `docs/vault` and `docs/.waypost`.
@@ -111,4 +116,4 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 
 ---
 
-*Last updated: 2026-12-04*
+*Last updated: 2026-12-05*

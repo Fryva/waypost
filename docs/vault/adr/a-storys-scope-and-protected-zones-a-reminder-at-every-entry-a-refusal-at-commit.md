@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised fifty-two times (2026-11-07 … 2026-12-04) after fresh-context critic passes |
+| **Status** | proposed — revised fifty-three times (2026-11-07 … 2026-12-05) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -63,8 +63,8 @@ that replacing `git commit` breaks users who never use zones. The premise:
 credentials can reconfigure, stops a determined agent;** **per-commit
 attribution through merges cannot be made sound;** so the rule judges the net
 result, requires every ordinary commit touching a zone path to carry an
-allowed story, and pins every approval to a point on the base's first-parent
-line after which the path has not moved. Locally the rule catches drift.
+allowed story, and pins every approval to a former tip of the base after
+which no commit the base holds has changed the path. Locally the rule catches drift.
 Intent is closed only by a required check on the protected default branch,
 run from a definition the agent cannot change, under preconditions the owner
 keeps. A repository without zones keeps today's behaviour except a
@@ -278,9 +278,9 @@ proves them):
    (source: GitHub Actions) with no bypass, requires branches to be up to
    date, requires a pull request before merging — no approval required,
    merge methods without rebase — and blocks force pushes and deletion,
-   all with no bypass, so every update of the default is a merge GitHub
-   makes on a pull request, whose first parent is the old tip, and no
-   push moves it, a fast-forward included; the
+   all with no bypass, so updates of the default go through pull
+   requests — though GitHub still accepts a push associated with an open
+   one, which is why the rule reads no first-parent line (§3); the
    repository's settings, not a ruleset, allow merge commits (squash
    optional, rebase off), since the merge form merges with a merge
    commit; S6 checks `allow_merge_commit` true and `allow_rebase_merge`
@@ -515,21 +515,21 @@ fence basis (below):
   counts — conservative. Fence commits, fresh or stale, are outside (i):
   their content is judged only by the fence rules below; or
 - (ii) a commit `A` in `b..h` carries exactly one `Waypost-Scope-Approval`,
-  exactly one `Waypost-Scope-Base: <X>` and no `Waypost-Scope-Fence`, where `X` is a full object id on the first-parent
-  line of `b` (`rev-list --first-parent b` contains it), `p` lies in an
-  active zone of `X`, no first-parent step in `X..b` changed `p` (each step
-  diffed against its first parent), and `h:p == A:p`; in the required check
+  exactly one `Waypost-Scope-Base: <X>` and no `Waypost-Scope-Fence`, where `X` is a full object id and an
+  ancestor of `b` (`merge-base --is-ancestor`), `p` lies in an active zone
+  of `X`, no commit in `X..b` changed `p` (`rev-list X..b`, every commit,
+  a merge too, each diffed against its first parent), and `h:p == A:p`; in the required check
   `A` is also owner-signed.
 
 A **fence commit** `L` is a commit in `b..h` changing, against its first
 parent, only *fence-commit paths* — `<vault>/adr/*.md` and the exempt names
 (§2, plus the views of a carried candidate's vault) — and carrying exactly one
-`Waypost-Scope-Fence` and exactly one `Waypost-Scope-Base: <X>` with `X` on
-the first-parent line of `b`, and no `Waypost-Scope-Approval`; in the
+`Waypost-Scope-Fence` and exactly one `Waypost-Scope-Base: <X>` with `X` an
+ancestor of `b`, and no `Waypost-Scope-Approval`; in the
 required check it counts only owner-signed. Any other count or mix of these
 trailers makes a commit neither a fence commit nor an approval: an ordinary
 commit, judged by (i). So does a commit with fence trailers that fails any
-other condition — unsigned in the required check, `X` off the line, a path
+other condition — unsigned in the required check, `X` not an ancestor of `b`, a path
 outside the fence-commit paths. What `L` signs is its net change `diff(X, L)` on
 fence-commit paths, which the fence review prints in full (§4) — including changes
 of earlier commits it carries, whether or not its own first-parent diff
@@ -538,8 +538,8 @@ touches them.
 - **Carries.** `L` *carries* a candidate `q` when `q` is in `diff(X, L)` and
   `q` is active or unreadable in `X` or in `L` (a superseded ADR, its
   successor, both sides of a moved zone path).
-- **Fresh.** `L` is fresh for a path `q` when no first-parent step in `X..b`
-  changed `q` (the freshness check of approvals), and *stale* for it
+- **Fresh.** `L` is fresh for a path `q` when no commit in `X..b` changed
+  `q` against its first parent (the freshness check of approvals), and *stale* for it
   otherwise. For candidates freshness is all or nothing: if `L` is stale for
   **any** candidate it carries, it is valid for none of them — a decision
   spanning several ADRs is taken whole or re-signed. For the other fence-commit paths (`adr/README.md`,
@@ -592,18 +592,24 @@ reverts leave `p` in the net change and need (i), (ii) or a fence basis. A
 merge resolution on a branch whose ordinary commits on `p` are allowed is
 not attributed (bounded: at least one allowed ordinary commit on `p` must
 exist, so an empty `allow` admits none, fence commits included).
-A branch merged into the base after an approval does not void it unless the
-base's first-parent step changed `p`.
-The first-parent line is the base's history only because precondition 3's
-pull request rule keeps every push off the default: a fast-forward to
-`commit-tree <tip>^{tree} -p X -p <tip>`, green as an empty merge, would
-otherwise put an older `X` first and drop every step since it from the
-line — every revocation, revert and freshness the rule reads with it.
+A branch merged into the base after an approval does not void it unless one
+of its commits changed `p` — even one the branch later undid, which is the
+conservative price.
+Freshness reads every commit `X..b` holds, never the first-parent line,
+because the line is whoever pushes last's choice: a fast-forward to
+`commit-tree <tip>^{tree} -p X -p <tip>`, green as an empty merge, puts an
+older `X` first and drops from the line every step since it — a
+revocation that added a path and removed it, an owner's revert — while
+each of those commits stays in `X..b` through the second parent.
+Precondition 3's pull request rule is a second layer, not this
+guarantee: GitHub documents that a push associated with an open pull
+request passes it.
 
 Cost: one `rev-list`, one `diff-tree --stdin` and one `cat-file --batch`
 over `b..h`; `interpret-trailers` in command-line-sized batches; in the
 required check one `verify-commit` per commit carrying a fence or approval
-trailer; per distinct `X` one walk over the first-parent steps of `X..b`.
+trailer; per distinct `X` one `rev-list X..b` and one `diff-tree --stdin`
+over its commits.
 The count grows with batches and trailered commits, never per path.
 
 **How a change without a story basis is made.** The agent commits it with
@@ -629,8 +635,8 @@ unallowed zone edit takes a fence signature, a new run, then an
 approval. An approval adds no content, so it takes no leases or claims.
 Approvals cover zone paths only. Any later edit of `p` voids (ii), so an
 approval lands before further work on the path, or is repeated. Closing a
-pull request does not revoke an approval; it lapses when the base's
-first-parent line changes `p`, or by rotating the key.
+pull request does not revoke an approval; it lapses when a commit the
+base holds since `X` changes `p`, or by rotating the key.
 
 **The required check.** `B` is the tip of the protected branch. If `B` is not
 an ancestor of the pull request's head, the audit exits 2 ("update the
@@ -841,18 +847,24 @@ zones of `B`.
   owner's pin upgrade included, since the old pin judges it, and no
   recipe form is involved. **The recipe's**: a step since `B` that is
   not kept (S8) — in an adoption window any step but an owner merge, in
-  an S9 window any step after the audit's ruleset changed; `B`, or the
-  release record's tip, off the fresh tip's first-parent line; the
+  an S9 window any step once the audit's ruleset no longer reads its
+  full form with the window's `updated_at`; `B` off the fresh tip's
+  first-parent line (in a window the hold keeps every push off it), or
+  the release record's tip not an ancestor of the fresh tip (a force
+  push); the
   audit's, the approval or the tag ruleset's `updated_at` differing from
   the window's or the release record's; no release record (a clone
   lost, or set up after adoption without the old clone's refs); every
   owner key lost. In the recipe's kind the window forms (`hold open`,
   `hold release`, the merge form, the content form) and the approval
   and fork forms refuse, naming the state in fixed words; `hold
-  abandon`, `unlock` and setup's reads remain. **Who breaks it**: not
-  the agent — the hold and the pull request rule keep its App, its
-  tokens and workflows' tokens off the default, and it holds no
-  Administration right to change a ruleset; the owner may — a merge in
+  abandon`, `unlock`, `hold scan` and setup's reads remain. **Who
+  breaks it**: not the agent — in a window the hold keeps its App, its
+  tokens and workflows' tokens off the default; between windows
+  whatever it pushes leaves the release record's tip an ancestor; and it
+  holds no Administration right to change a ruleset. GitHub's kind it
+  may cause, by exhausting a private repository's Actions minutes or
+  artifact storage — a stall until they return. The owner may — a merge in
   the web interface in an adoption window (the hold's bypass allows it),
   a ruleset switched off and on, a lost clone or keys — and so may
   GitHub, should a ruleset's `updated_at` move without a change (open
@@ -861,17 +873,23 @@ zones of `B`.
   accepted the recipe has no way out of its kind: `hold open` refuses
   for good, so no S9 content lands — no workflow change, no zone
   decision, no key rotation — and no approval is signed, while the
-  agent's pull requests that need none still merge on a green check;
-  the hold is not made active, which would only stop them too. The
-  owner's only way forward is a decision outside the recipe, recorded
-  with its reason and times in an ops note and outside this ADR's
-  guarantee, which leaves the recipe refusing as before; and the
+  agent's pull requests that need none still merge on a green check.
+  The hold stays active while `hold scan` (S8) finds a chain that binds,
+  since with it off anyone could merge that chain and nothing can revoke
+  it; otherwise it is left off, which would only stop those pull requests
+  too. The owner's only way forward is a decision outside the recipe,
+  recorded with its reason and times in an ops note and outside this
+  ADR's guarantee, which leaves the recipe refusing as before — setup
+  too refuses on a tip whose history holds adoption content verifying
+  under setup's key, so a new clone cannot adopt again without the
+  span being shown (S6); and the
   recovery code itself would reach a frozen repository only as a pin
   upgrade, which GitHub's kind refuses — a question for the recovery
   ADR. In Waypost that ADR is decided before adoption (epic WP-26).
-  Before the first adoption merge nothing is protected, so a broken
-  state there needs no recovery: `hold abandon` (S8) drops any window
-  and writes the release record afresh.
+  Before a released adoption — no adoption merge in the release record
+  — nothing is protected, so a broken state there needs no recovery:
+  `hold abandon` (S8) drops any window and writes the release record
+  anew.
 
 ### 4. Trailers, signing, text
 
@@ -1036,13 +1054,15 @@ zones of `B`.
     -lf` gives for `user.signingKey` (setup's key), and records them
     only when the actor is `User` with the id `gh api user --jq .id`
     returns and the mode is `pull_request` (precondition 1); before
-    adoption it then writes the first release record (S8). The hold is
+    adoption it then writes the first release record (S8), and refuses
+    on a tip whose history holds a commit carrying
+    `Waypost-Owner-Adoption` that verifies under setup's key (§3). The hold is
     checked where it must hold — `hold open` and `hold release`, before
     S9's `read-tree`, before each push of owner content and each
     signature over it, and in the merge form — and nowhere else: an
     approval of an agent's pull request (S8) and the fork form (S10) run
-    with the hold disabled, but only on a release record whose tip lies
-    on the fresh tip's first-parent line and whose three `updated_at`
+    with the hold disabled, but only on a release record whose tip is an
+    ancestor of the fresh tip and whose three `updated_at`
     equal the live ones, the audit's ruleset in its full form (a broken
     state, §3, stops them too). The check reads `gh api
     repos/<origin>/rulesets/<id>` and requires `enforcement` `active`,
@@ -1053,9 +1073,15 @@ zones of `B`.
     form, `hold open` and `hold release` read the audit's ruleset and
     require `enforcement` `active`, the same `conditions`, exactly these rules and no
     other — one required status check, `scope-audit` from GitHub
-    Actions, with the strict policy; `pull_request` with
-    `required_approving_review_count` 0, every other requirement off and
-    `allowed_merge_methods` holding `merge` and not `rebase`;
+    Actions, with the strict policy; `pull_request`, read by a closed
+    list — `required_approving_review_count` 0;
+    `require_code_owner_review`, `require_last_push_approval`,
+    `required_review_thread_resolution` and
+    `dismiss_stale_reviews_on_push` false; no `required_reviewers` entry
+    with a minimum above 0; `allowed_merge_methods` holding `merge` and
+    not `rebase` — any other key false, empty, or a setting that does
+    nothing at 0 approvals, such as the extra approval for unattributed
+    Copilot pull requests GitHub turns on by default;
     `non_fast_forward`; and `deletion` — no bypass actor and `current_user_can_bypass` `never`: the full
     form. The same ruleset without its `required_status_checks` rule,
     which cannot exist before the audit's first run, is taken by the
@@ -1081,9 +1107,12 @@ zones of `B`.
     GitHub keeps for a limited time and exports without its bypass: the
     window and the release record each record the audit's, the approval
     and the tag ruleset's (S8); within a window none of the three changes
-    (the merge form and `hold release` compare them) but the audit's in
-    an adoption window, which the owner moves once, from the form
-    without its check to the full form, after the first run; `hold open`,
+    (the merge form and `hold release` compare them), with two
+    exceptions for the audit's: in an adoption window it may differ once
+    the live form is full (the owner requires the check after the first
+    run), and in a window whose last owner merge removed
+    `.github/workflows/scope-audit.yml` it may differ once the live form
+    lacks the check (the audit removed whole, §2); `hold open`,
     the approval and the fork form require the release record's three
     equal to the live ones — a difference or a doubt is a refusal, a
     broken state (§3). The hold is checked live only, so switching it
@@ -1109,8 +1138,8 @@ zones of `B`.
     owner's "update branch" on it), when exactly one is; otherwise
     `waypost-approval/<new commit's id>`.
   - **S8 Signing.** `h` and `b` resolve as commits, `rev-parse
-    <h>^{tree}` equals `t`, `b` is an ancestor of `h` and lies on the
-    first-parent line of `origin`'s default. The recipe compares
+    <h>^{tree}` equals `t`, `b` is an ancestor of `h` and of `origin`'s
+    default. The recipe compares
     `review.txt` with a copy passed through `LC_ALL=C tr -c '\n\040-\176'
     '[?*]'` and refuses on any difference (R2), then shows it in `less` run
     with `LESSSECURE=1` and `LESS`, `LESSKEY`, `LESSKEYIN`,
@@ -1173,8 +1202,8 @@ zones of `B`.
     goes on — and its push runs are checked against precondition 4
     (Consequences) — when it is another `waypost-approval/` branch, that
     chain is broken too and revoked or rebuilt — and the owner opens a
-    new pull request from the same approval branch; a default tip with any other parents is
-    a broken state. It prints hex ids, numbers and fixed words only.
+    new pull request from the same approval branch; a default tip that
+    is not kept is a broken state. It prints hex ids, numbers and fixed words only.
     **Owner content and owner merges** are read from git objects, not
     from local records. Owner content is a commit the content form (S9)
     built and signed with an SSH key through `commit-tree -S`, the fixed
@@ -1232,17 +1261,20 @@ zones of `B`.
     the window recorded — a merge GitHub made on a green required check,
     such as one the owner clicked in the web interface or one after the
     hold was switched off and on. A chain **binds** while `<root>^1`
-    lies on the fresh tip's first-parent line, some approval or fence
-    signature in it verifies under the fresh tip's `allowed_signers`,
-    and some path of `diff-tree -r --no-renames <root>^1 <root>` is
-    unchanged by every first-parent step from `<root>^1` to the tip,
+    is an ancestor of the fresh tip, some approval or fence signature in
+    it verifies under the fresh tip's `allowed_signers`, and some path
+    of `diff-tree -r --no-renames <root>^1 <root>` is unchanged by every
+    commit in `<root>^1..<tip>` against its first parent,
     computed with the rule's own plumbing (`diff-tree -r -z --no-renames
     --ignore-submodules=none`, `GIT_LITERAL_PATHSPECS=1`). It is a
     superset of the rule (§3, (ii) and **Fresh**): whenever the rule
     would take one of the chain's signatures, the chain binds; the
     converse fails for a fresh path outside every zone of `<root>^1` and
     for a fence chain stale on one candidate, which block `release`
-    needlessly — the safe side. An owner merge of the chain is a step that
+    needlessly — the safe side. It holds for later bases too because no
+    signature is made with a key the fresh tip's `allowed_signers` lacks
+    (signing refuses it), which the rule would count once the key is
+    added. An owner merge of the chain is a commit that
     changes every one of those paths (its first parent is `<root>^1`,
     its tree `<root>`'s), and so is S9's revocation, so a merged or
     revoked chain binds nothing and neither is counted; a root with no
@@ -1250,9 +1282,11 @@ zones of `B`.
     recipe recorded as rotated — `refs/waypost/rotated/<id>`, `<id>`
     the blob `hash-object -w` writes for the bytes `<type> <base64>` and
     one LF, the same on every platform, a valid ref name for every key,
-    pointing at that blob, which no force push erases — together with every key a version of
-    `allowed_signers` on the first-parent line held and a later one
-    dropped; content (S9) and a signature over a head that adds one back
+    pointing at that blob, which no force push erases — together with
+    every key a commit in `<first released adoption merge>..<tip>`
+    dropped from `allowed_signers` against its first parent while the
+    file stood in the audit's own zone; the audit removed whole drops
+    none, and nothing before a released adoption rotates a key; content (S9) and a signature over a head that adds one back
     are refused. How a broken state affects these is the recovery
     ADR's.
     **The local state** in the signing clone, written only by the
@@ -1290,17 +1324,17 @@ zones of `B`.
     ruleset and the release record both hold the form without its check)
     or to S9; `hold release` from either window to none, when each step
     since `B` is kept; `hold abandon` from an adoption window, or from
-    none, to none before the first adoption merge (§3). Every other
+    none, to none with no released adoption (§3). Every other
     state is broken (§3).
     **The hold forms.** `hold open` checks the hold, the approval and
     tag rulesets and the audit's ruleset (S6), refuses while a window is
-    open, without a release record, when the release record's tip is off
-    the fresh tip's first-parent line, or when any of its three
+    open, without a release record, when the release record's tip is
+    not an ancestor of the fresh tip, or when any of its three
     `updated_at` differs from the live one, and records `B`, the fresh
     tip, with the window's kind and the three rulesets' `updated_at`.
     `hold release` requires an open window and checks: the window's
-    three `updated_at` unchanged (the audit's, in an adoption window,
-    but for its one move to the full form); the audit's ruleset in the
+    three `updated_at` unchanged but for the audit's two exceptions
+    (S6); the audit's ruleset in the
     form S6 allows release; `B` on the fresh tip's first-parent line and
     every step after it kept; in an adoption window, the first
     owner merge after `B` the merge of the adoption root the window
@@ -1312,16 +1346,20 @@ zones of `B`.
     closed, updated since the time the release record holds, fetched by
     its full id. It then writes the release record and removes the
     window in one `update-ref --stdin` transaction and says, in fixed
-    words, that the hold may be disabled. `hold abandon` requires the state
-    before the first adoption merge: the live audit's ruleset and the
-    release record both in the form without its check, no adoption merge
-    in the record, and the approval and tag rulesets' `updated_at` equal
-    to the record's (when they differ before adoption, the owner checks
-    the tags by the runbook and runs setup again); it removes any window
-    and writes the release record afresh as setup does, and the owner
-    closes the abandoned root's pull request — a root that merged with a
-    red first run included. An abandoned root binds nothing (it carries
-    no signature) and is never the next window's. All of them print hex ids, numbers,
+    words, that the hold may be disabled. `hold abandon` requires no released
+    adoption: no adoption merge in the release record; the live audit's
+    ruleset in the form without its check — the owner may return it
+    there for this, since nothing is protected yet; the approval and tag
+    rulesets' `updated_at` equal to the record's, or, with
+    `--tags-checked` after the owner has checked the tags and their runs
+    by the runbook, taken afresh; and, as `hold release` checks, no chain
+    that binds. It removes any window and writes the release record anew
+    — setup's tip check skipped, its time kept — and the owner closes the
+    abandoned root's pull request, a root merged with a red first run
+    included. An abandoned root binds nothing (it carries no signature)
+    and is never the next window's. `hold scan`, read-only and open in
+    every state, lists the chains that bind, as `hold release` finds
+    them. All of them print hex ids, numbers,
     fixed words and, through `cat -v` or `less` as S8 runs it, path
     names only — never a message, a title or a file the agent wrote.
   - **S9 Content the owner adds** is never checked out from the agent's
@@ -1379,7 +1417,8 @@ zones of `B`.
     owner pull request is merged and checked, as Adoption says): from then on nothing but the owner
     moves the default branch, whichever token, workflow or deputy tries,
     so the branch cannot fall behind unless the owner merges something
-    else meanwhile, and an abandoned chain cannot be merged, while the
+    else meanwhile, and, while the hold is active, an abandoned chain
+    cannot be merged, while the
     agent keeps working on its own branches. The owner merges through
     S8's merge form. The owner
     signs the approval of their own content last, right before merging.
@@ -1576,8 +1615,9 @@ scope: {"touches": ["src/billing", "tests/billing"], "why": "invoice export only
 
 1. **Judge what lands, and every ordinary commit that touched it**, read with
    plumbing so renames and user configuration cannot hide a touch; pin
-   approvals to the base's first-parent line, so unrelated merges do not
-   void them and a later change to the path does.
+   approvals to a former tip of the base and read every commit since it,
+   so unrelated merges do not void them and a later change to the path
+   does, however the line was ordered.
 2. **Bases from every remote default, maximal only, with the union of their
    zones; a local verdict on the paths a commit touches**, so honest pulls,
    merges and checkouts pass and drift on a path is refused every time it is
@@ -1635,7 +1675,7 @@ Revision 11. Missed a later unallowed `git mv` of an allowed path, printed
 quoted paths, followed `log.showSignature`, and with `--diff-merges=separate`
 voided approvals after unrelated merges. Replaced by `rev-list` plus
 `diff-tree --no-renames -z` over first parents, and a first-parent line for
-`X..b`.
+`X..b` — every commit of `X..b` since revision 53.
 
 ### A local `--override-scope` behind the owner gate
 Revisions 8–11. CI never accepted it unsigned, and owner approvals
@@ -1690,8 +1730,8 @@ revisions.
   `done` story can be reopened; an epic in `allow` admits later stories; a
   dangling `allow` entry admits whoever creates it.
 - **Merge resolutions** on an allowed branch are not attributed.
-- **Approvals and fence commits persist** until the base's first-parent line
-  changes the approved path (for a fence commit: any candidate it carries,
+- **Approvals and fence commits persist** until a commit the base holds
+  since their base changes the approved path (for a fence commit: any candidate it carries,
   or the fence-commit path in question) or the key rotates; closing a pull
   request does not revoke them. A fence commit superseded by a later
   signature in one branch stays a basis in any branch that lacks the
@@ -1716,8 +1756,9 @@ revisions.
 - **Discarded commits count**: a commit dropped by `-s ours` still needs a
   basis in CI. So does a commit already landed by a squash merge: a branch
   continued after its own pull request was squashed carries the old
-  unallowed commits and the stale approval into `b..h` and is refused. It is
-  detected by tree: walking `b`'s first-parent line down to the oldest
+  unallowed commits and the stale approval into `b..h` and is refused. The
+  landed commit is named — a message only; the refusal rests on the
+  commits in `b..h` — by tree: walking `b`'s first-parent line down to the oldest
   boundary of `rev-list --boundary b..h`, a step whose tree `%T` equals the
   tree of a commit `T` in `b..h` (the latest such) marks `T` as landed —
   patch ids do not match a squash. The refusal then names `T` and the
@@ -1815,8 +1856,11 @@ revisions.
   approval still merge; GitHub's kind (an audit that cannot run) stops
   every merge. A changed ruleset after adoption is such a state, so the
   owner changes the three rulesets only before adoption or with the
-  recovery ADR. It is a stall, not a bypass, and the agent cannot cause
-  it. Recovery is split out so that it can be shown live before it is
+  recovery ADR. It is a stall, not a bypass; the agent cannot cause the
+  recipe's kind, and GitHub's only by exhausting a private repository's
+  Actions minutes or storage. Approvals depend on the three rulesets'
+  `updated_at`, so a change GitHub makes on its own side stops them
+  until the recovery ADR (open question 2). Recovery is split out so that it can be shown live before it is
   trusted; Waypost decides it before its own adoption.
 - **Owner keys**: `allowed_signers` changes only with an approval by a key
   already in it, so the owner keeps two (a spare hardware key apart);
@@ -1889,8 +1933,10 @@ revisions.
   authorization on install off; the tag ruleset and the
   `waypost-approval/**` branch ruleset of precondition 1, and its hold
   ruleset, disabled, with `update` and `deletion` and the owner's user
-  in `pull_request` bypass; precondition 3's ruleset with a pull request
-  required, force pushes and deletion blocked, no classic protection rule on the default, and the
+  in `pull_request` bypass; precondition 3's ruleset with the strict
+  status check policy, a pull request required (no approval, every
+  other requirement off, merge methods without rebase), force pushes
+  and deletion blocked, no classic protection rule on the default, and the
   repository allowing merge commits and no rebase merges; every App on it registered as precondition 1 says;
   deputies within its
   allow-list, coding agents on GitHub off, code scanning's default setup
@@ -1985,10 +2031,12 @@ revisions.
    whatever the audit's ruleset reads;
    whether Dependabot accepts
    `updates: []`; whether a ruleset's own `updated_at` moves with every
-   change, its enforcement included, and never without one; whether the
-   audit's `pull_request` rule refuses a push and a ref update through
-   the API by an App — a fast-forward to a commit with a passing check
-   included — while the merge form's PUT passes; whether
+   change, its enforcement included, and never without one — a default
+   GitHub changes on its side included; whether the audit's
+   `pull_request` rule refuses a `git push` and a `PATCH git/refs` by an
+   App of the head of an open pull request with a green run (GitHub
+   documents that such a push passes; the rule no longer depends on it,
+   §3), and lets the merge form's PUT pass; whether
    `branches/<default>/protection` answers an unprotected branch with
    the message `Branch not protected`; what continuity by `updated_at`
    cannot see — a plan dropped to Free, rules at an organization's
@@ -2133,8 +2181,8 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   printed in the net diff; an agent's
   earlier edit of README prose under a zone over `adr/`, then a fence commit
   updating README's index rows — the prose change printed; a signing line
-  whose `b` is not an ancestor of `h`, or is off the default ref's
-  first-parent line — the recipe refuses; an agent's earlier edit of an
+  whose `b` is not an ancestor of `h`, or not an ancestor of the
+  default ref — the recipe refuses; an agent's earlier edit of an
   ADR body outside every zone of `B` — the full diff printed; a
   re-signature of a merged tree — an empty fence commit with the
   candidates it carries listed; an accepted ADR prepared whole by the
@@ -2197,7 +2245,7 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   U+009B `2J` or U+202E never printed; a pull request retargeted by the
   agent at its own branch — `<default>` still the repository's; a
   re-sign after "update branch" — the same approval branch. S8 — `t`
-  differing from `<h>^{tree}`, `b` off the first-parent line — refused;
+  differing from `<h>^{tree}`, `b` not an ancestor of the default — refused;
   `push=yes` with a recheck that disagrees — no push; a repository pull
   request template holding an editor command — never used. S9 — content
   with an agent's `.gitattributes` `filter=lfs` and `.lfsconfig` in the
@@ -2246,7 +2294,9 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   refused before the PUT; a head that is the signature over `<root>` —
   merged with `sha=<top>`; a base retargeted between the read and the
   PUT — refused after it; a PUT that times out — read again before any
-  retry; a default tip with other parents — a broken state (S8); the
+  retry; a default tip with a step that is not kept — a broken state,
+  and a squash merge in an S9 window under the audit's unchanged
+  ruleset — kept (S8); the
   adoption merged through the merge form with the audit's ruleset
   lacking its required check, and that form for a second merge or
   outside adoption's window — refused; files planted by the agent under `.github/waypost/` before
@@ -2255,18 +2305,20 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   configuration — removed by adoption's content and never printed by
   name; either ruleset targeting another branch or excluding
   the default — refused (S6); a fence commit and an approval on
-  `<root>` merged with `sha=` the approval — refused; a default moved under the hold by owner
-  merges — a refusal and a rebuild, by anything else — a broken state; a
+  `<root>` merged with `sha=` the approval — refused; a default moved under the hold by kept
+  steps — a refusal and a rebuild, by anything else — a broken state; a
   retargeted merge reported with its id; an owner merge recognised from
   git objects alone, whoever merged it, and a merge of an abandoned
   chain built on an older base — not one; an approval of an agent's
   pull request, open or closed — no chain of the owner's, never
   blocking `hold release`; `hold release` refused while an owner chain
   binds — one found only on GitHub, its branch deleted, included —
-  while the hold's `updated_at` changed, while the audit's ruleset is off or
-  differs, while `B` is off the fresh tip's first-parent line (an
-  ancestor that is not on it included), and while a first-parent step
-  since `B` is not an owner merge (S8); `hold open` refused while a
+  while a ruleset `updated_at` the window recorded changed beyond the
+  audit's two exceptions, while the audit's ruleset is off or differs,
+  while `B` is off the fresh tip's first-parent line (an ancestor that
+  is not on it included), and while a step since `B` is not kept (S8);
+  an S9 window whose last owner merge removed the audit whole, the
+  requirement then removed — `release` passes; `hold open` refused while a
   window is open, with the hold inactive, without a release record,
   and when the audit's or the approval ruleset's `updated_at` differs
   from it; a ruleset untouched for more than 180 days — no refusal;
@@ -2275,8 +2327,8 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   adoption window — a broken state;
   adoption's window on an unmoved tip closed by `release`; adoption put off after
   agent merges — `hold abandon` and a fresh adoption window on the
-  moved tip, and `hold abandon` refused once the window's adoption root
-  is merged or outside a first adoption;
+  moved tip; `hold abandon` refused once the release record holds an
+  adoption merge, and while a chain binds;
   owner content signed by a key outside the key set, or with a PGP
   signature — refused before the PUT; adoption over an
   `allowed_signers` the agent planted — verified under setup's key; a
@@ -2300,18 +2352,32 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   content as an adoption window's first merge — refused for want of
   the mark, and an older adoption root on the same parent — refused as
   not the window's; content built on a tip `B` does not reach through
-  owner merges — refused; a tag ruleset changed within a window —
+  kept steps — refused; a tag ruleset changed within a window —
   `release` refused, and between windows — `hold open` refused; each
   broken state (§3): an owner's web merge in an adoption window, a
   force push past `B`, a release record's tip off the line, a ruleset
   changed, no release record, every key lost — the window forms and
-  the approval and fork forms refused in fixed words, `hold abandon`
-  refused after the first adoption merge; `hold abandon` with no
-  window, after an adoption merge whose first run is red, and refused
-  while the approval or tag ruleset differs from the record; an agent's
-  fast-forward push of `commit-tree <tip>^{tree} -p X -p <tip>` with a
-  green run — refused by the pull request rule, and the audit's ruleset
-  without that rule, or allowing rebase merges — refused by S6; a hold
+  the approval and fork forms refused in fixed words, `hold scan`
+  answering, the hold kept active while it finds a binding chain;
+  `hold abandon` with no window, and after an adoption merge whose
+  first run is red, the audit's ruleset returned to the form without
+  its check, setup's tip check skipped — passing; refused while the
+  approval or tag ruleset differs from the record, and passing with
+  `--tags-checked`; setup on a tip holding adoption content under its
+  key — refused; an agent's
+  fast-forward push of `commit-tree <tip>^{tree} -p X -p <tip>` after
+  an owner's revocation that added a path inert and removed it, and
+  after an owner's revert — the revoked chain still not binding, the
+  reverted approval still refused, the release record's tip still an
+  ancestor, whatever GitHub answers the push; the audit's ruleset
+  without the `pull_request` rule, with any of its listed parameters
+  otherwise, without `allowed_merge_methods`, or allowing rebase merges
+  — refused by S6, and with the Copilot setting on at 0 approvals —
+  taken; `allowed_signers` churned by the agent before adoption, and
+  removed with the whole audit — no key rotated; a signature with a
+  key the fresh tip's `allowed_signers` lacks — refused; for random
+  chains and later bases that add keys, binding false still implying
+  the rule's refusal; a hold
   without `deletion` — refused by S6; a keep ref already present —
   `hold open` passes; the window's `B` and the release record's tip kept through a
   force push and `gc --prune=now` by their `refs/waypost/keep/` refs;
@@ -2435,9 +2501,10 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   squash, owner revert on the base, then the old branch with its approval —
   refused; an owner-approved evil merge on the base changing `p` only in the
   merge — the old approval refused; an unrelated branch merged into the base
-  after the approval, `p` unchanged on the first-parent line — still
-  accepted; an abandoned pull request's approval with `p` unchanged —
-  accepted (residual); `X` off the first-parent line, unresolvable, or with
+  after the approval, `p` untouched by its commits — still accepted; a
+  branch that changed `p` and undid it before merging — the approval
+  refused (conservative); an abandoned pull request's approval with `p` unchanged —
+  accepted (residual); `X` not an ancestor of `b`, unresolvable, or with
   `p` outside a zone at `X` — refused; a mode-only change compared by mode;
   an absent path equals only absent; a fence commit with a non-fence path —
   refused; a supersede — accepted; GPG, a repository-local
@@ -2576,8 +2643,9 @@ Apps" — refused by the runbook; code scanning's default setup on —
 refused by the runbook; the owner's "Authorized OAuth Apps" checked by
 the runbook; a force push to the default branch by the agent's App —
 refused; a fast-forward push to the default of a merge whose first
-parent is an older commit, with a green run, by the agent's App —
-refused; a repository allowing squash only — refused by S6; an owner's
+parent is an older commit, the head of an open pull request with a green
+run, by the agent's App — GitHub's answer recorded (open question 2),
+the next run's verdict unchanged either way; a repository allowing squash only — refused by S6; an owner's
 merge in the web interface in an adoption window — the owner's forms
 refused, the agent's green pull requests still merging; the audit removed whole
 by one approved S9 commit; any App on the repository with device flow,
@@ -3525,10 +3593,33 @@ runbook.
   record's tip checked by `hold open`; the window recording the audit's
   `updated_at`; the recovery ADR naming its amendments, revision 50's
   pieces and the missing scenarios, decided before Waypost's adoption.
-- A fifty-third critic pass on the invariants, and then on the
+- Pass fifty-three (revision 52): GitHub documents that a pull request
+  rule passes a push associated with an open pull request, so the
+  fast-forward that reorders the first-parent line stayed open — and
+  with it an agent-caused broken state; the audit removed whole no
+  longer closed once the window recorded the audit's `updated_at`;
+  revision 51's wording against kept steps remained in Acceptance, S8
+  and §3; `hold abandon` contradicted itself and trusted setup's tip
+  check after a merged root, and skipped binding chains; rotated keys
+  derived from unbounded history let the agent rotate the owner's key
+  before adoption; a hold switched off in a broken state freed
+  abandoned chains; setup run again re-adopted past the span; the
+  `pull_request` form was an open list GitHub's own defaults could
+  break; the epic named no story putting recovery into the adopted pin.
+  Folded in: freshness over every commit of `X..b`, `X` an ancestor of
+  `b`, binding over `<root>^1..<tip>`, the recipe's lines checked by
+  ancestry, the pull request rule a second layer; the audit's two
+  `updated_at` exceptions; kept steps throughout; `hold abandon` on no
+  released adoption, with `--tags-checked`, keeping time and scanning
+  chains; `hold scan` and the hold kept on while a chain binds; rotated
+  keys bounded to the audit's own zone after a released adoption;
+  setup refusing on adoption content under its key; a closed parameter
+  list; no signature with a key outside `allowed_signers`; a recovery
+  story in the epic.
+- A fifty-fourth critic pass on the invariants, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
 ---
 
-*Last updated: 2026-12-04*
+*Last updated: 2026-12-05*

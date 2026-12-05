@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised once after critic pass 52; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 and 53; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -215,6 +215,22 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
+12. **What the scope ADR now settles itself** (its revision 53), which
+   this ADR must keep: freshness over every commit of `X..b`, so a
+   reordered first-parent line resets nothing; the recipe's checks by
+   ancestry, so an agent's push between windows breaks nothing; `hold
+   scan` and the hold kept active while a chain binds; rotated keys
+   counted only after a released adoption, inside the audit's own
+   zone; setup refusing on adoption content under its key, so a new
+   clone cannot re-adopt past an unshown span; the audit removed whole
+   closing by `hold release`.
+13. **If rejected**, the fallback this ADR names in its place — at the
+   least, the procedure outside the recipe (what the owner disables,
+   reads and records) that the scope ADR leaves to an ops note.
+
+Item 7 is narrower since the scope ADR's revision 53: the rule no
+longer reads a first-parent line, but a span's display and the rotated
+keys still walk history the agent may have shaped.
 
 The alternative "remove the audit and adopt anew" is not available
 inside the scope ADR in a broken state either: removing the audit is S9
@@ -286,8 +302,8 @@ against in the live run.
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   — revision 50 (`a41dd44`) for the starting point, critic passes 51
-  and 52 for the open items.
+  to 53 for the open items.
 
 ---
 
-*Last updated: 2026-12-04*
+*Last updated: 2026-12-05*
