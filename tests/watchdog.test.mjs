@@ -1,3 +1,5 @@
+// Keep spawned watchdog helpers away from the developer's real machine state.
+import "./env.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
