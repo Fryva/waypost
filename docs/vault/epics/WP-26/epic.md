@@ -20,7 +20,7 @@ reviewed_at: null
 | **Status** | planned |
 | **Priority** | p2 |
 | **Created** | 2026-12-01 |
-| **Updated** | 2026-12-05 |
+| **Updated** | 2026-12-08 |
 
 ---
 
@@ -91,8 +91,8 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       every action pinned by SHA — and the adoption
       commit merged under the hold through the merge form, the check
       required, and the hold disabled only after the first owner pull
-      request is merged on the adoption merge and `hold release` closes
-      the recipe's window, the times the hold was made
+      request is merged on the adoption merge, `hold release` closes
+      the recipe's window and `hold scan` is empty, the times the hold was made
       active and disabled recorded in an ops note.
 - [ ] A critic pass on the implementation's code and runbook results.
 
@@ -118,4 +118,4 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 
 ---
 
-*Last updated: 2026-12-05*
+*Last updated: 2026-12-08*

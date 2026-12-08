@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 55; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 56; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -40,8 +40,10 @@ everyone but the owner off the default branch while a **window** is open
 merges through the merge form, `hold release` checking that the window
 is kept up to the tip (in an adoption window every first-parent step
 since `B` an owner merge; in an S9 window `B` an ancestor and the
-audit's ruleset unchanged in its full form), and `hold abandon` while
-no adoption is released.
+audit's ruleset unchanged in its full form, or up to an owner merge
+removing the audit whole), `hold abandon` while no adoption is
+released, and a clone moved by `setup --from` or set up again in
+place.
 
 Everything else is a **broken state** there (its §3), of two kinds.
 GitHub's: the audit cannot run or pass (a pin whose `W` is no longer
@@ -49,7 +51,8 @@ served, a broken render), so the required check stops every merge.
 The recipe's: a window not kept up to the tip, the release record's
 tip not an ancestor of the tip (a force push), a ruleset's `updated_at`
 changed since the window or the release record, no release record (a
-clone lost or set up after adoption), every owner key lost. The scope
+clone lost without a copy, which a new clone after adoption cannot
+replace), every owner key lost. The scope
 ADR fails closed on both: the owner's forms refuse — no S9 content, no
 approval — and the way out is this ADR. The agent cannot cause the
 recipe's kind, and GitHub's only by exhausting a private repository's
@@ -165,7 +168,9 @@ is adopted in Waypost's own repository (epic WP-26).
    A re-baseline whose release record's tip holds no audit (before the
    first adoption, or after "audit removed whole") has nothing to
    `cmp` against. The scope ADR now covers the pre-adoption case by
-   `hold abandon`; the post-removal case remains.
+   `hold abandon`, or, with the clone lost, by the owner's web merge
+   removing the adoption and a new clone; the post-removal case
+   remains.
 2. **The span is undefined** without a release record (no start) and
    after a force push (the record's tip no longer an ancestor).
    Candidates: the span as `rev-list --ancestry-path <start>..<end>`
@@ -216,18 +221,21 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 55), which
+12. **What the scope ADR now settles itself** (its revision 56), which
    this ADR must keep: the freshness check — every commit on
    `--ancestry-path X..b` holding `p` as the canonical `X` does,
    strictly stronger than `b:p == X:p` — so a reordered first-parent
    line resets nothing, an unrelated merge voids nothing and a
-   revocation holds; binding by the same check, and under the removal's
-   first parent's `allowed_signers` when the audit was removed whole;
+   revocation holds; binding by the same check; one closed form of a
+   key line in `allowed_signers`;
    the recipe's checks by ancestry and S9 windows kept by ancestry under
    the audit's full form, or up to an owner merge removing the audit, so
    an agent's push breaks nothing outside an adoption window; `hold
    scan`, the hold kept active while a chain binds and disabled only
-   while none does; rotated keys read only from owner merges' trees;
+   while none does; rotated keys recorded only by `hold release` and
+   `hold abandon` from the recipe's own merges, the removal rotating
+   every key it removed; setup's three ways — new, `--from`, again —
+   and a new clone signing with a new key;
    `hold abandon` needing a release record and rotating binding chains'
    keys, setup re-run to replace a rotated setup's key; setup refusing
    while the audit's ruleset holds its check and the tip holds the pin;
@@ -313,7 +321,7 @@ against in the live run.
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   — revision 50 (`a41dd44`) for the starting point, critic passes 51
-  to 53 for the open items.
+  to 56 for the open items.
 
 ---
 
