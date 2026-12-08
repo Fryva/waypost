@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 and 53; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 55; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -168,8 +168,9 @@ is adopted in Waypost's own repository (epic WP-26).
    `hold abandon`; the post-removal case remains.
 2. **The span is undefined** without a release record (no start) and
    after a force push (the record's tip no longer an ancestor).
-   Candidates: the span as `rev-list --first-parent <end> --not
-   <start>` with `--from` the owner's decision rather than display; or
+   Candidates: the span as `rev-list --ancestry-path <start>..<end>`
+   (item 7 rules out a first-parent walk) with `--from` the owner's
+   decision rather than display; or
    spans and adoption keys recorded in signed objects on the default
    (a trailer in re-adoption content) rather than in the clone. The
    scope ADR's binding by freshness (its S8) removed the chain
@@ -215,21 +216,25 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 54), which
-   this ADR must keep: the freshness check over every step of
-   `--ancestry-path X..b`, implying `b:p == X:p`, so a reordered
-   first-parent line resets nothing and an unrelated merge voids
-   nothing; binding by the same check; the recipe's checks by ancestry
-   and S9 windows kept by ancestry under the audit's full form, so an
-   agent's push breaks nothing outside an adoption window; `hold scan`
-   and the hold kept active while a chain binds; rotated keys read from
-   versions of `allowed_signers` against the fresh tip after a released
-   adoption, so churn rotates nothing; `hold abandon` rotating binding
-   chains' keys; setup refusing only on an owner merge of adoption
-   content while the audit's ruleset holds its check; the audit removed
-   whole closing by `hold release`. Still open here: a re-adoption after
-   "audit removed whole" whose first run is red, since the release
-   record already holds an adoption merge and `hold abandon` refuses.
+12. **What the scope ADR now settles itself** (its revision 55), which
+   this ADR must keep: the freshness check — every commit on
+   `--ancestry-path X..b` holding `p` as the canonical `X` does,
+   strictly stronger than `b:p == X:p` — so a reordered first-parent
+   line resets nothing, an unrelated merge voids nothing and a
+   revocation holds; binding by the same check, and under the removal's
+   first parent's `allowed_signers` when the audit was removed whole;
+   the recipe's checks by ancestry and S9 windows kept by ancestry under
+   the audit's full form, or up to an owner merge removing the audit, so
+   an agent's push breaks nothing outside an adoption window; `hold
+   scan`, the hold kept active while a chain binds and disabled only
+   while none does; rotated keys read only from owner merges' trees;
+   `hold abandon` needing a release record and rotating binding chains'
+   keys, setup re-run to replace a rotated setup's key; setup refusing
+   while the audit's ruleset holds its check and the tip holds the pin;
+   the audit removed whole closing by `hold release`. Still open here: a
+   re-adoption after "audit removed whole" whose first run is red,
+   since the release record already holds an adoption merge and `hold
+   abandon` refuses.
 13. **If rejected**, the fallback this ADR names in its place — at the
    least, the procedure outside the recipe (what the owner disables,
    reads and records) that the scope ADR leaves to an ops note.
@@ -312,4 +317,4 @@ against in the live run.
 
 ---
 
-*Last updated: 2026-12-05*
+*Last updated: 2026-12-08*

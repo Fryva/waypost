@@ -5,7 +5,7 @@ title: "Scope and protected zones"
 status: planned
 priority: p2
 created: 2026-12-01
-updated: 2026-12-05
+updated: 2026-12-08
 external_refs: {}
 tags: []
 code_refs: []
