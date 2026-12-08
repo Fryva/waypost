@@ -81,8 +81,10 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       This repository" lists — the agent's private App on this
       repository only, every App registered as its precondition 1 says, the tag,
       approval and hold rulesets (the hold with `update` and `deletion` and the
-      owner's user in `pull_request` bypass), the audit's ruleset with
-      a pull request required and force pushes and deletion blocked, the repository allowing merge
+      owner's user in `pull_request` bypass), the audit's ruleset in its
+      full form (the check with the strict policy, a pull request
+      required with its closed parameter list, force pushes and deletion
+      blocked), the repository allowing merge
       commits and no rebase merges, no classic protection rule on the
       default, deputies within the allow-list,
       coding agents on GitHub and code scanning's default setup off,

@@ -37,21 +37,23 @@ zone changes without a basis, and lets the owner add their own content
 and approvals from a signing clone under a **hold ruleset** that keeps
 everyone but the owner off the default branch while a **window** is open
 (its S6, S8 and S9). Its healthy path is closed: `hold open`, owner
-merges through the merge form, `hold release` checking that every
-first-parent step since the window's `B` is kept (an owner merge, or
-in an S9 window a merge on a green check under the audit's unchanged
-ruleset), and `hold abandon` before the first adoption merge.
+merges through the merge form, `hold release` checking that the window
+is kept up to the tip (in an adoption window every first-parent step
+since `B` an owner merge; in an S9 window `B` an ancestor and the
+audit's ruleset unchanged in its full form), and `hold abandon` while
+no adoption is released.
 
 Everything else is a **broken state** there (its §3), of two kinds.
 GitHub's: the audit cannot run or pass (a pin whose `W` is no longer
 served, a broken render), so the required check stops every merge.
-The recipe's: a step since `B` that is not kept, `B` or the release
-record's tip off the tip's first-parent line, a ruleset's `updated_at`
+The recipe's: a window not kept up to the tip, the release record's
+tip not an ancestor of the tip (a force push), a ruleset's `updated_at`
 changed since the window or the release record, no release record (a
 clone lost or set up after adoption), every owner key lost. The scope
 ADR fails closed on both: the owner's forms refuse — no S9 content, no
-approval — and the way out is this ADR. The agent cannot cause either;
-the owner can (a web merge in an adoption window, a ruleset switched
+approval — and the way out is this ADR. The agent cannot cause the
+recipe's kind, and GitHub's only by exhausting a private repository's
+Actions minutes or storage; the owner can (a web merge in an adoption window, a ruleset switched
 off and on, a lost clone or keys), and so can a GitHub-side failure.
 
 Revisions 44–50 of the scope ADR carried break-glass and re-baseline
@@ -165,7 +167,7 @@ is adopted in Waypost's own repository (epic WP-26).
    `cmp` against. The scope ADR now covers the pre-adoption case by
    `hold abandon`; the post-removal case remains.
 2. **The span is undefined** without a release record (no start) and
-   after a force push (the record's tip off the new first-parent line).
+   after a force push (the record's tip no longer an ancestor).
    Candidates: the span as `rev-list --first-parent <end> --not
    <start>` with `--from` the owner's decision rather than display; or
    spans and adoption keys recorded in signed objects on the default
@@ -193,13 +195,11 @@ is adopted in Waypost's own repository (epic WP-26).
 6. **Keys a broken span removed.** Re-adoption may restore an owner key
    the agent removed, but only one the owner names, and never one the
    recipe recorded as rotated.
-7. **The span's own line** (critic pass 52). The scope ADR now relies on
-   its audit ruleset's pull request rule to keep every push — a
-   fast-forward to a merge whose first parent is an older `X` included —
-   off the default. A broken span may have run without that rule, so
-   `rev-list --first-parent` over it can be rewritten as the agent
-   chose; a span must be defined without trusting its own first-parent
-   line.
+7. **The span's own line** (critic pass 52). The scope ADR no longer
+   relies on a pull request rule or on any first-parent line for its
+   rule, its binding or its S9 windows; a span's display still must not
+   trust `rev-list --first-parent` over a span the agent may have
+   reordered, and must be defined by ancestry.
 8. **Approvals signed in a broken state.** The scope ADR stops the
    approval form once the release record disagrees with the live
    rulesets; approvals signed before that was noticed, on a review a
@@ -215,22 +215,28 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 53), which
-   this ADR must keep: freshness over every commit of `X..b`, so a
-   reordered first-parent line resets nothing; the recipe's checks by
-   ancestry, so an agent's push between windows breaks nothing; `hold
-   scan` and the hold kept active while a chain binds; rotated keys
-   counted only after a released adoption, inside the audit's own
-   zone; setup refusing on adoption content under its key, so a new
-   clone cannot re-adopt past an unshown span; the audit removed whole
-   closing by `hold release`.
+12. **What the scope ADR now settles itself** (its revision 54), which
+   this ADR must keep: the freshness check over every step of
+   `--ancestry-path X..b`, implying `b:p == X:p`, so a reordered
+   first-parent line resets nothing and an unrelated merge voids
+   nothing; binding by the same check; the recipe's checks by ancestry
+   and S9 windows kept by ancestry under the audit's full form, so an
+   agent's push breaks nothing outside an adoption window; `hold scan`
+   and the hold kept active while a chain binds; rotated keys read from
+   versions of `allowed_signers` against the fresh tip after a released
+   adoption, so churn rotates nothing; `hold abandon` rotating binding
+   chains' keys; setup refusing only on an owner merge of adoption
+   content while the audit's ruleset holds its check; the audit removed
+   whole closing by `hold release`. Still open here: a re-adoption after
+   "audit removed whole" whose first run is red, since the release
+   record already holds an adoption merge and `hold abandon` refuses.
 13. **If rejected**, the fallback this ADR names in its place — at the
    least, the procedure outside the recipe (what the owner disables,
    reads and records) that the scope ADR leaves to an ops note.
 
-Item 7 is narrower since the scope ADR's revision 53: the rule no
-longer reads a first-parent line, but a span's display and the rotated
-keys still walk history the agent may have shaped.
+Item 7 is narrower since the scope ADR's revisions 53 and 54: nothing
+it checks reads a first-parent line outside an adoption window, but a
+span's display still walks history the agent may have shaped.
 
 The alternative "remove the audit and adopt anew" is not available
 inside the scope ADR in a broken state either: removing the audit is S9
