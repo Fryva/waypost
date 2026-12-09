@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised sixty-one times (2026-11-07 … 2026-12-09) after fresh-context critic passes |
+| **Status** | proposed — revised sixty-two times (2026-11-07 … 2026-12-10) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -258,7 +258,8 @@ proves them):
      file — the agent reverts it", and for a fork's head the fork form.
      **The one exception is bound to a commit**: a commit the recipe's
      content form built and signed itself (S9, `Waypost-Owner-Content:
-     <parent>`) and verifying under the key set S8 names, whose only
+     <parent>` and `Waypost-Scope-Repository` naming this repository's
+     id) and verifying under the key set S8 names, whose only
      parent is the fresh default tip, may be pushed to its `waypost-approval/<full id>`
      whatever its workflow files, and so may the recipe's own signatures
      on it (S8). Nothing else on top of it is: an owner branch that falls
@@ -533,7 +534,9 @@ path that a pathspec cannot carry byte for byte — one not valid UTF-8
 (§2: it lies in every zone), which a command line built from a string
 cannot carry back; one holding `\`, which Git for Windows turns into
 `/`; one whose first segment holds `:`, which it may read as a drive
-(since the fix of CVE-2019-1351 any character before a `:` names one);
+(since the fix of CVE-2019-1351 a first character — any ASCII byte or
+one UTF-8 character — followed by `:` names one; a `:` anywhere in the
+first segment is the safe superset);
 and one with an empty, `.` or `..` segment, which git normalises on
 every platform, so `src/../evil`, a name `mktree` writes, would match
 nothing — is never passed as a pathspec itself, on any platform, so
@@ -571,10 +574,17 @@ fence basis (below):
   ancestor of `b` (`merge-base --is-ancestor`), `p` lies in an active zone
   of `X`, `p` passes the **freshness check** from `X` to `b` (below),
   and `h:p == A:p`; in the required check
-  `A` is also owner-signed and `<id>` equals the repository's numeric
-  id, `GITHUB_REPOSITORY_ID` of the run. `<id>` is decimal with no
-  leading zero and at most 18 digits; locally only that form is
-  checked, as the signature is not verified there. GitHub keeps the id
+  `A` is also owner-signed and `<id>` equals the `--repository`
+  argument. `<id>` is decimal with no leading zero and at most 18
+  digits. "In the required check" means a run given `--keys`, which
+  then also requires `--repository`: the closure sees no `GITHUB_*`
+  variable, so the workflow passes `${{ github.repository_id }}`, a
+  context of the run that no `env:` entry, `GITHUB_ENV` line or step
+  can change, as an argument, and the closure exits 2 without it or
+  with one not of that form — no run that verifies signatures takes
+  an approval on its form alone. A run without `--keys` (`waypost
+  commit`, `scope check`) checks the forms only and verifies no
+  signature. GitHub keeps the id
   through a rename and a transfer, and a fork or a re-created
   repository has its own, so an approval signed in another repository
   — over shared history, a fork's or one merged in by `-s ours`, under
@@ -587,7 +597,7 @@ parent, only *fence-commit paths* — `<vault>/adr/*.md` and the exempt names
 `Waypost-Scope-Fence`, exactly one `Waypost-Scope-Base: <X>` with `X` a
 commit's canonical id, as in (ii), and an ancestor of `b`, exactly one
 `Waypost-Scope-Repository: <id>` as in (ii), and no `Waypost-Scope-Approval`; in the
-required check it counts only owner-signed and with `<id>` the run's. Any other count or mix of these
+required check it counts only owner-signed and with `<id>` the `--repository` argument. Any other count or mix of these
 trailers makes a commit neither a fence commit nor an approval: an ordinary
 commit, judged by (i). So does a commit with fence trailers that fails any
 other condition — unsigned in the required check, `X` not an ancestor of `b`, a path
@@ -791,8 +801,8 @@ zones of `B`.
     could be redirected to (an `"imports"` or `"exports"` map in a
     `package.json` outside the zone would otherwise reroute `#lib` out
     of the closure). The audit then runs `scope-audit.mjs` from there as
-    `node <dir>/scope-audit.mjs --base <B> --head <h> --keys <file>`,
-    with an environment of `PATH`, `HOME=$RUNNER_TEMP/home`, `LC_ALL=C`,
+    `node <dir>/scope-audit.mjs --base <B> --head <h> --keys <file>
+    --repository <id>`, with an environment of `PATH`, `HOME=$RUNNER_TEMP/home`, `LC_ALL=C`,
     `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL=/dev/null` only — no
     npm, no tag, no registry, no `bin/waypost`. **The digest** is sha256
     over the file entries in the order `ls-tree -r` gives them (byte
@@ -866,9 +876,10 @@ zones of `B`.
     without a key line is verdict `4` naming it, so such a file is
     refused in its pull request rather than stopping every run after
     it lands. The workflow runs `node <dir>/scope-audit.mjs
-    --base <B> --head <h> --keys <file>` with the cwd the project's
-    repository, and a missing argument or a missing, empty or unreadable
-    list exits 2;
+    --base <B> --head <h> --keys <file> --repository <id>`, `<id>` from
+    `${{ github.repository_id }}` (§3), with the cwd the project's
+    repository, and a missing argument, a `--repository` not of §3's
+    form, or a missing, empty or unreadable list exits 2;
   - signatures are judged exactly as S8 judges owner content: the
     commit's one signature header for the object format, SSH-armoured,
     and the exit code of `git -c gpg.format=ssh -c
@@ -964,7 +975,8 @@ zones of `B`.
   audit's, the approval or the tag ruleset's `updated_at` differing from
   the window's or the release record's; no release record (a clone
   lost without a copy, which a new clone after adoption does not
-  replace, S6); every
+  replace, S6); the repository's id differing from setup's record (a
+  repository deleted and re-created, or imported elsewhere; S8); every
   owner key lost. In the recipe's kind the window forms (`hold open`,
   `hold release`, the merge form, the content form) and the approval
   and fork forms refuse, naming the state in fixed words; `hold
@@ -1159,8 +1171,8 @@ zones of `B`.
     -Paging`. Whether a path is one the recipe cannot pass (S8) the sh
     recipe decides from git's C-quoted form (`-c core.quotePath=true`,
     no `-z`, the outer quotes dropped): a `\\`, a letter escape, an
-    octal escape below `\040` or equal to `\177`, a `:` before the first
-    `/` (git never escapes either), or a segment between `/` that is
+    octal escape below `\040` or equal to `\177`, a `:` in the first
+    segment (git escapes neither `:` nor `/`), or a segment between `/` that is
     empty, `.` or `..` makes it one; `\"` stands for `"`, which passes;
     the other octal escapes, each read as `$((0ooo))`, run through the
     UTF-8 automaton of the Unicode standard (Table 3-7: overlong forms,
@@ -1171,7 +1183,12 @@ zones of `B`.
     `E0 9F BF`, `ED A0 80`, `F0 8F BF BF`, `F4 90 80 80` and
     `F5 80 80 80`; valid `C2 80`, `C3 A9`, `E0 A0 80`, `ED 9F BF`,
     `F0 9F 98 80` and `F4 8F BF BF` — and of the set: `1:x`, `é:x/y`,
-    `C:x`, `a\b`, `a//b`, `./a`, `a/../b`, and `x/a:b` passing.
+    `C:x`, `a\b`, `a//b`, `./a`, `a/../b`, `a/..`, `.` and `..`, with
+    `x/a:b` and `a"b` passing; and the blob name of one fixed fingerprint
+    and LF (S8), the same from both. PowerShell gives a native command
+    its stdin as a file of the exact bytes (`Start-Process
+    -RedirectStandardInput`, or the process's `StandardInput.BaseStream`),
+    never as a pipeline of strings, which ends each line with CR LF.
   - **S6 Configuration.** Every git call runs with
     `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL` pointing at the
     recipe's own config file, written by the owner at setup: identity,
@@ -1211,8 +1228,9 @@ zones of `B`.
       from the base repository's `waypost-approval/` branch tips, every
       `refs/pull/<n>/head` of the base repository (a fork's included,
       where the fork form, S10, pushed), and the default tip, fetched as
-      commits alone (`--filter=tree:0`; `GIT_NO_LAZY_FETCH=1`, git 2.45
-      or later, is moot before it, since only commits are read) into a
+      commits alone (`--filter=tree:0`, `fetch.fsckObjects=false`;
+      `GIT_NO_LAZY_FETCH=1`, git 2.45 or later, is moot before it, since
+      only commits are read) into a
       throwaway repository apart from the signing clone and from S1's,
       deleted afterwards; git writes its promisor settings there, which
       is why it is not the signing clone with its configuration
@@ -1222,20 +1240,30 @@ zones of `B`.
       rotating a key, so reading agents' commits is safe. A verifying
       signature prints one line, its line ending (LF or CR LF) dropped:
       `<token> <base64>` with `<token>` a type of the closed list (§3),
-      or that type's certificate (`…-cert-v01@openssh.com`), is a key to
+      or one of their certificate types — `ssh-ed25519-cert-v01@openssh.com`,
+      `sk-ssh-ed25519-cert-v01@openssh.com`,
+      `ecdsa-sha2-nistp256-cert-v01@openssh.com`,
+      `ecdsa-sha2-nistp384-cert-v01@openssh.com`,
+      `ecdsa-sha2-nistp521-cert-v01@openssh.com`,
+      `sk-ecdsa-sha2-nistp256-cert-v01@openssh.com` and
+      `ssh-rsa-cert-v01@openssh.com`, the suffix replacing an `sk-`
+      type's `@openssh.com` — is a key to
       rotate, recorded by its fingerprint (S8) — a certificate's being
       its subject key's, since the public key an SSH signature carries
       is not itself signed: an agent may rewrap an owner's signature in
       a certificate of its own CA, or a certificate's signature as the
       bare key, which then verifies under that key's line; any other
-      `<token>` — `ssh-dss` — is passed over, since no key line of the
-      closed form verifies it, so one an agent pushes to a fork's pull
-      request blocks nothing; anything else — no line, two, a line not
+      `<token>` — `ssh-dss`, a newer certificate type such as
+      `ssh-mldsa44-ed25519-cert-v01@openssh.com` — is passed over, since
+      no key line of the closed form verifies it and a rewrapped owner
+      signature keeps the type of the owner's key, so one an agent
+      pushes to a fork's pull request blocks nothing; anything else — no line, two, a line not
       of that shape — is a refusal, the tool being broken. Before reading, setup proves `<k>`
       on fixed vectors that S1's copy of the recipe carries — one
-      signature over a fixed message for each type of the closed list,
-      the `sk-` ones made once with a security key: the same command
-      must print exactly each vector's key, and over a different message
+      signature over a fixed message for each type of the closed list
+      and one under a certificate of each, the `sk-` ones made once with
+      a security key: the same command
+      must print exactly each vector's key or certificate line, and over a different message
       nothing, with a non-zero exit, so a build that cannot verify a
       type (one without OpenSSL: RSA and ECDSA) and an `ssh-keygen`
       before OpenSSH 8.7, which ignores `-O print-pubkey` — some Windows
@@ -1253,45 +1281,52 @@ zones of `B`.
       adoption; a spare key that signed nothing survives. The
       record holds no time, so `hold scan` and `hold release` read every
       such pull request until the first release.
-    - **Moved**, `setup --from <path of the old bare clone>`, only into a
-      clone with no `refs/waypost`, from another clone (their git
-      directories differ) that holds a release record and no
-      `refs/waypost-move/`. It first takes the new clone's own lock,
-      `refs/waypost-move/lock`, by the same compare-and-swap as
-      `refs/waypost/lock` (S8), so two moves into one clone never run at
-      once; while `refs/waypost-move/` exists every form there but
-      `--from` and `unlock` refuses, so nothing else starts in a clone
-      a move has begun. If `refs/waypost-move/nonce` holds a nonce the source's
-      `refs/waypost/retired` names, it goes straight to the last step
-      below; a source retired for another nonce is a refusal; otherwise
-      it deletes any `refs/waypost-import/` and nonce an earlier attempt
-      left. Then it writes a fresh nonce — a blob of random bytes,
-      written by `hash-object -w` in both clones, since a ref must name
-      an object where it lives — to `refs/waypost-move/nonce`, takes the
-      old clone's lock with it (`update-ref refs/waypost/lock <nonce> ""`
-      there), does the rest of setup — the configuration snapshot, the
-      origin, the repository's and the rulesets' ids — refusing no
-      state, and fetches its `refs/waypost/*` but `lock`, `retired` and
-      `moved-from`, with their objects, into `refs/waypost-import/`; a
-      `user.signingKey` whose fingerprint the import's rotated keys hold
-      is refused here, before anything in the old clone changes. Then,
-      in one transaction in the old clone, it moves the window and the
-      release record under `refs/waypost/retired-state/` by
-      compare-and-swap, writes `refs/waypost/retired` as a blob naming
-      the nonce, on which every form there refuses, and deletes the lock
-      by compare-and-swap on the nonce, so a run that took the lock
-      after an `unlock` there makes the transaction fail.
-      Last, in one transaction in the new clone, it moves the import into
-      `refs/waypost`, writes `refs/waypost/moved-from` — one `<ref>
-      <id>` line per imported ref, in byte order — and deletes
+    - **Moved**, `setup --from <path of the old bare clone>`. It first
+      takes the new clone's own lock, `refs/waypost-move/lock`, by the
+      same compare-and-swap as `refs/waypost/lock` (S8), so two moves
+      into one clone never run at once; while `refs/waypost-move/`
+      exists every form there but `--from`, `unlock` and the read-only
+      `hold scan` refuses, so nothing else starts in a clone a move has
+      begun. **Resumption comes first**: when `refs/waypost-move/nonce`
+      holds a nonce the source's `refs/waypost/retired` names, it goes
+      straight to the last steps below, whatever else the source holds —
+      its release record is under `retired-state/` by then; a source
+      retired for another nonce is a refusal. **A new move** needs a
+      clone with no `refs/waypost` and a source that is another clone
+      (their git directories differ) holding a release record and no
+      `refs/waypost-move/`; it deletes any `refs/waypost-import/` and
+      nonce an earlier attempt left, and, reading the source only,
+      refuses a `user.signingKey` whose fingerprint the source's rotated
+      keys hold. Then it writes a fresh nonce — the public key line of a
+      throwaway key `ssh-keygen -t ed25519` generates, its private half
+      deleted, written by `hash-object -w` in both clones, since a ref
+      must name an object where it lives — to `refs/waypost-move/nonce`,
+      takes the old clone's lock with it (`update-ref refs/waypost/lock
+      <nonce> ""` there), does the rest of setup — the configuration
+      snapshot, the origin, the repository's and the rulesets' ids —
+      refusing no state, and fetches the source's `refs/waypost/*` but
+      `lock`, `retired` and `moved-from`, with their objects, into
+      `refs/waypost-import/`. Then, in one transaction in the old clone,
+      it moves the window and the release record under
+      `refs/waypost/retired-state/` by compare-and-swap, writes
+      `refs/waypost/retired` as a blob naming the nonce, on which every
+      form there refuses, and deletes the lock by compare-and-swap on
+      the nonce, so a run that took the lock after an `unlock` there
+      makes the transaction fail. The last steps, in the new clone, are
+      three transactions, each safe to repeat — the files backend
+      applies a transaction ref by ref, so a kill inside one can leave
+      it half done: unless `refs/waypost/moved-from` exists, set every
+      `refs/waypost/<x>` to the import's `<x>`; then write `moved-from`
+      — one `<ref> <id>` line per imported ref, in byte order — which
+      marks the first as done; then delete the import and
       `refs/waypost-move/`. So a move killed at any point, a window open
-      or not, is finished by `setup --from` run again after `unlock`
-      (which drops `refs/waypost-move/lock` too): before the old clone's
-      transaction the source stays live, its lock dropped by `unlock`
-      there, and the move starts over; after it the import is kept and
-      the move completes, run again into the same clone — a new clone
-      lost after that transaction leaves the source retired, its state
-      under `retired-state/`, for the recovery ADR. The recipe cannot
+      or not, is finished by `setup --from` run again into the same
+      clone after `unlock` (which drops `refs/waypost-move/lock` too):
+      before the old clone's transaction the source stays live, its lock
+      dropped by `unlock` there, and the move starts over; after it the
+      move completes — a new clone lost after that transaction leaves
+      the source retired, its state under `retired-state/`, for the
+      recovery ADR. The recipe cannot
       tell a copy from the clone it was taken from: moving from a copy
       retires the copy and leaves the original live, and a second move
       from the original makes two live clones no form can see, so the
@@ -1310,7 +1345,8 @@ zones of `B`.
       redoes the rest of setup and may replace `user.signingKey` — and,
       while the release record holds no adoption merge, setup's key —
       keeping `refs/waypost`; the way a key change after `hold abandon`
-      (S8), S9 or the audit removed whole goes on.
+      (S8), S9 or the audit removed whole goes on. It never rewrites the
+      repository's id: a difference is a broken state (§3).
     Every way refuses as `user.signingKey` a rotated key (S8), by its
     fingerprint, and a certificate. A clone
     lost without a copy of its bare repository is the recovery ADR's,
@@ -1407,7 +1443,11 @@ zones of `B`.
     `<default>` is read once per signature with `gh api repos/<origin>
     --jq .default_branch` and must equal the target of `git ls-remote
     --symref origin HEAD`; it is never taken from a pull request. Each
-    signature fetches, quietly and with `fetch.fsckObjects=true`,
+    signature fetches, quietly and with `fetch.fsckObjects=true` but the
+    checks of entry names, which a clone that never checks out does not
+    need, set to `ignore` (`fetch.fsck.hasDot`, `hasDotdot`,
+    `hasDotgit`, `emptyName`, `fullPathname`, `duplicateEntries`), so a
+    tree the agent planted outside every zone stops no form,
     exactly `+refs/heads/<default>`, `+refs/heads/waypost-approval/*` and
     the full id `<h>` — never all branches, whose names the agent
     chooses, and never `refs/pull/*`; no git output that may carry an
@@ -1428,8 +1468,9 @@ zones of `B`.
     trailers `Waypost-Scope-Approval: <h>` or `Waypost-Scope-Fence: <h>`,
     `Waypost-Scope-Base: <b>` and `Waypost-Scope-Repository: <id>`,
     `<id>` the repository's numeric id setup recorded (S6), which each
-    signature reads again through `gh api repos/<origin> --jq .id` and
-    refuses on a difference. The recipe's recheck compares the
+    signature reads again through `gh api repos/<origin> --jq .id`; a
+    difference is a broken state (§3), which setup run again does not
+    rewrite. The recipe's recheck compares the
     `(mode, oid)` of `.github/workflows` and the mode of `.github` in
     `h` and in the fresh default tip, byte for byte; folded neighbours
     are the review's, since `h` does not change between the run and the
@@ -1505,8 +1546,10 @@ zones of `B`.
     built and signed with an SSH key through `commit-tree -S`, the fixed
     subject `waypost: owner content on <parent>` and the trailers
     `Waypost-Owner-Content: <parent>` naming its only parent and
-    `Waypost-Scope-Repository: <id>` as signing writes it — to the rule
-    an ordinary commit, which grants nothing. Its signature is
+    `Waypost-Scope-Repository: <id>` naming this repository's id as
+    setup recorded it — a commit naming another is not owner content
+    here, so no exception, owner merge or chain rests on it — to the
+    rule an ordinary commit, which grants nothing. Its signature is
     judged only when the commit's headers (`cat-file commit`, up to the
     first blank line) hold exactly one header whose name begins with
     `gpgsig`, and that one is the object format's — `gpgsig` in a SHA-1
@@ -1551,8 +1594,9 @@ zones of `B`.
     agent's pull request, whose root is the agent's commit, is no chain
     of the owner's. An **owner merge** is a commit `M` of the default (an
     ancestor of its tip) with exactly two parents `P1` and `P2`, where `P2` is the top
-    of a chain whose root carries `Waypost-Owner-Content: <P1>` and
-    verifies under the key set for it, and `M`'s tree equals `P2`'s.
+    of a chain whose root carries `Waypost-Owner-Content: <P1>`, names
+    this repository's id and verifies under the key set for it, and
+    `M`'s tree equals `P2`'s.
     Whoever made it, such a commit lands exactly the content the owner
     signed on exactly that base. A window is **kept up to** a commit `t`
     as its kind requires: an adoption window when `B` is on `t`'s
@@ -1616,7 +1660,12 @@ zones of `B`.
     (for a certificate, its subject key's), and one LF, the same on
     every platform, a valid ref name for every key, pointing at that
     blob, which no force push erases; a key is compared by that
-    fingerprint wherever a rotation is read; nothing is read
+    fingerprint wherever a rotation is read, and a rotation is read by
+    its content, never by recomputing its name: each
+    `refs/waypost/rotated/*` must point at a blob of exactly `SHA256:`,
+    43 base64 characters and one LF, or the form refuses, and the blob
+    is written from a file of those bytes (S5), so a clone moved between
+    platforms keeps every rotation; nothing is read
     from the branch's history, where the agent can wrap abandoned owner
     content in a merge that copies an owner merge. These forms record
     them, each in its own transaction: `hold release`, every key that
@@ -1731,34 +1780,53 @@ zones of `B`.
     no platform's path rules decide what it can build — Git for
     Windows' index refuses `docs/aux.js`, a trailing dot, `<>:"|?*`
     and `\`, any of which an agent may plant outside every zone, and
-    `read-tree` of such a tip fails. From the fresh default tip's tree
-    it rebuilds only the trees on the changed paths, bottom up: each is
+    `read-tree` of such a tip fails. `<base>` is the fresh default
+    tip, or for adoption the tree `T0`: the tip with the entries
+    `.github` and `.github/workflows` removed when one is not a tree,
+    then `.github/waypost` removed whole — every entry there, quoted
+    names and names Windows refuses included — and whichever of
+    `.github/dependabot.yml` and `.github/dependabot.yaml` the owner
+    does not write; the recipe prints the number removed and those
+    fixed names, which are safe to print, and adds the owner's files,
+    `.github/waypost/` among them, to `T0`. Adoption refuses while
+    `.github/workflows` holds a path the recipe cannot pass (S8),
+    naming it in its C-quoted form: the owner removes it with plain git
+    first, while nothing is protected. From `<base>` the recipe
+    rebuilds only the trees on the changed paths, bottom up: each is
     read whole by `git -c core.quotePath=true ls-tree <tree id>` — no
     pathspec, so nothing is normalised — the entry of the next segment
-    matched on its C-quoted name, byte for byte; a written file enters
-    as the blob `hash-object -w --no-filters` writes, a removed entry
-    is dropped, a missing directory is created; and each tree is
-    written by `mktree` from those C-quoted lines on stdin, which it
-    unquotes, so a path is never an argument, is neither recomposed nor
-    normalised, and `/bin/sh` never handles a NUL. The owner lists
-    each path to remove as the C-quoted line `git -c core.quotePath=true
-    ls-tree -r --full-tree --name-only <tip>` prints, each equal, byte
-    for byte, to one such line naming a non-tree entry, split on `/`,
-    which quoting never escapes. Then `commit-tree -S` with that tip as
-    the only parent, the fixed subject and the trailers (S8).
-    Adoption's content first replaces `.github/waypost` whole by a tree
-    of the owner's files alone — removing every entry there, quoted
-    names and names Windows refuses included — removes the entries
-    `.github` and `.github/workflows` when one is not a tree, and
-    whichever of `.github/dependabot.yml` and `.github/dependabot.yaml`
-    the owner does not write, writes that as a tree `T0` and prints the
-    number removed and those fixed names, which are safe to print. The recipe then requires, in the same quoted form, every removed path
-    absent from the new tree, every written one present with its mode
-    and object id and, for adoption, `.github/waypost/` holding exactly
-    the files the owner wrote, and shows `git -c core.quotePath=true
-    diff-tree -r --no-renames <base> <new tree>`, `<base>` being `T0` for
-    adoption and the tip otherwise, through `LC_ALL=C cat -v` before the
-    push. It pushes to
+    matched on its C-quoted name, outer quotes dropped on both sides,
+    byte for byte; a written file enters as the blob `hash-object -w
+    --no-filters` writes, a removed entry is dropped, a tree a removal
+    leaves empty is dropped from its parent, as an index would, and a
+    missing directory is created; and each tree is written by `mktree`
+    from those C-quoted lines on stdin, which it unquotes, so a path is
+    never an argument, is neither recomposed nor normalised, and
+    `/bin/sh` never handles a NUL. `mktree` checks nothing but `/` — it
+    writes `..`, `.git`, an empty name, two entries of one name, and a
+    file and a directory of one name — so the recipe does what the
+    index did: the names of the owner's files are quoted by git, never
+    by the recipe (`ls-files -o` over the owner's directory as the work
+    tree, with an empty temporary index, `core.quotePath=true` and
+    `core.precomposeunicode=false`); a written path whose leading
+    segment names a non-tree in `<base>`, or which names a tree there,
+    is refused, and so is one with a segment that folds (§2) to `.git`
+    or is `.git` followed by dots or spaces, or `git~1` — the forms
+    git's own path check refuses on NTFS and HFS+; and after the build
+    no tree it wrote holds two entries whose names `ls-tree` prints
+    alike, and `git -c core.quotePath=true diff-tree -r --no-renames
+    <base> <new tree>` lists exactly the written paths — `M` with the
+    new mode and object id where `<base>` holds them, `A` elsewhere —
+    and the removed ones as `D`, nothing else, or the content is
+    refused. The owner lists each path to remove as the C-quoted line
+    `git -c core.quotePath=true ls-tree -r --full-tree --name-only
+    <tip>` prints, each equal, byte for byte, to one such line naming a
+    non-tree entry, split on `/` — which quoting never escapes — once
+    its outer quotes are dropped. Then `commit-tree -S` with that tip
+    as the only parent, the fixed subject and the trailers (S8). For
+    adoption the recipe also requires `.github/waypost/` holding
+    exactly the files the owner wrote, and it shows that `diff-tree`
+    through `LC_ALL=C cat -v` before the push. It pushes to
     `waypost-approval/<full id>` — the signed content is the expected
     `h` and the bound of precondition 2's exception — and opens its pull
     request as S8 does; signing then refuses a run whose head is not
@@ -1953,7 +2021,7 @@ zones of `B`.
 | `waypost commit` with zones | As today, staging happens in the scratch copy of the index. The rule runs on the tree the commit will have, by mode: with `-- <paths>` (`git commit --only`), a temporary index from `read-tree HEAD` plus `update-index --add --remove -- <paths>` from the working tree, as `--only` itself takes them — others' staged paths are not judged; in every other mode (a bare commit, `--all`, `--tracked`, a merge, a cherry-pick, revert or rebase in progress), `write-tree` of the index that will be committed, others' staged paths included; an index with unmerged entries is left to git's own refusal. It uses the pending trailers and `MERGE_HEAD` (through `git rev-parse --git-path`). A refusal exits 4 before `git commit`, leaving the real index as it was. Then the usual `git commit` — every hook, `commit.gpgSign`, merge state and reflog behave as in git; the team gate wraps it as today. Afterwards the commit git reports — the abbreviated id in its summary line, matched as `[<label>`, then any text without `]` (git translates ` (root-commit)`, in zh_CN as `（根提交）` with no ASCII space), then ` <hex>]`, with `<label>` the branch name from `symbolic-ref -q HEAD` read before the commit, `refs/heads/` stripped (never `--short` or `--abbrev-ref`, which print `heads/main` beside a tag `main`), or on a detached `HEAD` any text without `]` (git translates `detached HEAD`), and resolved with `rev-parse --verify <hex>^{commit}`; a summary that does not match exits 4 — must have the expected first parent; its tree and parsed `Waypost-*` trailers are compared with what was evaluated, and `HEAD` with that id: if `HEAD` does not contain it (a post-commit hook amended it) and the expected parent is an ancestor of `HEAD`, the rule runs on `<expected parent>..HEAD`; if the expected parent is not an ancestor (the branch was switched under it), exit 4 naming both ids; if `HEAD` contains it, a commit on top is someone else's and left alone. If anything differs, the rule runs again, and a refusal then exits 4 with the commit's id and leaves the commit in place (locally nothing is trusted; CI refuses it). `--dry-run` evaluates and prints. The refusal names the ADR, its quoted `why`, its `allow` (or "the audit's own zone"), the commits without a basis, the base, and the ways out: restore `p` to the base's content, rebase the commits away, or ask the owner to approve — for a fence crossing, a signed fence commit instead |
 | `waypost merge` with zones | `git merge --no-commit` brings the merged artifacts onto disk first; then as `waypost commit`. A refusal leaves the merge in progress, names the zone paths and the ways out — `git -C "$(git rev-parse --show-toplevel)" --literal-pathspecs restore --source=<full id of b> --staged --worktree --pathspec-from-file="$(git rev-parse --path-format=absolute --git-path waypost/restore-paths-<full id of b>)" --pathspec-file-nul`, with that file of NUL-separated zone paths, relative to the top level, written by Waypost at that same `--git-path` (per worktree, so not ADR-0010's common coordination directory) and named by the base so an older refusal's command never restores newer paths to an older base, `-C` and the absolute file path so it restores the same paths from any subdirectory (pathspecs are read relative to the cwd), and `--literal-pathspecs` so `src/auth/x*` or `src/app/[id]/page.tsx` restores only itself, never a sibling's uncommitted work (which also removes a path the merged branch added, and drops this side's own change of `p` too — the refusal says so) then `waypost commit`, or ask the owner (for a fence commit's paths: commit the merge with plain git, then the owner re-signs it with an empty fence commit) — and never suggests `git merge --abort`, which also unstages and resets what other sessions staged (`scripts/commit.mjs`). Forwards `--story` and `--task` |
 | `waypost scope check [--story <s>] <path…>` | Before editing: per path `ok`, `allowed`, `outside (story scope)`, `protected (ADR id, why)` for a zone path, `protected (the audit's own zone)` for a path in it, `protected (candidate, ADR id)` for a candidate whose change would be a fence crossing. Exit 0 all ok/allowed, 3 some outside and none protected, 4 some protected, 2 usage error |
-| `waypost scope audit --range <b>..<h> [--keys <file>]` | The rule as the required check runs it. Exit 4 on a missing basis, an unmet crossing or pin, or a candidate unreadable in `h`; 2 on an unknown range, a base that is not an ancestor of the head, or missing keys in CI. An ordinary command for the agent and anyone; CI runs the closure's `scope-audit.mjs`, which always requires `--keys` |
+| `waypost scope audit --range <b>..<h> [--keys <file> --repository <id>]` | The rule as the required check runs it. Exit 4 on a missing basis, an unmet crossing or pin, or a candidate unreadable in `h`; 2 on an unknown range, a base that is not an ancestor of the head, missing keys in CI, or `--keys` without a `--repository` of §3's form. An ordinary command for the agent and anyone; CI runs the closure's `scope-audit.mjs`, which always requires `--keys` and `--repository` |
 | `doctor` | Validates zones and story scopes, `allow` entries resolving to nothing (a dangling entry admits whoever creates it), a missing or too-long `why`, a zone selecting no tracked file (`warn`), a zone entry inside a submodule, an ADR's `allow` over a path in the audit's own zone (`warn`: no effect), a bound vault whose zones cannot apply, a folded collision under a zone entry among tracked files. No history walk, no graph edge |
 | `waypost-reviewer` | Receives the story's scope and the zones its diff touched |
 | CI | Enforces zones only. Refusing untrailered commits is the rule-compliance ADR's matter, not this audit's |
@@ -2790,9 +2858,18 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   approval or tag ruleset differs from the record, and passing with
   `--tags-checked`; a fork's pull request head carrying a commit with
   a recipe subject signed with `ssh-dss` — passed over, a new clone's
-  setup passing; one signed under a certificate, or an owner's
-  signature rewrapped in a certificate of the agent's CA — the subject
-  key rotated by its fingerprint, setup passing; a certificate as
+  setup passing; one signed under a certificate of each type of the
+  closed list, `sk-` ones included, or an owner's signature rewrapped
+  in a certificate of the agent's CA — the subject key rotated by its
+  fingerprint, setup passing; one under
+  `ssh-mldsa44-ed25519-cert-v01@openssh.com` — passed over; owner
+  content whose `Waypost-Scope-Repository` names another repository —
+  no exception of precondition 2, no owner merge, no chain; the
+  repository's id differing from setup's record — a broken state, the
+  approval, fork and window forms refusing, setup run again not
+  rewriting it; a rotation written on the Windows VM — read on macOS
+  after `--from`; a `refs/waypost/rotated/*` blob holding CR LF or a
+  key line — refused; a certificate as
   `user.signingKey` — refused by every way of setup; a recipe commit
   the owner signed in another repository, copied into a pull request —
   passed over, naming another repository's id, no key rotated; `setup
@@ -2824,8 +2901,12 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   — the second refused by `refs/waypost-move/lock`; `--from` from a
   clone without a release record, from one mid-move, or from itself —
   refused; any other form in a clone with `refs/waypost-move/` —
-  refused; a `user.signingKey` the source rotated — refused before the
-  source changes; an `unlock` and a new run in the source between
+  refused; `hold scan` in a clone mid-move — answering; a
+  `user.signingKey` the source rotated — refused before the source's
+  lock is taken; a kill after the old clone's transaction — `--from`
+  run again resuming though the source holds no release record any
+  more; a kill inside each of the three last transactions — finished
+  by the next run; an `unlock` and a new run in the source between
   `--from`'s lock and its transaction — the transaction failing on the
   nonce; a failure before
   the old clone's transaction — the old clone live, both locks dropped
@@ -2894,7 +2975,19 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   C-quoted form, and adoption's clean-up removing one by replacing
   `.github/waypost` whole — taken; S9 content on a tip holding
   `docs/aux.js`, `con.h` or `x.` outside every zone — built and pushed
-  from the Windows VM, which no `read-tree` there could; the sh and
+  from the Windows VM, which no `read-tree` there could; S9 writing
+  `a/x` where `a` is a file, a symlink or a submodule, writing `a`
+  where `a` is a tree, or a path with a segment `.git`, `.GIT`, `.git.`
+  or `git~1` — refused; removing a directory's last file — the emptied
+  tree dropped; an owner file whose name needs quoting written beside
+  an entry of the same bytes — one entry, not two; a duplicate, a stray
+  change or a name ending in CR after `mktree` — refused by the checks
+  after the build; PowerShell feeding `mktree` from a file of bytes —
+  the tree the sh recipe builds; adoption with a path the recipe cannot
+  pass under `.github/workflows` — refused naming it; adoption's
+  review listing `pin`, `pin.mjs` and `allowed_signers` as added to
+  `T0`; an agent's tree holding `..` outside every zone, if GitHub
+  takes it — no form stopped by the signing clone's fetch; the sh and
   PowerShell checks on the shared vectors — agreeing with `isUtf8` and
   with the set;
   a rule from another ruleset on the default — refused (S6); S9
@@ -3044,8 +3137,8 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   first segment carries none (`src\auth.js`, `C:x/y`, `1:x`, `é:x/y`),
   alike on Linux, macOS and the Windows VM; an approval or fence commit
   with no `Waypost-Scope-Repository`, two, a leading zero, or another
-  repository's id — an ordinary commit in the required check (locally
-  the last is taken: the form alone is checked there); an approval
+  repository's id — an ordinary commit in the required check (without
+  `--keys` the last is taken: the forms alone are checked there); an approval
   signed in another repository under the same owner key, over a fork's
   history or one merged in by `-s ours` — refused in the required
   check; the rule run from a subdirectory — the same
@@ -3109,7 +3202,7 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   an `includeIf`, `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT` with
   `GIT_CONFIG_KEY_0`/`GIT_CONFIG_VALUE_0`, and `GIT_CONFIG_SYSTEM` — no
   effect on the parse.
-- **Audit**: range required; `scope-audit.mjs` without `--keys`, `--base` or `--head` — exit 2;
+- **Audit**: range required; `scope-audit.mjs` without `--keys`, `--base`, `--head` or `--repository`, or with a `--repository` empty, `0x1f`, `012` or of 19 digits — exit 2; `scope audit --keys` run locally without `--repository` — exit 2;
   empty keys — exit 2; an unreadable candidate — exit 4.
 - **Text**: `why` with C0/C1, bidi, tag characters or variation selectors — a
   `doctor` issue; printed ids, paths and `why` — escaped.
@@ -4355,10 +4448,33 @@ runbook.
   pathspec cannot carry; S5's set and boundary vectors; `--from`'s
   nonce object, compare-and-swap, refusals and residuals; the probe's
   negative vector; Acceptance brought up to date.
-- A sixty-second critic pass on S6 and S9 (Windows included), and then
-  on the implementation story's code and its runbook results, is due
-  before acceptance.
+- Pass sixty-two (revision 61): the rule's core held, the seventh pass
+  running; `mktree` gave the index's tree on canonical input and
+  certificates rewrap both ways, as revision 61 said; but the closure
+  that judges (ii) runs with no `GITHUB_*` and was given no id, so the
+  repository trailer could be taken on its form alone in CI; `mktree`
+  writes duplicates, a file and a directory of one name, `.git`, empty
+  trees and, fed by a PowerShell pipeline, names ending in CR, none of
+  which S9 checked; resuming `--from` required a release record the
+  move had just moved away; a rotation's name, a hash of bytes,
+  differed by platform; `sk-` certificate types were misnamed; owner
+  content's id was a description, not a condition; the fetch's `fsck`
+  could stop every form on a tree S9 itself may now carry.
+  Folded in: `--repository` from `${{ github.repository_id }}`,
+  required with `--keys`; S9's `<base>` and `T0`, git-quoted owner
+  names, refusals of a file/directory clash and `.git`, emptied trees
+  dropped, and checks after the build; PowerShell's stdin from a file
+  of bytes; resumption first, the source's rotations read before its
+  lock, `hold scan` open mid-move, a nonce from a throwaway key, three
+  repeatable last transactions; rotations read by content; the seven
+  certificate types; owner content naming this repository; a changed
+  id a broken state; entry-name `fsck` checks ignored in the signing
+  clone, none in the throwaway one; adoption refusing an unpassable
+  workflow path; Acceptance brought up to date.
+- A sixty-third critic pass on these changes, and then on the
+  implementation story's code and its runbook results, is due before
+  acceptance.
 
 ---
 
-*Last updated: 2026-12-09*
+*Last updated: 2026-12-10*
