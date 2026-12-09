@@ -74,8 +74,10 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       Windows onto a zone's file (refused as in every zone), setup's
       `print-pubkey` probe with `-q` on the fixed vectors against the
       VM's own `ssh-keygen`, a commit signed under a certificate in a
-      fork's pull request head (passed over), and a revoked chain over
-      `src\auth.js` judged as on Linux.
+      fork's pull request head (its subject key rotated), a revoked
+      approval of `src\auth.js` judged as on Linux, and S9 content built
+      and pushed on a tip holding `docs/aux.js`, adoption replacing a
+      `.github/waypost` that holds `a\b`.
 - [ ] The recovery ADR decided after its live run on a throwaway
       repository, before adoption in this repository: accepted and
       implemented in the adopted `W`, or rejected with its fallback
