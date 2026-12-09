@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised fifty-six times (2026-11-07 … 2026-12-08) after fresh-context critic passes |
+| **Status** | proposed — revised fifty-seven times (2026-11-07 … 2026-12-09) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -398,7 +398,13 @@ protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"
   finds no other binding chain — then the owner removes the requirement
   (which `hold release` then requires, S6), runs `hold release`, which
   rotates every key the removed `allowed_signers` held (S8), disables the
-  hold once `hold scan` is empty, and only then deletes the rulesets. The review
+  hold once `hold scan` is empty, and only then deletes the rulesets —
+  unless the audit is to be adopted again, which keeps them: the
+  release after a removal holds no adoption merge, so the same clone,
+  given a new key by setup run again, adopts as the first time (S8); a
+  clone whose rulesets were deleted adopts again as a new one (S6). The
+  removal is recognised by the four files alone; a Dependabot
+  configuration goes with them or stays. The review
   warns of it. The review and `scope check` name
   it "the audit's own zone".
 - **Folding**, applied to entries and paths alike: map Georgian Asomtavruli
@@ -489,15 +495,21 @@ protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"
 ### 3. The rule, and the required check
 
 **The rule** (one function in `scripts/scope.mjs`). Git runs with
-`GIT_NO_REPLACE_OBJECTS=1` and `GIT_LITERAL_PATHSPECS=1` (only for the rule's
-own calls), full ref names and full object ids, and plumbing only: `git
+`GIT_NO_REPLACE_OBJECTS=1`, `GIT_LITERAL_PATHSPECS=1` and `-c
+core.precomposeunicode=false` (only for the rule's own calls), from the
+repository's top level as the working directory, so a pathspec is
+neither recomposed nor read against a subdirectory, full ref names and
+full object ids, and plumbing only: `git
 rev-list --parents`, and `git diff-tree -r -z --no-renames
 --ignore-submodules=none --name-only --root --always --format=%x00%H
 --stdin` fed one `<commit> <first parent>` line per commit (a root commit
 alone), and for the freshness check (below) one `<commit> <X>` line per
 commit it lists, with the paths it judges as literal pathspecs after
 `--` in command-line-sized batches, so each line prints only those of
-them that differ. Its output is, per commit, `\0<id>\0` followed either by nothing (an
+them that differ. A path is carried as the bytes git printed; a range
+whose judged paths include one that is not valid UTF-8 fails the rule
+closed, since a command line built from a string cannot carry it back
+and a pathspec that misses would print no difference. Its output is, per commit, `\0<id>\0` followed either by nothing (an
 empty diff) or by `\n<path1>\0<path2>\0…`: after the id the next token is
 empty, absent, or starts with `\n`, of which one is stripped (a path may
 itself begin with `\n`); anything else, or a fed id appearing other than
@@ -794,7 +806,16 @@ zones of `B`.
     <base64>` read by `ssh-keygen -l -f`; a key is `<type> <base64>`.
     Any other line — a raw `.pub` without a principal, `namespaces=` or
     `valid-before=`, a CR — makes the list unreadable, since
-    `verify-commit` would pass over such a key without a word; the workflow runs `node <dir>/scope-audit.mjs
+    `verify-commit` would pass over such a key with no more than a
+    line on stderr. `<principal>` is one or more of `A-Z a-z 0-9 . _ @
+    + -`, and the comment, when present, bytes from `0x20` to `0x7E`;
+    a quote, which ssh reads as the start of a quoted principal, is
+    outside both. The audit reads the head's `allowed_signers` the same
+    way: while the head holds any of `scope-audit.yml`, `pin`, `pin.mjs`
+    and `allowed_signers`, an `allowed_signers` missing, unreadable or
+    without a key line is verdict `4` naming it, so such a file is
+    refused in its pull request rather than stopping every run after
+    it lands. The workflow runs `node <dir>/scope-audit.mjs
     --base <B> --head <h> --keys <file>` with the cwd the project's
     repository, and a missing argument or a missing, empty or unreadable
     list exits 2;
@@ -892,7 +913,8 @@ zones of `B`.
   force push); the
   audit's, the approval or the tag ruleset's `updated_at` differing from
   the window's or the release record's; no release record (a clone
-  lost, or set up after adoption without the old clone's refs); every
+  lost without a copy, which a new clone after adoption does not
+  replace, S6); every
   owner key lost. In the recipe's kind the window forms (`hold open`,
   `hold release`, the merge form, the content form) and the approval
   and fork forms refuse, naming the state in fixed words; `hold
@@ -919,10 +941,11 @@ zones of `B`.
   the agent's pull requests stop too; otherwise it is left off, and
   those that need no approval still merge on a green check. The owner's only way forward is a decision outside the recipe,
   recorded with its reason and times in an ops note and outside this
-  ADR's guarantee, which leaves the recipe refusing as before — setup
-  too refuses while the audit's ruleset holds its check and the tip
-  holds the pin (S6), and `hold abandon` needs a release record, so a
-  new clone cannot adopt again past a protected span; and the
+  ADR's guarantee, which leaves the recipe refusing as before — a new
+  clone's setup too refuses once the tip holds the audit's workflow or
+  the audit's ruleset its check (S6), and `hold abandon` needs a
+  release record, so a new clone cannot adopt again past a protected
+  span; and the
   recovery code itself would reach a frozen repository only as a pin
   upgrade, which GitHub's kind refuses — a question for the recovery
   ADR. In Waypost that ADR is decided before adoption (epic WP-26).
@@ -1104,28 +1127,46 @@ zones of `B`.
       form without its check — and refuses otherwise, naming the two
       ways below; neither state is one the agent can set (the ruleset is
       the owner's, the workflow is in the audit's own zone once
-      adopted). It also refuses as `user.signingKey` a key under which a
-      signature on a fetched `waypost-approval/` branch or pull request
-      head verifies — a key an old clone used, whose rotations a new
-      clone cannot know, so a new clone always signs with a new key.
-    - **Moved**, `setup --from <path of the old bare clone>`: it first
-      fetches the old clone's `refs/waypost/*` and keep refs, then does
-      the rest of setup — the configuration snapshot, the origin, the
-      rulesets' ids — and refuses no state; the owner then deletes the
-      old clone's `refs/waypost`, retiring it, so two clones never hold
-      diverging windows.
+      adopted). In the transaction that writes that record it records
+      as rotated (S8) the public key carried by every SSH signature on
+      the chain of each `waypost-approval/` branch tip of the base
+      repository and of each head of a pull request from such a branch
+      of the base repository — keys an old clone used, whose rotations
+      a new clone cannot know, so a new clone always signs with a new
+      key and no old chain revives under a later adoption. Fork heads
+      are not read: anyone may open one carrying an owner's public
+      signature, and branches of the base repository under
+      `waypost-approval/` only the owner creates (precondition 1). The
+      record holds no time, so `hold scan` and `hold release` read every
+      such pull request until the first release.
+    - **Moved**, `setup --from <path of the old bare clone>`, only into a
+      clone with no `refs/waypost`: it refuses while the old clone holds
+      `refs/waypost/lock`, fetches its `refs/waypost/*` and keep refs,
+      then retires the old clone itself — deleting its window and
+      release record by compare-and-swap and writing
+      `refs/waypost/retired`, on which every form there refuses — and
+      then does the rest of setup — the configuration snapshot, the
+      origin, the rulesets' ids — refusing no state. A copy older than
+      the clone it was taken from is not a way in: `--from` reads the
+      live clone, so two clones never hold diverging windows.
     - **Again**, in a clone with a release record and no window open: it
       redoes the rest of setup and may replace `user.signingKey` — and,
-      before a released adoption, setup's key — keeping `refs/waypost`;
-      the way a key change after `hold abandon` (S8) or S9 goes on.
+      while the release record holds no adoption merge, setup's key —
+      keeping `refs/waypost`; the way a key change after `hold abandon`
+      (S8), S9 or the audit removed whole goes on.
     Every way refuses a rotated key (S8) as `user.signingKey`. A clone
     lost without a copy of its bare repository is the recovery ADR's,
-    except before a released adoption: there an adoption merged with a
-    red first run is undone outside the recipe by the owner's pull
-    request removing `.github/workflows/scope-audit.yml`, `pin`,
-    `pin.mjs` and `allowed_signers`, merged in the web interface while
-    the audit's ruleset still lacks its check — nothing is protected
-    yet — after which a new clone writes its first release record.
+    except while the audit's ruleset still lacks its check, which only
+    the owner changes and which is the observable sign that nothing is
+    protected yet: there an adoption merged with a red first run is
+    undone outside the recipe by the owner's pull request removing
+    `.github/workflows/scope-audit.yml`, `pin`, `pin.mjs` and
+    `allowed_signers`, from a `waypost-approval/` branch, which the
+    agent cannot write, merged in the web interface with the hold still
+    active; then a new clone writes its first release record and
+    rotates the old keys, the owner closes the old approval pull
+    requests, and the hold is disabled once `hold scan` is empty. A
+    lost clone after the check is required is the recovery ADR's.
     The hold is
     checked where it must hold — `hold open` and `hold release`, before
     S9's `read-tree`, before each push of owner content and each
@@ -1200,7 +1241,10 @@ zones of `B`.
     without them is a refusal. Any difference is a refusal naming the
     ruleset, printed in fixed words.
   - **S7 One fetch rule.** Setup is `git init --bare`, `git remote add
-    origin <url>` and a quiet fetch of the default branch only.
+    origin <url>` and a quiet fetch of the default branch only, but for
+    a new clone's reading of the base repository's `waypost-approval/`
+    branches and pull request heads by full id (S6) and `hold
+    release`'s and `hold scan`'s (S8).
     `<default>` is read once per signature with `gh api repos/<origin>
     --jq .default_branch` and must equal the target of `git ls-remote
     --symref origin HEAD`; it is never taken from a pull request. Each
@@ -1227,7 +1271,14 @@ zones of `B`.
     `(mode, oid)` of `.github/workflows` and the mode of `.github` in
     `h` and in the fresh default tip, byte for byte; folded neighbours
     are the review's, since `h` does not change between the run and the
-    signature. The recipe pushes to the base repository itself, after a
+    signature. Unless `<h>` is owner content (S9) or a recipe signature
+    over it, the recipe also refuses a head whose
+    `.github/waypost/allowed_signers` differs from the fresh tip's, or
+    that lacks any of `scope-audit.yml`, `pin`, `pin.mjs` and
+    `allowed_signers` the tip holds: owner keys and the audit's removal
+    change only through S9 content in a window, so every key that leaves
+    leaves through a merge the window records (S8). A pin upgrade
+    replaces `pin` and `pin.mjs` and stays an approval. The recipe pushes to the base repository itself, after a
     second `[y/N]`, and then opens the pull request, only when the review
     says `push=yes` and the recheck agrees, or when `<h>` is owner
     content (S9), or a recipe signature over it, whose content's only
@@ -1374,14 +1425,19 @@ zones of `B`.
     LF, the same on every platform, a valid ref name for every key,
     pointing at that blob, which no force push erases; nothing is read
     from the branch's history, where the agent can wrap abandoned owner
-    content in a merge that copies an owner merge. Two forms record
-    them, each in its closing transaction: `hold release`, every key
-    that `allowed_signers` held at `B` or in the tree of a merge the
-    merge form made in the window (the window records each), and that
-    the released tip's `allowed_signers` lacks — for the audit removed
-    whole, every key of its first parent's, so no chain signed before
-    the removal binds after it or revives under a later adoption, which
-    takes a new key; and `hold abandon` (below). An agent's pull request
+    content in a merge that copies an owner merge. These forms record
+    them, each in its own transaction: `hold release`, every key that
+    `allowed_signers` held in the tree of a merge the merge form made in
+    the window (the window records each) or, in an S9 window, at `B`,
+    and that the released tip's `allowed_signers` lacks — in an adoption
+    window `B`'s file is the agent's and is not read; for the audit
+    removed whole, every key of its first parent's, so no chain signed
+    before the removal binds after it or revives under a later adoption,
+    which takes a new key; `hold open`, every key the release record's
+    tip held and `B` lacks, both trees the owner's since a key leaves
+    only through S9 content (S8, the approval form); a new clone's setup
+    (S6); and `hold abandon` (below). Owner content that changes
+    `allowed_signers` is merged only by the merge form. An agent's pull request
     that adds a key and removes it, or drops an owner key and adds it
     back, rotates nothing, since only the recipe's own merges count. A
     head **adds one back** when its `allowed_signers` holds a rotated
@@ -1440,7 +1496,10 @@ zones of `B`.
     pull request from such a branch of the base repository, open or
     closed, updated since the time the release record holds, fetched by
     its full id. It then writes the release record and removes the
-    window in one `update-ref --stdin` transaction and says, in fixed
+    window in one `update-ref --stdin` transaction — after the audit
+    removed whole the record holds no adoption merge, so the clone is
+    back before adoption and setup run again may replace setup's key
+    (S6) — and says, in fixed
     words, that the hold may be disabled — and the owner disables it
     only while `hold scan` finds no chain that binds. `hold abandon` requires a release
     record with no adoption merge in it, so a clone without one never
@@ -1566,7 +1625,8 @@ zones of `B`.
     too. Deleting
     the branch only tidies, and only after `hold release`, which finds
     chains by branch tips and pull request heads. GitHub's web editor is
-    the other way, for content without workflow files, outside any
+    the other way, for content without workflow files or the audit's
+    own files, outside any
     window and never on a chain's branch, through a pull request it
     opens (precondition 3 admits no push to the default); what it
     commits is no owner content. Only the rows of `adr/README.md` are edited by hand;
@@ -2507,7 +2567,15 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   first run is red, the audit's ruleset returned to the form without
   its check, setup's tip check skipped — passing; refused while the
   approval or tag ruleset differs from the record, and passing with
-  `--tags-checked`; a new clone after adoption — refused, under any
+  `--tags-checked`; a new clone's setup — the keys of signatures on
+  the base repository's approval branches and pull request heads
+  rotated, a fork's pull request head carrying an owner's public
+  signature — not read; `setup --from` into a clone that has
+  `refs/waypost`, or while the old clone holds its lock — refused, and
+  the old clone retired, every form there refusing; setup run again
+  with a window open — refused; setup run again after the audit removed
+  whole — setup's key replaced and the audit adopted again in the same
+  clone with the rulesets kept; a new clone after adoption — refused, under any
   owner key, naming `--from` and set-up-again; a new clone whose key
   verifies a signature on a fetched approval branch — refused; `setup
   --from` after a released adoption — passing, the old clone's
@@ -2532,8 +2600,18 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   otherwise, without `allowed_merge_methods`, or allowing rebase merges
   — refused by S6; with `dismissal_restriction` or
   `require_extra_approval_for_unattributed_changes` set — taken; with
-  a key the list does not name — refused naming it; `allowed_signers` churned by the agent before adoption, and
-  removed with the whole audit — no key rotated; a signature with a
+  a key the list does not name — refused naming it; `allowed_signers`
+  churned by the agent before adoption, every public owner key planted
+  at an adoption window's `B` — no key rotated; the audit removed whole
+  — every key of the removed file rotated; an approved agent's pull
+  request dropping a key from `allowed_signers`, or removing `pin`,
+  `pin.mjs`, `scope-audit.yml` or `allowed_signers` — refused by the
+  approval and fork forms, a pin upgrade replacing `pin` and `pin.mjs`
+  — taken; a key removed by S9 content merged in the web interface in
+  an S9 window — rotated at `release`; a key the release record's tip
+  held and `B` lacks — rotated at `hold open`; an agent's pull request
+  whose `allowed_signers` holds a raw `.pub`, CRLF, options or a quoted
+  principal while an audit file stays — verdict `4` in its own run; a signature with a
   key the fresh tip's `allowed_signers` lacks — refused; for random
   chains and later bases that add keys, binding false still implying
   the rule's refusal; a hold
@@ -2673,7 +2751,11 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   older than `X`, freshness implying `b:p == X:p`, and the per-commit
   check against `X` agreeing with the check step by step; a merge with
   two parents on the paths from `X` — fed once, no closed failure; `X`
-  an annotated tag's id or upper-case hex — an ordinary commit; an abandoned pull request's approval with `p` unchanged —
+  an annotated tag's id or upper-case hex — an ordinary commit; a
+  revoked approval of a non-ASCII, an NFD (macOS, with
+  `core.precomposeunicode` true) and a non-UTF-8 path — stale, the last
+  failing the rule closed; the rule run from a subdirectory — the same
+  verdict; an abandoned pull request's approval with `p` unchanged —
   accepted (residual); `X` not an ancestor of `b`, unresolvable, or with
   `p` outside a zone at `X` — refused; a mode-only change compared by mode;
   an absent path equals only absent; a fence commit with a non-fence path —
@@ -3854,10 +3936,32 @@ runbook.
   rotating every key it removed; setup's three ways — new, `--from`,
   again — and a new clone signing with a new key; the pre-adoption way
   out by the owner's web merge; the removal's order written out.
-- A fifty-seventh critic pass on S6, S8, S9 and Acceptance, and then on
-  the implementation story's code and its runbook results, is due
-  before acceptance.
+- Pass fifty-seven (revision 56): literal pathspecs silently missed a
+  non-UTF-8 path, an NFD path under macOS's `core.precomposeunicode`
+  and a call from a subdirectory, so a revoked approval passed in CI
+  and a chain bound for ever in the recipe; a key dropped by an
+  approved pull request outside any window was never rotated; the
+  closed key form was checked on owner content only, so an approved
+  raw `.pub` stopped every later run, an approved pull request could
+  remove the audit past its order, and a quoted principal passed the
+  form inert; re-adoption after the audit removed whole deadlocked;
+  a new clone read fork heads, so anyone could veto an owner key,
+  and `--from` overwrote state and left the old clone live; an
+  adoption window's `B`, the agent's, fed rotations.
+  Folded in: pathspecs from the top level without recomposition and a
+  non-UTF-8 path failing closed; `allowed_signers` and the audit's
+  removal only through S9 content — the approval and fork forms
+  refusing the rest, a pin upgrade still an approval — and the head's
+  `allowed_signers` checked by the audit in its own run; the
+  principal's and comment's characters; rotations at `hold open` too
+  and never from an adoption window's `B`; a removal's release
+  holding no adoption merge; a new clone rotating the keys on the base
+  repository's approval chains; `--from` into an empty clone, retiring
+  the old.
+- A fifty-eighth critic pass on these changes, and then on the
+  implementation story's code and its runbook results, is due before
+  acceptance.
 
 ---
 
-*Last updated: 2026-12-08*
+*Last updated: 2026-12-09*

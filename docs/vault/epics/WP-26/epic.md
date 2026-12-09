@@ -5,7 +5,7 @@ title: "Scope and protected zones"
 status: planned
 priority: p2
 created: 2026-12-01
-updated: 2026-12-08
+updated: 2026-12-09
 external_refs: {}
 tags: []
 code_refs: []
@@ -20,7 +20,7 @@ reviewed_at: null
 | **Status** | planned |
 | **Priority** | p2 |
 | **Created** | 2026-12-01 |
-| **Updated** | 2026-12-08 |
+| **Updated** | 2026-12-09 |
 
 ---
 
@@ -118,4 +118,4 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 
 ---
 
-*Last updated: 2026-12-08*
+*Last updated: 2026-12-09*
