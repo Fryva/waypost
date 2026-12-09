@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, renameSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, renameSync, truncateSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkCodeRefs, checkEvidenceAnchors, checkEpicSize, EPIC_SIZE_BUDGET, checkSupersedes, checkAcceptanceGate } from "../scripts/doctor-integrity.mjs";
+import { checkCodeRefs, checkEvidenceAnchors, ANCHOR_FILE_MAX, checkEpicSize, EPIC_SIZE_BUDGET, checkSupersedes, checkAcceptanceGate } from "../scripts/doctor-integrity.mjs";
 import { buildNodeIndex, loadLayout } from "../scripts/lib.mjs";
 
 function fixture(t) {
@@ -225,4 +225,21 @@ test("evidence anchors: a missing file or a missing literal is reported, by stat
   const adr = Object.freeze({ kind: "adr", rel: "adr/x.md", fm: { status: "accepted" }, body: 'tests/a.test.mjs#"gone"' });
   assert.deepEqual(checkEvidenceAnchors([adr], root).map((f) => f.level), ["warn"]);
   assert.deepEqual(checkEvidenceAnchors([Object.freeze({ kind: "adr", rel: "adr/y.md", fm: {}, body: "no anchors here" })], root), []);
+});
+
+test("evidence anchors: a file over 4 MiB is read; one over the bound is an unchecked warning at any status, not a missing file", t => {
+  const root = fixture(t);
+  mkdirSync(join(root, "src"));
+  // Sparse files: the size is real, the disk holds only the literal.
+  writeFileSync(join(root, "src", "big.rs"), "fn big_test() {}\n");
+  truncateSync(join(root, "src", "big.rs"), 5 * 1024 * 1024);
+  writeFileSync(join(root, "src", "huge.rs"), "fn huge_test() {}\n");
+  truncateSync(join(root, "src", "huge.rs"), ANCHOR_FILE_MAX + 1);
+  const body = 'src/big.rs#"fn big_test"\nsrc/huge.rs#"fn huge_test"\nsrc/big.rs#"fn gone"';
+  for (const [status, level] of [["done", "issue"], ["planned", "warn"]]) {
+    const found = checkEvidenceAnchors([Object.freeze({ kind: "story", rel: "s.md", fm: { status }, body })], root);
+    assert.deepEqual(found.map((f) => f.level), ["warn", level], JSON.stringify(found));
+    assert.match(found[0].message, /src\/huge\.rs#"fn huge_test" names a file over 32 MiB, which doctor does not read: the anchor is unchecked/);
+    assert.match(found[1].message, /src\/big\.rs#"fn gone": the file no longer contains this text/, "a 5 MiB file is read");
+  }
 });

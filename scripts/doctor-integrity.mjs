@@ -222,19 +222,27 @@ export function checkCodeRefs(artifacts, proj, epicFolderPath = "epics") {
 // placeholder the pattern never matches.
 // The path is any letters or digits (any script) and `_ . / @ + -`, no spaces.
 const EVIDENCE_ANCHOR = /(?<![\p{L}\p{N}_./@+-])([\p{L}\p{N}_.@][\p{L}\p{N}_./@+-]*)#"([^"\n]+)"/gu;
-const ANCHOR_FILE_MAX = 4 * 1024 * 1024;
+// A named file is read whole, once per run; the bound keeps a log or a dump
+// named by mistake out of memory. It sits far above source files: a real
+// project's single source file passed the earlier 4 MiB bound and still grows.
+// A file over it is not read, so its anchor is reported as unchecked — a
+// warning at any status, never the missing-file issue it is not.
+export const ANCHOR_FILE_MAX = 32 * 1024 * 1024;
+const TOO_LARGE = Symbol("too large");
 export function checkEvidenceAnchors(artifacts, proj) {
   const out = [];
   const texts = new Map();
   const textOf = (path) => {
     if (!texts.has(path)) {
-      // Only a regular file inside the project, and not a huge one.
+      // Only a regular file inside the project; a huge one is not read.
       let t = null;
       const abs = resolve(proj, path);
       const rel = relative(proj, abs);
       if (rel && !rel.startsWith("..") && !isAbsolute(rel)) {
-        try { const st = statSync(abs); if (st.isFile() && st.size <= ANCHOR_FILE_MAX) t = readFileSync(abs, "utf8"); }
-        catch { /* missing or unreadable */ }
+        try {
+          const st = statSync(abs);
+          if (st.isFile()) t = st.size <= ANCHOR_FILE_MAX ? readFileSync(abs, "utf8") : TOO_LARGE;
+        } catch { /* missing or unreadable */ }
       }
       texts.set(path, t);
     }
@@ -261,6 +269,9 @@ export function checkEvidenceAnchors(artifacts, proj) {
         if (text === null) {
           out.push(finding("vault", level, "evidence-anchor",
             `Evidence anchor ${path}#"${literal}" names a file that does not resolve inside the project (status: ${status || "—"}).`, a.rel));
+        } else if (text === TOO_LARGE) {
+          out.push(finding("vault", "warn", "evidence-anchor",
+            `Evidence anchor ${path}#"${literal}" names a file over ${ANCHOR_FILE_MAX / 1024 / 1024} MiB, which doctor does not read: the anchor is unchecked (status: ${status || "—"}).`, a.rel));
         } else if (!text.includes(literal)) {
           out.push(finding("vault", level, "evidence-anchor",
             `Evidence anchor ${path}#"${literal}": the file no longer contains this text — the test was renamed or removed (status: ${status || "—"}).`, a.rel));
