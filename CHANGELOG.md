@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A lease on a vault file no longer refuses another session's lease or commit of a root file with the same relative name, and the reverse: `docs/vault/kanban.md` and a root `kanban.md` were both recorded as `kanban.md`, so the refusal named a holder who never touched the file. A lease now records its base (`vault`, `project` or `abs`). Where git says the filesystem ignores case (`core.ignorecase`), a lease on `readme.md` now covers `README.md`. A lease written before this change matches as it did (WP-15).
 
+- `waypost doctor` reads a file named by an evidence anchor up to 32 MiB instead of 4 MiB, and a file over the bound is now reported as unchecked — a warning at any status — rather than as "names a file that does not resolve inside the project", an issue for a done story. A project's 4.3 MiB Rust `lib.rs` turned two valid anchors into two doctor issues although the file was there and held both tests (WP-16).
+
 ## [0.17.0] — 2026-11-19
 
 ### Added
