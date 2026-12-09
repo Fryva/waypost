@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 59; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 60; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -222,19 +222,22 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 59), which
+12. **What the scope ADR now settles itself** (its revision 60), which
    this ADR must keep: the freshness check — every commit on
    `--ancestry-path X..b` holding `p` as the canonical `X` does,
    strictly stronger than `b:p == X:p`, run from the top level without
    recomposing pathspecs, a non-UTF-8 path in every active zone and
-   judged on raw bytes — so a
+   judged on raw bytes, as is one holding `\` or a drive prefix — so a
    reordered first-parent line resets nothing, an unrelated merge
    voids nothing and a revocation holds; binding by the same check; one
    closed form of a key line, checked by the audit on a head while it
    keeps any audit file; the four audit files all or nothing and
    `pin.mjs` tied to its pin;
    `allowed_signers` and the audit's removal changing only through S9
-   content; the recipe's checks by ancestry and S9 windows kept by
+   content; S9 refusing a path the recipe cannot pass (not UTF-8, a
+   control byte, `\`, a drive prefix) except in an adoption's clean-up
+   — an exception re-adoption must keep, or it could not remove such a
+   path planted in `.github/waypost`; the recipe's checks by ancestry and S9 windows kept by
    ancestry under the audit's full form, or up to an owner merge
    removing the audit, so an agent's push breaks nothing outside an
    adoption window; `hold scan`, the hold kept active while a chain
@@ -247,10 +250,13 @@ is adopted in Waypost's own repository (epic WP-26).
    rotating every key it removed and releasing no adoption merge, so
    the same clone adopts again with a new key; setup's three ways —
    new, refusing once the tip holds the audit's workflow or the
-   ruleset its check; `--from` into an empty clone, taking the old
-   clone's lock, retiring it in one transaction with a nonce that lets
-   a failed move resume, and `setup --retire` for an original left
-   live;
+   ruleset its check, reading keys with `-q` after a probe on fixed
+   vectors and passing over a certificate's key; `--from` into an
+   empty clone under its own lock, setup done before the move, the old
+   clone retired in one transaction with a nonce kept apart from the
+   import, so a move killed at any point resumes, and `setup --retire`
+   for an original left live only while its state equals the moved
+   clone's record;
    again, replacing the signing key; `hold abandon` needing a release
    record and rotating binding chains' keys; the audit removed whole
    closing by `hold release`.
@@ -332,7 +338,7 @@ against in the live run.
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   — revision 50 (`a41dd44`) for the starting point, critic passes 51
-  to 59 for the open items.
+  to 60 for the open items.
 
 ---
 

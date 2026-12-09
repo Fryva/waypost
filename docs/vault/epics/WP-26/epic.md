@@ -71,8 +71,11 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       S1–S12 each by a test named by its number.
 - [ ] The live runbook passes on macOS, Linux and the Windows VM —
       there including a path not valid UTF-8 checked out by Git for
-      Windows onto a zone's file (refused as in every zone) and setup's
-      `print-pubkey` probe against the VM's own `ssh-keygen`.
+      Windows onto a zone's file (refused as in every zone), setup's
+      `print-pubkey` probe with `-q` on the fixed vectors against the
+      VM's own `ssh-keygen`, a commit signed under a certificate in a
+      fork's pull request head (passed over), and a revoked chain over
+      `src\auth.js` judged as on Linux.
 - [ ] The recovery ADR decided after its live run on a throwaway
       repository, before adoption in this repository: accepted and
       implemented in the adopted `W`, or rejected with its fallback
