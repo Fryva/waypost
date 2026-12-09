@@ -69,7 +69,10 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 
 - [ ] Every item of the ADR's Acceptance holds, invariants R1–R6 and
       S1–S12 each by a test named by its number.
-- [ ] The live runbook passes on macOS, Linux and the Windows VM.
+- [ ] The live runbook passes on macOS, Linux and the Windows VM —
+      there including a path not valid UTF-8 checked out by Git for
+      Windows onto a zone's file (refused as in every zone) and setup's
+      `print-pubkey` probe against the VM's own `ssh-keygen`.
 - [ ] The recovery ADR decided after its live run on a throwaway
       repository, before adoption in this repository: accepted and
       implemented in the adopted `W`, or rejected with its fallback
