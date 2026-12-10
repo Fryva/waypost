@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 71; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 72; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -222,7 +222,7 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 71), which
+12. **What the scope ADR now settles itself** (its revision 72), which
    this ADR must keep: the freshness check — every commit on
    `--ancestry-path X..b` holding `p` as the canonical `X` does,
    strictly stronger than `b:p == X:p`, run from the top level without
@@ -282,12 +282,17 @@ is adopted in Waypost's own repository (epic WP-26).
    and naming that clone, are clones lost, cases this ADR must also
    cover after a released adoption — and `setup --retire`
    for an original left live only while its state equals the moved
-   clone's record, never its own clone;
+   clone's record, never its own clone or a retired one, told apart
+   by a probe blob, not a path;
    again, under the lock, replacing the signing key with no window
    open and with one open rewriting the configuration and the setup
    record alone, setup's key taken from the window or the release
    record — the setup record a ref outside `refs/waypost/`, read
-   strictly by every other form; `hold abandon` needing a release
+   strictly by every form but setup's and `unlock`, setup's key kept as
+   its key line in the record, the adoption window and the release
+   record, every window and release record parsed as strictly, and each
+   release record's time, `YYYY-MM-DDTHH:MM:SSZ`, never earlier than
+   the one before — a rule any record this ADR writes must keep; `hold abandon` needing a release
    record and rotating binding chains' keys; the audit removed whole
    closing by `hold release`.
 13. **If rejected**, the fallback this ADR names in its place — at the
@@ -368,7 +373,7 @@ against in the live run.
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   — revision 50 (`a41dd44`) for the starting point, critic passes 51
-  to 71 for the open items.
+  to 72 for the open items.
 
 ---
 
