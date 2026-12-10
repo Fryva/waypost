@@ -79,8 +79,11 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       and pushed on a tip holding `docs/aux.js`, adoption replacing a
       `.github/waypost` that holds `a\b`, S9's checks after `mktree`
       (a duplicate, a file/directory clash, `.git`, an emptied tree)
-      with PowerShell feeding it from a file of bytes, and a rotation
-      written there read on macOS after `--from`.
+      with PowerShell feeding it from a file of bytes, a symlink in the
+      owner's directory refused unread, a transaction killed after its
+      prepare recovered by `unlock`, a rotation written there read on
+      macOS after `--from`, and what GitHub's push accepts (`..`, a
+      zero-padded mode, a long `.gitattributes` line) recorded.
 - [ ] The recovery ADR decided after its live run on a throwaway
       repository, before adoption in this repository: accepted and
       implemented in the adopted `W`, or rejected with its fallback
