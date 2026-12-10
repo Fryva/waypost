@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised sixty-eight times (2026-11-07 … 2026-12-10) after fresh-context critic passes |
+| **Status** | proposed — revised sixty-nine times (2026-11-07 … 2026-12-10) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1140,7 +1140,7 @@ zones of `B`.
     `path` `.github/workflows/scope-audit.yml`, `head_sha` equal to the
     header's `h`, the run id and `run_attempt` equal to the header's and
     to the ones S3 found; the artifact fetched with `gh run download <id>
-    -n scope-review-<attempt>` into a private temporary directory; the
+    -R github.com/<origin> -n scope-review-<attempt>` into a private temporary directory; the
     run re-read afterwards with `status`, `run_attempt`, `head_sha` and
     `conclusion` unchanged. The signing line's `h` and `b` equal the
     header's; the header's `wf` holds the same `scope-audit.yml` blob as
@@ -1173,7 +1173,9 @@ zones of `B`.
     only after every `GIT_*` variable is unset — inherited ones
     included, found through `export -p` in sh, and on Windows matched
     without regard to case, as Windows reads an environment name (the
-    one comparison that ignores case) — and with them the recipe's own
+    one string comparison that ignores case, by `OrdinalIgnoreCase`;
+    S9's fold lowers ASCII letters byte by byte), the environment listed
+    again afterwards and any `GIT_*` left a refusal — and with them the recipe's own
     set (`GIT_CONFIG_GLOBAL`, S6; `GIT_INDEX_FILE` and
     `GIT_ATTR_NOSYSTEM`, S9; `GIT_LITERAL_PATHSPECS`,
     `GIT_NO_LAZY_FETCH` and `GIT_CEILING_DIRECTORIES` on the git calls
@@ -1181,8 +1183,13 @@ zones of `B`.
     pairs, `GIT_NAMESPACE`, `GIT_DEFAULT_REF_FORMAT` and
     `GIT_TEMPLATE_DIR` would otherwise change unseen the configuration
     S6 compares, the refs a fetch sees or a new clone's format and
-    hooks; every `gh` call names `-R <origin>` and runs with `GH_REPO`
-    and `GH_HOST` unset; `update-ref --stdin` always
+    hooks; every `gh api` call names its path literally,
+    `repos/<origin>/…` and never `{owner}` or `{repo}`, with `--hostname
+    github.com`, and `gh run download` and `gh pr create` name `-R
+    github.com/<origin>` (`gh api` has no `-R`), so neither `GH_HOST`,
+    `GH_REPO` nor the one host gh's own configuration may hold sends a
+    request elsewhere; `GH_HOST` and `GH_REPO` are unset as well, and
+    the token is gh's own for github.com; `update-ref --stdin` always
     fed without `-z`, a missing old value being the field left out and
     a ref that must not exist written by `create`, which both formats
     refuse on an existing ref, a shared vector of both recipes;
@@ -1193,8 +1200,9 @@ zones of `B`.
     as `pwsh -NoProfile -NonInteractive` with `$ErrorActionPreference =
     'Stop'`, `$PSNativeCommandUseErrorActionPreference = $true` and
     `$PSNativeCommandArgumentPassing = 'Standard'`; every comparison of
-    strings ordinal — `Equals`, `StartsWith`, `EndsWith`, `IndexOf` and
-    `Contains` given `[StringComparison]::Ordinal`, sets, maps and sorts
+    strings ordinal — `Equals`, `[string]::Compare`, `StartsWith`,
+    `EndsWith`, `IndexOf`, `LastIndexOf` and `Contains` given
+    `[StringComparison]::Ordinal`, never `CompareTo`, sets, maps and sorts
     built with `[StringComparer]::Ordinal`, a sort used only on ASCII
     (refs, C-quoted forms), since it orders UTF-16 units — and never a
     PowerShell operator on strings, `-c` forms included (they compare by
@@ -1203,18 +1211,23 @@ zones of `B`.
     literal, `[ordered]` or `ValidateSet` (whose keys ignore case),
     `Sort-Object`, `Group-Object`, `Select-Object -Unique` or
     `Compare-Object`. A test parses the recipe with PowerShell's own
-    parser and allows a comparison operator only between numeric
-    literals or `[int]` and `[long]` casts, a comparing string method
-    only with `Ordinal`, and `ToLowerInvariant` only on a digest;
-    shared vectors, where the two kinds of comparison part: `é` in NFC
+    parser and allows only what its list names: a command by its full
+    name, never an alias (`?`, `where`, `sort`, `diff`); a comparison
+    operator only between numeric literals or `[int]` and `[long]`
+    casts, so `$i -lt [int]$n` fails and `[int]$i -lt [int]$n` passes;
+    a .NET member from the list, a comparing one only with `Ordinal`
+    but for the one `OrdinalIgnoreCase` of environment names; and
+    `ToLowerInvariant` only on a digest — run in CI where `pwsh` is, and
+    skipped with a notice on a machine without it; shared vectors, where the two kinds of comparison part: `é` in NFC
     against NFD, `a` U+00AD `b` against `ab`, and an agent's branch
     `refs/heads/way` U+00AD `post-approval/x` passed over by S7.
     Never the sh recipe under Git Bash, which no junction check covers
     (S9) and which refuses to run when `git --exec-path` begins with a
     drive letter or `//`. The owner's `[y/N]` is read from the console
     itself — `IFS= read -r` from `/dev/tty` in sh, so no blank is
-    trimmed; in PowerShell `[Console]::In.ReadLine()` after a refusal
-    when `[Console]::IsInputRedirected`, never `Read-Host`, which
+    trimmed; in PowerShell a refusal when
+    `[Console]::IsInputRedirected`, otherwise `[Console]::In.ReadLine()`,
+    never `Read-Host`, which
     `-NonInteractive` makes an error — and only an exact `y` is a yes; `tr` is a byte
     replacement of everything outside LF and 0x20–0x7E, `cmp` a byte
     comparison of two files, the digest `Get-FileHash -Algorithm
@@ -1267,8 +1280,11 @@ zones of `B`.
     id (`gh api repos/<origin> --jq .id`), with the fingerprint `ssh-keygen
     -E sha256 -lf` gives for `user.signingKey` (setup's key) — a
     certificate, whose type ends in `-CERT`, is refused, since the
-    recipe signs with bare keys only — and records them
-    only when the actor is `User` with the id `gh api user --jq .id`
+    recipe signs with bare keys only — and records them, with the
+    configuration snapshot, in `waypost-setup`, a file in the clone's git
+    directory outside `refs/`, written whole and renamed into place, so
+    a move neither imports nor compares it and a new clone writes its
+    own, only when the actor is `User` with the id `gh api user --jq .id`
     returns and the mode is `pull_request` (precondition 1); before
     adoption it then writes the first release record (S8). A clone has
     three ways in, decided by its own state, never by a key:
@@ -1366,9 +1382,9 @@ zones of `B`.
       setup — the configuration snapshot, the origin, the rulesets' ids
       — refusing no state. Then it writes a fresh nonce — the public key
       line of a throwaway key `ssh-keygen -t ed25519` generates, its
-      private half deleted, and the source's git directory as `git
-      rev-parse --absolute-git-dir` prints it, one line, a directory
-      whose name holds an LF refused, written by `hash-object -w` in both
+      private half deleted, then the source's git directory and the new
+      clone's, each as `git rev-parse --absolute-git-dir` prints it, one
+      line each, a directory whose name holds an LF refused, written by `hash-object -w` in both
       clones, since a ref must name an object where it lives — to
       `refs/waypost-move/nonce`, and takes the source's lock with it
       (`update-ref refs/waypost/lock <nonce> ""` there). **The import**
@@ -1388,7 +1404,8 @@ zones of `B`.
       writes there takes that lock first, so a retirement that applies
       retires exactly the state the import holds. The source's window, release
       record, keep refs and rotated keys stay where they are, and every
-      form there refuses on `retired`; the files backend applies a
+      form there refuses on `retired`, naming the clone the state went
+      to from the nonce `retired` holds; the files backend applies a
       transaction ref by ref, its updates before its deletions, so a
       kill inside it can leave `retired` beside the lock — inert, a
       remainder no form reads. Then the new clone writes
@@ -1414,27 +1431,45 @@ zones of `B`.
       recorded source: retired for the nonce — the import fetched and
       compared again, then `checked` and the last steps; its lock still
       holding the nonce, no `retired` — the import fetched and compared
-      again, then the retirement; live, with neither — its lock dropped
-      and the clone used since, or a copy put in its place — the move
-      starts over as a new move only on the owner's `[y/N]` to a fixed
-      sentence naming both, a copy lacking what was rotated after it was
-      taken; retired for another nonce, or not readable at all — a
-      refusal naming the recorded source through `cat -v` and quoting
-      git's error. A `--from` naming another source while a nonce stands
-      and no `checked` counts starts over from it only while the
-      recorded source can be read and is not retired for the nonce,
-      leaving a lock the first still holds to `unlock` there; otherwise
-      it is refused, naming the recorded source. A source lost between
-      its retirement and `checked` held the only copy of the state, so
-      that is a clone lost (§3) — before a released adoption replaced by
-      a new clone, after one the recovery ADR's: the price of retiring
-      first, the same as losing the source a moment before the move. On
+      again, then the retirement; git's lock files left there by a
+      retirement killed after its prepare — a refusal naming the
+      source's path and `unlock` in it, after which the source has
+      neither; its lock held by another run — a refusal naming `unlock`
+      there, before any question; live, with neither — the move starts
+      over as a new move: at once when no import stands, the run killed
+      before the source's lock was taken; otherwise — the source's lock
+      dropped and the clone used since, or a copy put in its place —
+      only on the owner's `[y/N]` to a fixed sentence naming both;
+      retired for another nonce, or not readable at all — a refusal
+      naming the recorded source through `cat -v` and quoting git's
+      error. A `--from` naming another source while a nonce stands, no
+      `checked` counts and no `moved-from` stands starts over from it,
+      leaving a lock the first still holds to `unlock` there, unless the
+      recorded source is retired for this nonce or cannot be read: then
+      this clone holds that source's only import, and the run is
+      refused, naming the recorded source. Every start over refuses
+      first a source lacking a rotated key the standing import holds,
+      naming the key: rotations only grow, so such a source is an older
+      copy. Before the retirement the owner abandons a move by deleting
+      the new clone and running `unlock` in the source; after it,
+      never: the source retired, its state left in place and read by no
+      form, and the new clone lost too, is a clone lost (§3), so every
+      refusal of `--from` after the retirement says in fixed words that
+      the source is retired and this clone holds the move's only copy,
+      to be kept and finished by `--from` run again. A source lost
+      between its retirement and `checked` leaves only the import,
+      compared but not known to be the state retired, kept in the new
+      clone: a clone lost (§3) as well — before a released adoption
+      replaced by a new clone, after one the recovery ADR's: the price
+      of retiring first, the same as losing the source a moment before
+      the move. On
       every resumption the fingerprint check of `user.signingKey`
       against the rotated keys, imported or moved, runs again. The
       recipe cannot tell a copy from the clone it was taken from: moving
       from a copy retires the copy and leaves the original live, and a
       second move from the original makes two live clones no form can
-      see, so the owner moves from the live clone; the one remedy is
+      see, as does a copy of the new clone taken mid-move and finished
+      beside it, so the owner moves from the live clone; the one remedy is
       `setup --retire <path of the moved clone>` in the original, which,
       under its own lock, retires it by the same one transaction — its
       `retired` naming `--retire` and the moved clone's `moved-from`
@@ -1446,7 +1481,8 @@ zones of `B`.
       its `moved-from` — it has signed nothing — the owner deletes it
       and moves from the original; once both moved on, two clones signed
       apart — a broken state, the recovery ADR's.
-    - **Again**, in a clone with a release record and no window open: it
+    - **Again**, in a clone with a release record and no window open,
+      under `refs/waypost/lock` as every form that writes there: it
       redoes the rest of setup and may replace `user.signingKey` — and,
       while the release record holds no adoption merge, setup's key —
       keeping `refs/waypost`; the way a key change after `hold abandon`
@@ -1627,7 +1663,7 @@ zones of `B`.
     only when the review says `push=no`, the pull request is
     `isCrossRepository` and the recheck confirms that its workflow files
     differ. A new approval branch's pull request is opened by
-    `GH_PROMPT_DISABLED=1 gh pr create -R <origin> --base <default>
+    `GH_PROMPT_DISABLED=1 gh pr create -R github.com/<origin> --base <default>
     --head waypost-approval/<id> --body ""` with the title `waypost:
     owner approval of <id>`, `waypost: signed fence commit on <id>` or
     `waypost: owner content <id>`, never interactively, so no template
@@ -1970,10 +2006,11 @@ zones of `B`.
     directory's name are never a pattern that matches nothing — so a
     hidden or system item, or one inside a hidden directory, is seen
     too, before listing it, and refuses when the files it walked —
-    directories aside, and `.git` subtrees skipped as git skips them,
-    so a `.git` there is never listed or shipped by either recipe — are
-    not as many as the lines `ls-files -o` gives, naming the files one
-    has and the other lacks — a cloud placeholder, a reparse point with no
+    directories aside, and every item named `.git`, file or directory,
+    skipped as git skips it, a directory holding a repository being one
+    line ending in `/`, refused below — are not as many as the lines
+    `ls-files -o` gives, naming through `tr` the files one has and the
+    other lacks — a cloud placeholder, a reparse point with no
     link type, and a hard link, which the sh recipe passes as well,
     pass. The owner copies with a tool that keeps links: `cp -R` on
     macOS and Linux; on Windows `robocopy <from> <to> /E /SL /SJ /R:0
@@ -3142,15 +3179,24 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   inert, the next run going on; a kill after the retirement and
   before `checked` — `--from` run again fetching and comparing the
   import again; the source deleted after its retirement and before
-  `checked` — refused, naming the source and quoting git, a clone lost
-  (§3); a kill after `checked`, and after `moved-from`, with the source
+  `checked` — refused, naming the source and quoting git, the import
+  kept, a clone lost (§3); the new clone deleted after the retirement —
+  every form in the source refusing, naming the clone its nonce
+  records, a clone lost (§3); a refusal of `--from` after the
+  retirement — saying the new clone holds the only copy; a kill after `checked`, and after `moved-from`, with the source
   live, with it gone and with `--from` naming another path — finished
   without reading the source; a `checked` naming an older nonce —
   never counted, deleted by the next move; `--from` naming another
-  source while the recorded one is readable and not retired for the
-  nonce — starting over from it, the first source's lock left to
-  `unlock` there, and while the recorded one is retired for the nonce,
-  retired for another, or unreadable — refused; a source whose lock the
+  source while the recorded one is live or retired for another nonce
+  — starting over from it, the first source's lock left to `unlock`
+  there, and while the recorded one is retired for this nonce or
+  unreadable — refused; a source lacking a rotated key the standing
+  import holds — refused before any start over, naming the key; a kill
+  before the source's lock was taken — starting over with no question;
+  a source whose lock another run holds — refused before the question,
+  naming `unlock` there; a SIGKILL after the retirement's prepare —
+  refused, naming the source and `unlock` in it, then starting over on
+  the owner's `y`; a source whose lock the
   owner dropped and used since, or a copy put at the recorded path —
   the move starting over only on the owner's `y`; a kill inside each
   of the five last transactions — finished by the next run,
@@ -3161,7 +3207,7 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   between attempts to one the import rotated — refused on resumption; a SIGKILL after `prepare` in
   any transaction of any form — the next run refusing, naming
   `unlock`, which removes the stale `*.lock` files and `config.lock`,
-  and the run then finishing; a fetch and a push in the signing clone
+  and the run then finishing, but for the retirement's (above); a fetch and a push in the signing clone
   — no ref written by either, the fresh tip and approval tips taken from
   `ls-remote` and fetched by id; an agent's branches
   `a/refs/heads/<default>` and `x/refs/heads/waypost-approval/y` —
@@ -3171,8 +3217,9 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   from a fork's `waypost-approval/y` — not a chain's head; an `é` in
   NFC against NFD and `a` U+00AD `b` against `ab` — unequal in both
   recipes; a PowerShell comparison operator in the recipe's text —
-  failing its test, a hash table literal or `Sort-Object` in it too,
-  and `$i -lt [int]$n` passing; the owner answering `Y`, `yes`, ` y`
+  failing its test, a hash table literal, `Sort-Object`, an alias such
+  as `?` and `$i -lt [int]$n` in it too, and `[int]$i -lt [int]$n` and
+  `OrdinalIgnoreCase` on an environment name passing; the owner answering `Y`, `yes`, ` y`
   or nothing, or `y` piped into the PowerShell recipe — no;
   the sh recipe under a Git for Windows started from a UNC path —
   refusing to run; setup run again — `remote.origin.url`
@@ -3181,8 +3228,10 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   Windows `Git_Config_Parameters` — the variables removed, no effect; a
   system gitconfig with an `insteadOf` and a `refs/replace/` ref for the
   tip — no effect, `GIT_CONFIG_NOSYSTEM` and `GIT_NO_REPLACE_OBJECTS`
-  set after the removal; `GH_REPO` naming another repository — no
-  effect; `update-ref --stdin` writing `retired`
+  set after the removal; a `GIT_*` variable left after it — refused;
+  `GH_REPO` naming another repository, `GH_HOST` another host, and gh's
+  configuration holding one other host only — no effect, every call
+  naming github.com; `update-ref --stdin` writing `retired`
   over one standing — refused by `create` in both recipes; a clone made
   under `GIT_DEFAULT_REF_FORMAT=reftable` — files all the same, and a
   clone whose `extensions.refStorage` is `reftable` — refused; a
@@ -3197,8 +3246,11 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   its state left in place; an original that moved on since the copy —
   `--retire` refused naming the refs that differ, and, once the moved
   clone has signed too, a broken state; a second move from the
-  original after a move from its copy — two live clones, named as the
-  residual `--retire` alone removes; setup run
+  original after a move from its copy, or a copy of the new clone taken
+  mid-move and finished beside it — two live clones, named as the
+  residual `--retire` alone removes; setup run again — under
+  `refs/waypost/lock`, `waypost-setup` rewritten, never imported by a
+  move; setup run
   again after a released
   adoption with a new `user.signingKey` the tip's `allowed_signers`
   holds — passing, its next signature verifying; an adoption merged
@@ -3261,8 +3313,10 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   beside the owner's `.gitattributes` saying `eol=lf`, or under the
   clone's `info/attributes` — refused, its blob differing from
   `hash-object --no-filters`; under the user's attribute file — taken,
-  its bytes kept; a `.git` in a subdirectory of the owner's directory
-  — never listed, never shipped, by both recipes; an owner's directory
+  its bytes kept; a `.git` file in a subdirectory of the owner's
+  directory — never listed, never shipped, by both recipes; a `.git`
+  directory holding a repository there — one line ending in `/`,
+  refused by both; an owner's directory
   named with `[x]`, or holding a subdirectory so named, holding a
   junction — refused, the walk literal; a junction copied by
   `robocopy /E /SL /SJ /R:0 /W:0` —
@@ -4917,7 +4971,35 @@ runbook.
   PowerShell's parser, `IsInputRedirected` and `IFS=`; `.git` skipped
   by the walk as by git; the changed id's refusal naming New or the
   recovery ADR from the release record; Acceptance brought up to date.
-- A sixty-ninth critic pass on these changes, and then on the
+- Pass sixty-nine (revision 68): the move retiring its source first
+  held at every kill point and in every combination of the two clones'
+  state — no dead end, no two live clones but the copies, no rotation
+  lost, the retirement's compare-and-swap catching any write after an
+  `unlock` in the source; but `gh api` has no `-R`, and a host gh
+  takes from its own configuration was left open; S6 and Acceptance
+  disagreed on `--from` naming another source when the recorded one was
+  retired for another move, and the rule lacked "no `moved-from`";
+  Acceptance passed `$i -lt [int]$n`, which S5 forbids; the parser test
+  was a list of refusals missing aliases, `LastIndexOf` and the
+  environment's `OrdinalIgnoreCase`; a new clone lost after the
+  retirement went unnamed; a retirement killed after its prepare does
+  not finish after `unlock`; git skips a `.git` file as well as a
+  directory. Folded in: every `gh api` path literal with `--hostname
+  github.com`, `-R github.com/<origin>` elsewhere; the environment
+  listed again after the removal; the parser test an allow-list, run in
+  CI where `pwsh` is; `--from` naming another source refused only while
+  the recorded one is retired for this move or unreadable, and every
+  start over refusing a source lacking a rotated key the import holds;
+  a kill before the source's lock starting over with no question, a
+  foreign lock refused before it, git's lock files in the source named
+  there; the nonce recording the new clone too, so a retired source
+  names where its state went, every refusal after the retirement
+  saying the new clone holds the only copy, and abandoning a move
+  allowed only before it; a copy of the new clone named with the copy
+  residual; setup's record in `waypost-setup` outside `refs/` and setup
+  run again under the lock; S9 skipping every item named `.git`;
+  Acceptance, the recovery ADR and the epic brought up to date.
+- A seventieth critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
