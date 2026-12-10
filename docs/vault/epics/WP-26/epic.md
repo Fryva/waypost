@@ -81,12 +81,15 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       (a duplicate, a file/directory clash, `.git`, an emptied tree)
       with PowerShell feeding it from a file of bytes, a symlink in the
       owner's directory refused unread, a junction copied by
-      `robocopy /SL /SJ` refused and a OneDrive placeholder passing, an
+      `robocopy /E /SL /SJ` refused, hidden or not, a OneDrive
+      placeholder passing and what `cp` from Git Bash does to a link
+      recorded, an
       executable file kept `100755`, a CRLF file beside an owner's
       `.gitattributes` refused, PowerShell's pipes copied as bytes, a transaction killed after its
       prepare recovered by `unlock`, a rotation written there read on
       macOS after `--from`, and what GitHub's push accepts (`..`, a
-      zero-padded mode, a long `.gitattributes` line) recorded.
+      zero-padded mode, a long `.gitattributes` line, a branch named
+      `a/refs/heads/main` from the agent's App) recorded.
 - [ ] The recovery ADR decided after its live run on a throwaway
       repository, before adoption in this repository: accepted and
       implemented in the adopted `W`, or rejected with its fallback
