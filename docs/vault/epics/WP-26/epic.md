@@ -89,7 +89,8 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       executable file kept `100755`, a CRLF file beside an owner's
       `.gitattributes` refused, PowerShell's pipes copied as bytes, a transaction killed after its
       prepare recovered by `unlock`, a rotation written there read on
-      macOS after `--from`, and what GitHub's push accepts (`..`, a
+      macOS after `--from`, a move killed after its source's retirement
+      finished from the VM, `IsInputRedirected` refusing a piped `y`, and what GitHub's push accepts (`..`, a
       zero-padded mode, a long `.gitattributes` line, a branch named
       `a/refs/heads/main` from the agent's App) recorded.
 - [ ] The recovery ADR decided after its live run on a throwaway

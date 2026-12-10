@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 67; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 68; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -222,7 +222,7 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 67), which
+12. **What the scope ADR now settles itself** (its revision 68), which
    this ADR must keep: the freshness check — every commit on
    `--ancestry-path X..b` holding `p` as the canonical `X` does,
    strictly stronger than `b:p == X:p`, run from the top level without
@@ -267,21 +267,16 @@ is adopted in Waypost's own repository (epic WP-26).
    vectors, rotating a certificate's subject, rotations keyed by
    fingerprint and read by content, and refusing a certificate as the
    signing key; `--from` into an
-   empty clone under its own lock, setup done before the move, the old
-   clone retired in two transactions with a nonce kept apart from the
-   import, `retired` created only where none stands and a retired
-   source refused, resumption checked first and the last five steps
-   repeatable, `moved-from` alone in its own and the nonce deleted
-   last, so a move killed before `retired` starts over and one killed
-   after it resumes, its remainder in the source deleted when it can
-   — `unlock` running in a retired clone too — the import compared
-   with the source's own `for-each-ref`, and a move whose recorded
-   source is gone — its directory missing, never another failure —
-   finished from the import by `setup --finish-move` once that
-   comparison passed and its `checked` names the standing nonce
-   — a new clone lost after `retired`, the source's state under
-   `retired-state/`, being a case this ADR must also cover — and
-   `setup --retire`
+   empty clone under its own lock, retiring the source first — every
+   refusal and the import's comparison with the source's own
+   `for-each-ref` done while the source's lock is held, the source
+   retired in one transaction that `create` keeps from writing over a
+   `retired`, its state left in place, then `checked`, after which the
+   move finishes without the source, the last five steps repeatable
+   with `moved-from` alone in its own — so two clones are never live at
+   once but after a move from a copy, and a source lost between its
+   retirement and `checked` is a clone lost, a case this ADR must also
+   cover after a released adoption — and `setup --retire`
    for an original left live only while its state equals the moved
    clone's record;
    again, replacing the signing key; `hold abandon` needing a release
@@ -365,7 +360,7 @@ against in the live run.
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   — revision 50 (`a41dd44`) for the starting point, critic passes 51
-  to 67 for the open items.
+  to 68 for the open items.
 
 ---
 
