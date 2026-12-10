@@ -81,9 +81,11 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       (a duplicate, a file/directory clash, `.git`, an emptied tree)
       with PowerShell feeding it from a file of bytes, a symlink in the
       owner's directory refused unread, a junction copied by
-      `robocopy /E /SL /SJ` refused, hidden or not, a OneDrive
+      `robocopy /E /SL /SJ /R:0 /W:0` refused, hidden or not, whether
+      `/SL` needs elevation there recorded, a OneDrive
       placeholder passing and what `cp` from Git Bash does to a link
-      recorded, an
+      recorded, `[y/N]` read from the console and `Out-Host -Paging`
+      working under `-NonInteractive`, an
       executable file kept `100755`, a CRLF file beside an owner's
       `.gitattributes` refused, PowerShell's pipes copied as bytes, a transaction killed after its
       prepare recovered by `unlock`, a rotation written there read on

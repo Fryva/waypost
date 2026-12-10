@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised sixty-six times (2026-11-07 … 2026-12-10) after fresh-context critic passes |
+| **Status** | proposed — revised sixty-seven times (2026-11-07 … 2026-12-10) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1027,7 +1027,9 @@ zones of `B`.
   released adoption the owner sets up a new clone (New) — after a web
   merge removing the audit, as above, when the re-created repository
   holds it — which takes the live id, and nothing signed under the old
-  id binds here; after one, it is the recovery ADR's.
+  id binds here; after one, it is the recovery ADR's — a rule the owner
+  keeps, not a check, since a new clone cannot see the old
+  repository's record.
 
 ### 4. Trailers, signing, text
 
@@ -1166,11 +1168,11 @@ zones of `B`.
   - **S5 Shell discipline.** `/bin/sh` with `set -eu`, `PATH` set first
     to a fixed list of absolute directories, `LC_ALL=C`,
     `GIT_NO_REPLACE_OBJECTS=1` and `GIT_CONFIG_NOSYSTEM=1` exported,
-    every other `GIT_*` variable unset first but those the recipe sets
-    itself (`GIT_CONFIG_GLOBAL`, S6; `GIT_INDEX_FILE` and
-    `GIT_ATTR_NOSYSTEM`, S9; `GIT_LITERAL_PATHSPECS`,
-    `GIT_NO_LAZY_FETCH` and `GIT_CEILING_DIRECTORIES` where its git
-    calls name them) — `GIT_CONFIG_PARAMETERS`,
+    every `GIT_*` variable unset first, inherited ones included, and only
+    then the recipe's own set (`GIT_CONFIG_GLOBAL`, S6; `GIT_INDEX_FILE`
+    and `GIT_ATTR_NOSYSTEM`, S9; `GIT_LITERAL_PATHSPECS`,
+    `GIT_NO_LAZY_FETCH` and `GIT_CEILING_DIRECTORIES` on the git calls
+    that name them) — `GIT_CONFIG_PARAMETERS`,
     `GIT_CONFIG_COUNT` and its pairs, `GIT_NAMESPACE`,
     `GIT_DEFAULT_REF_FORMAT` and `GIT_TEMPLATE_DIR` among them, which
     would change unseen the configuration S6 compares, the refs a fetch
@@ -1184,12 +1186,26 @@ zones of `B`.
     `sha256sum`. On Windows, PowerShell 7.4 (its pipes carry bytes) run
     as `pwsh -NoProfile -NonInteractive` with `$ErrorActionPreference =
     'Stop'`, `$PSNativeCommandUseErrorActionPreference = $true` and
-    `$PSNativeCommandArgumentPassing = 'Standard'`, every string
-    comparison case-sensitive and ordinal (`-ceq`, `-cin`,
-    `[StringComparer]::Ordinal`), never `-eq`, `-like` or a default
-    hash table; never the sh recipe under Git Bash, which no junction
-    check covers (S9) and which refuses to run when `git --exec-path`
-    begins with a drive letter; `tr` is a byte
+    `$PSNativeCommandArgumentPassing = 'Standard'`; every string
+    comparison ordinal, through `[string]::Equals($a, $b,
+    [StringComparison]::Ordinal)`, `.StartsWith($p,
+    [StringComparison]::Ordinal)`, a `HashSet[string]` built with
+    `[StringComparer]::Ordinal` and `[Array]::Sort($a,
+    [StringComparer]::Ordinal)` alone — never a PowerShell comparison
+    operator, `-c` forms included (they compare by culture, which takes
+    an NFD name for its NFC twin and passes over U+00AD), nor `switch`,
+    `-match`, `-replace`, `-split`, `Sort-Object`, `Group-Object`,
+    `Select-Object -Unique`, `Compare-Object`, or a .NET string method
+    without a `StringComparison`, which a test checks in the recipe's
+    text; shared vectors, where the two kinds of comparison part: `é`
+    in NFC against NFD, `a` U+00AD `b` against `ab`, and an agent's
+    branch `refs/heads/way` U+00AD `post-approval/x` passed over by S7.
+    Never the sh recipe under Git Bash, which no junction check covers
+    (S9) and which refuses to run when `git --exec-path` begins with a
+    drive letter or `//`. The owner's `[y/N]` is read from the console
+    itself — `/dev/tty` in sh, `[Console]::In.ReadLine()` in PowerShell,
+    never `Read-Host`, which `-NonInteractive` makes an error — and
+    only an exact `y` is a yes; `tr` is a byte
     replacement of everything outside LF and 0x20–0x7E, `cmp` a byte
     comparison of two files, the digest `Get-FileHash -Algorithm
     SHA256` lowered with `ToLowerInvariant()`, the pager `Out-Host
@@ -1322,33 +1338,51 @@ zones of `B`.
       takes the new clone's own lock, `refs/waypost-move/lock`, by the
       same compare-and-swap as `refs/waypost/lock` (S8), so two moves
       into one clone never run at once; while `refs/waypost-move/`
-      exists every form there but `--from`, `unlock` and the read-only
-      `hold scan` refuses, so nothing else starts in a clone a move has
-      begun. A `--from` naming another source than the one a standing
-      nonce records goes on — deleting the old import and nonce, and
-      leaving the first source's lock, if taken, to `unlock` there —
-      while no `refs/waypost-move/checked` stands, since the move never
-      reached the source's transactions, or while the recorded source
-      can be read and its `retired` does not name the nonce; otherwise
-      it is refused, naming the recorded source, so a move half done is
-      never dropped for another. When that source is retired for the
-      nonce, `--from` it resumes; when it cannot be read — deleted, or
-      a disk gone — `setup --finish-move` finishes the move from the
-      import alone: it needs `checked`, a recorded source that cannot be
-      read, and the owner's `[y/N]` to a fixed sentence saying that
-      source is gone for good, then runs the key check and the five
-      last steps below. A source only unmounted, killed before its
-      `retired`, comes back live beside the moved clone — the residual a
-      copy has, with the same remedy, `setup --retire <moved clone>` in
-      it while its state equals the moved clone's `moved-from`. **Resumption comes first**: when `refs/waypost-move/nonce`
+      exists every form there but `--from`, `--finish-move`, `unlock`
+      and the read-only `hold scan` refuses, so nothing else starts in a
+      clone a move has begun. `refs/waypost-move/checked` counts only
+      while its blob names the standing nonce; whatever deletes or
+      replaces the nonce deletes `checked` first. A move records with
+      its nonce the operating system and the recipe that began it, and
+      resumption, a change of source and `--finish-move` from another
+      are refused, naming the recorded ones, since another recipe prints
+      the same directory in another form. A recorded source "cannot be
+      read" only when its recorded directory does not exist (`test -e`,
+      `Test-Path -LiteralPath`); any other failure of git there — not a
+      repository, dubious ownership — is a refusal quoting git's error
+      through `cat -v`, never a reason to finish without it. A `--from`
+      naming another source than the one a standing nonce records goes
+      on — deleting `checked`, the old import and the nonce, and leaving
+      the first source's lock, if taken, to `unlock` there — while no
+      `checked` counts, since the move never reached the source's
+      transactions, or while the recorded source can be read and its
+      `retired` does not name the nonce; otherwise it is refused,
+      naming the recorded source, so a move half done is never dropped
+      for another; a copy older than the recorded source lacks what was
+      rotated after it was taken — the copy residual. When that source
+      is retired for the nonce, `--from` it resumes; when it cannot be
+      read — deleted, or a disk gone — `setup --finish-move`, which
+      takes `refs/waypost-move/lock` first as `--from` does, finishes
+      the move from the import alone: it needs `checked` counting, a
+      recorded source that cannot be read, and the owner's `[y/N]` to a
+      fixed sentence saying that source is gone for good, then runs the
+      key check and the last steps below. A source only unmounted,
+      killed before its `retired`, comes back live beside the moved
+      clone, its lock still holding the move's nonce — the residual a
+      copy has, with the same remedy: `unlock` there, which on a lock
+      holding a move's nonce says in fixed words that the clone may be
+      a finished move's source and names `setup --retire`, then `setup
+      --retire <moved clone>` in it while its state equals the moved
+      clone's `moved-from`. **Resumption comes first**: when `refs/waypost-move/nonce`
       holds a nonce the source's `refs/waypost/retired` names, it goes
       straight to the last steps below, whatever else the source holds —
       its release record is under `retired-state/` by then; a source
       retired for another nonce is a refusal. **A new move** needs a
       clone with no `refs/waypost` and a source that is another clone
       (their git directories differ) holding a release record, no
-      `refs/waypost/retired` and no `refs/waypost-move/`; it deletes any `refs/waypost-import/` and
-      nonce an earlier attempt left, and, reading the source only,
+      `refs/waypost/retired` and no `refs/waypost-move/`; it deletes any
+      `checked`, `refs/waypost-import/` and nonce an earlier attempt
+      left, in that order, and, reading the source only,
       refuses a `user.signingKey` whose fingerprint the source's rotated
       keys hold. Then it writes a fresh nonce — the public key line of a
       throwaway key `ssh-keygen -t ed25519` generates, its private half
@@ -1372,7 +1406,8 @@ zones of `B`.
       `user.signingKey` whose fingerprint the import's rotated keys hold
       is refused again here, since the source may have rotated one
       after it was read. Once both pass, it writes
-      `refs/waypost-move/checked`, a blob naming the nonce. Then, in the old clone, two transactions — the
+      `refs/waypost-move/checked`, a blob naming the nonce, by
+      `create`. Then, in the old clone, two transactions — the
       files backend applies a transaction ref by ref, its updates in the
       order given and then its deletions, its compare-and-swap checked
       for all of them before any is applied, so a kill inside one can
@@ -1397,7 +1432,11 @@ zones of `B`.
       between the two — is a live clone: the next new move, under the
       source's lock, deletes that `retired-state/` before it fetches.
       The last steps, in the new clone, are five transactions, each safe
-      to repeat, in this order: unless `refs/waypost/moved-from`
+      to repeat, in this order —
+      `moved-from` is written only once `retired` stands or the owner
+      said yes to `--finish-move`, so once it stands beside the nonce
+      `--from` and `--finish-move` finish what remains without reading
+      the source: unless `refs/waypost/moved-from`
       exists, set every `refs/waypost/<x>` to the import's `<x>`;
       unless it exists, write `moved-from` — one `<ref> <id>` line per
       imported ref, in byte order — alone in its transaction, so it
@@ -1406,9 +1445,9 @@ zones of `B`.
       `moved-from`'s lines, names and ids exactly, and with each import
       ref still standing — one a killed run already deleted being no
       difference — a difference refused naming the ref, delete the
-      import; then `refs/waypost-move/lock`; and last
-      the nonce, with `checked`, so a run killed anywhere still finds
-      the nonce and resumes. On every resumption the fingerprint check of
+      import and `checked`; then `refs/waypost-move/lock`; and last the
+      nonce alone, so a run killed anywhere still finds the nonce and
+      resumes. On every resumption the fingerprint check of
       `user.signingKey` against the rotated keys, imported or moved,
       runs again. So a move killed at any point, a window open or not,
       is finished by `setup --from` run again into the same clone after
@@ -1866,8 +1905,10 @@ zones of `B`.
     run — or the tip still `B` (adoption put off); and, reconciling with
     GitHub, no chain that binds, looking at the tip of every
     `waypost-approval/` branch fetched as S7 does and the head of every
-    pull request from such a branch of the base repository, open or
-    closed, updated since the time the release record holds, fetched by
+    pull request from such a branch of the base repository — its
+    `head.ref` beginning, ordinally, with `waypost-approval/` and its
+    `head.repo.id` the repository's id, so `x/waypost-approval/y` is
+    not one — open or closed, updated since the time the release record holds, fetched by
     its full id. It then writes the release record and removes the
     window in one `update-ref --stdin` transaction — after the audit
     removed whole the record holds no adoption merge, so the clone is
@@ -1951,13 +1992,19 @@ zones of `B`.
     opens. On Windows a junction is a directory to git, which would
     read through it, so the PowerShell recipe refuses any item under
     the owner's directory whose `LinkType` is `SymbolicLink` or
-    `Junction`, walked with `Get-ChildItem -Recurse -Force` so a hidden
-    or system item, or one inside a hidden directory, is seen too,
-    before listing it — a cloud placeholder, a reparse point with no
+    `Junction`, walked with `Get-ChildItem -LiteralPath <directory>
+    -Recurse -Force` — a literal path, so `[` and `]` in the
+    directory's name are never a pattern that matches nothing — so a
+    hidden or system item, or one inside a hidden directory, is seen
+    too, before listing it, and refuses when the files it walked,
+    directories aside, are not as many as the lines `ls-files -o`
+    gives — a cloud placeholder, a reparse point with no
     link type, and a hard link, which the sh recipe passes as well,
     pass. The owner copies with a tool that keeps links: `cp -R` on
-    macOS and Linux; on Windows `robocopy <from> <to> /E /SL /SJ`, which
-    keeps a junction a junction for that check to refuse, never `cp`
+    macOS and Linux; on Windows `robocopy <from> <to> /E /SL /SJ /R:0
+    /W:0`, an exit code of 8 or more a failure, which keeps a junction
+    a junction for that check to refuse and never retries a link it
+    cannot create, never `cp`
     from Git Bash, which copies a link's target by default. One that
     follows links (`cp -L`, Explorer, `robocopy` without `/SJ`) turns
     an agent's link into plain files holding its target. `ls-files -s` then gives each written
@@ -3067,8 +3114,9 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   no exception of precondition 2, no owner merge, no chain; the
   repository's id differing from the release record's — a broken
   state, `hold open`, `hold release`, `hold abandon`, the merge,
-  content, approval and fork forms refusing, a new clone then set up
-  (New) after the owner's web merge removing the audit, setup run again not rewriting it, and `--from`
+  content, approval and fork forms refusing; before a released
+  adoption a new clone then set up (New) after the owner's web merge
+  removing the audit, after one the recovery ADR's; setup run again not rewriting it, and `--from`
   after the repository was re-created refusing rather than taking the
   new id; a rotation written on the Windows VM — read on macOS
   after `--from`; a `refs/waypost/rotated/*` blob holding CR LF or a
@@ -3124,9 +3172,18 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   deleted, the first source's lock left to `unlock` there; the
   recorded source deleted after `retired` — `--from` refused, and
   `setup --finish-move` with the owner's yes finishing from the import;
-  `--finish-move` without `checked`, or while the source can be read —
-  refused; the source recorded from PowerShell and resumed from sh —
-  one form of the path; a kill inside each of the five last
+  `--finish-move` without `checked`, with a `checked` naming an older
+  nonce, or while the source can be read — refused; a `checked` left
+  by an earlier attempt — deleted by the next move, never counted;
+  `--finish-move` beside a running `--from` — refused by the lock; a
+  move resumed from another operating system or recipe — refused,
+  naming the recorded ones, never taken as a source gone; a recorded
+  source that exists but is not a repository, or of dubious
+  ownership — refused quoting git, no `--finish-move`; a kill after
+  `checked` was deleted and before the nonce, with the source live and
+  with it gone — finished by `--from` or `--finish-move` without
+  reading the source; a source only unmounted coming back — `unlock`
+  there naming `setup --retire`; a kill inside each of the five last
   transactions — finished by the next run, `moved-from` written once,
   alone, after every ref it names, and a ref differing from the import
   refused before the import is deleted; a kill between the old
@@ -3142,7 +3199,15 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   — no ref written by either, the fresh tip and approval tips taken from
   `ls-remote` and fetched by id; an agent's branches
   `a/refs/heads/<default>` and `x/refs/heads/waypost-approval/y` —
-  passed over by both recipes, never fetched, the fresh tip unchanged; setup run again — `remote.origin.url`
+  passed over by both recipes, never fetched, the fresh tip unchanged,
+  and `refs/heads/way` U+00AD `post-approval/x` passed over by the
+  PowerShell recipe too; a pull request from `x/waypost-approval/y`, or
+  from a fork's `waypost-approval/y` — not a chain's head; an `é` in
+  NFC against NFD and `a` U+00AD `b` against `ab` — unequal in both
+  recipes; a PowerShell comparison operator in the recipe's text —
+  failing its test; the owner answering `Y`, `yes` or nothing — no;
+  the sh recipe under a Git for Windows started from a UNC path —
+  refusing to run; setup run again — `remote.origin.url`
   rewritten, no refspec; a form run under `GIT_CONFIG_COUNT=1` setting
   `gc.auto`, under `GIT_CONFIG_PARAMETERS` or `GIT_NAMESPACE` — the
   variables removed, no effect; `update-ref --stdin` writing `retired`
@@ -3227,7 +3292,9 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   beside the owner's `.gitattributes` saying `eol=lf`, or under the
   clone's `info/attributes` — refused, its blob differing from
   `hash-object --no-filters`; under the user's attribute file — taken,
-  its bytes kept; a junction copied by `robocopy /E /SL /SJ` —
+  its bytes kept; an owner's directory named with `[x]`, holding a
+  junction — refused, the walk literal; a junction copied by
+  `robocopy /E /SL /SJ /R:0 /W:0` —
   refused, and a hidden junction or one inside a hidden directory —
   refused too; a cloud placeholder and a hard link — passing; a
   link copied by `cp` from Git Bash — plain files, which the runbook
@@ -4834,7 +4901,28 @@ runbook.
   `hash-object` with `--git-dir`; a path written and removed at once
   refused; a changed id after a released adoption the recovery ADR's;
   Acceptance brought up to date.
-- A sixty-seventh critic pass on these changes, and then on the
+- Pass sixty-seven (revision 66): the exact names read from
+  `ls-remote` held in every variant, live under protocols v0 and v2,
+  and so did `-Force`, the walk without following links and
+  `hash-object` with `--git-dir`; but a `checked` an earlier attempt
+  left could let `--finish-move` finish from an unchecked import, the
+  mid-move rule refused `--finish-move` itself, and a kill between
+  deleting `checked` and the nonce left no way out; PowerShell's `-c`
+  operators compare by culture, which a branch with U+00AD gets
+  through; another recipe's path for the source, or a source of
+  dubious ownership, looked like a source gone; `-NonInteractive`
+  turns `Read-Host` into an error; `Get-ChildItem -Path` takes `[x]`
+  for a pattern. Folded in: `checked` bound to its nonce, deleted first
+  and with the import; `--finish-move` allowed mid-move under the
+  move's lock; `moved-from` letting a move finish without the source;
+  the recording operating system and recipe, and "cannot be read" only
+  as a missing directory; ordinal .NET calls alone, linted, with
+  shared vectors; the console read for `[y/N]`; `-LiteralPath` and a
+  file count; `robocopy /R:0 /W:0`; pull request heads by `head.ref`
+  and `head.repo.id`; every `GIT_*` unset before the recipe's own;
+  `//` refused for Git Bash; `unlock` naming `--retire` on a returned
+  source; Acceptance brought up to date.
+- A sixty-eighth critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
