@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised sixty-four times (2026-11-07 … 2026-12-10) after fresh-context critic passes |
+| **Status** | proposed — revised sixty-five times (2026-11-07 … 2026-12-10) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1021,8 +1021,10 @@ zones of `B`.
   still bind, and writes the release record anew; a clone lost there is
   replaced as S6 says, after the owner's web merge removing an adoption
   merged with a red first run. A repository id differing from the
-  release record's is not cured by `hold abandon`, since every record
-  copies the id: the owner sets up a new clone (New), which takes the
+  release record's stops every form that reads the rulesets, `hold
+  abandon` among them, since every record copies the id: the owner
+  sets up a new clone (New) — after a web merge removing the audit,
+  as above, when the re-created repository holds it — which takes the
   live id, and nothing signed under the old id binds here.
 
 ### 4. Trailers, signing, text
@@ -1162,15 +1164,24 @@ zones of `B`.
   - **S5 Shell discipline.** `/bin/sh` with `set -eu`, `PATH` set first
     to a fixed list of absolute directories, `LC_ALL=C`,
     `GIT_NO_REPLACE_OBJECTS=1` and `GIT_CONFIG_NOSYSTEM=1` exported,
-    `GIT_DEFAULT_REF_FORMAT`, `GIT_DEFAULT_HASH`, `GIT_DIR`,
-    `GIT_WORK_TREE`, `GIT_INDEX_FILE` and `GIT_OBJECT_DIRECTORY` unset;
+    every other `GIT_*` variable unset first but those the recipe sets
+    itself (`GIT_CONFIG_GLOBAL`, S6; `GIT_INDEX_FILE` and
+    `GIT_ATTR_NOSYSTEM`, S9) — `GIT_CONFIG_PARAMETERS`,
+    `GIT_CONFIG_COUNT` and its pairs, `GIT_NAMESPACE`,
+    `GIT_DEFAULT_REF_FORMAT` and `GIT_TEMPLATE_DIR` among them, which
+    would change unseen the configuration S6 compares, the refs a fetch
+    sees or a new clone's format and hooks; `update-ref --stdin` always
+    fed without `-z`, a missing old value being the field left out and
+    a ref that must not exist written by `create`, which both formats
+    refuse on an existing ref, a shared vector of both recipes;
     every expansion quoted, no `eval`; no check inside a pipeline — each
     step writes a file, checked after; only `git`, `gh`, `ssh-keygen`,
     `less`, `cat`, `tr`, `cmp`, `mktemp`, `rm` and `shasum` or
     `sha256sum`. On Windows, PowerShell 7.4 (its pipes carry bytes) run
     as `pwsh -NoProfile -NonInteractive` with `$ErrorActionPreference =
     'Stop'`, `$PSNativeCommandUseErrorActionPreference = $true` and
-    `$PSNativeCommandArgumentPassing = 'Standard'`; `tr` is a byte
+    `$PSNativeCommandArgumentPassing = 'Standard'`, never the sh recipe
+    under Git Bash, which no junction check covers (S9); `tr` is a byte
     replacement of everything outside LF and 0x20–0x7E, `cmp` a byte
     comparison of two files, the digest `Get-FileHash -Algorithm
     SHA256` lowered with `ToLowerInvariant()`, the pager `Out-Host
@@ -1195,9 +1206,11 @@ zones of `B`.
     its stdin as the exact bytes of a file, never as a pipeline of
     strings, which ends each line with CR LF: through
     `System.Diagnostics.Process`, its `ArgumentList` filled one argument
-    at a time, the bytes written to `StandardInput.BaseStream` while
-    its stdout and stderr are read asynchronously, so a full pipe never
-    stalls both sides, and its `ExitCode` checked, since the error
+    at a time, the bytes written to `StandardInput.BaseStream` and the
+    stream then closed, while its stdout and stderr are copied as bytes
+    to files by `BaseStream.CopyToAsync`, never read as lines, so a full
+    pipe never stalls both sides; both copies are awaited before
+    `WaitForExit()`, and its `ExitCode` checked, since the error
     preference does not reach a process started that way.
   - **S6 Configuration.** Every git call runs with
     `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL` pointing at the
@@ -1301,7 +1314,10 @@ zones of `B`.
       into one clone never run at once; while `refs/waypost-move/`
       exists every form there but `--from`, `unlock` and the read-only
       `hold scan` refuses, so nothing else starts in a clone a move has
-      begun. **Resumption comes first**: when `refs/waypost-move/nonce`
+      begun. A `--from` naming another source than the one a standing
+      nonce records is refused unless the recorded source can be read
+      and its `retired` does not name the nonce, so a move half done is
+      never dropped for another. **Resumption comes first**: when `refs/waypost-move/nonce`
       holds a nonce the source's `refs/waypost/retired` names, it goes
       straight to the last steps below, whatever else the source holds —
       its release record is under `retired-state/` by then; a source
@@ -1313,15 +1329,21 @@ zones of `B`.
       refuses a `user.signingKey` whose fingerprint the source's rotated
       keys hold. Then it writes a fresh nonce — the public key line of a
       throwaway key `ssh-keygen -t ed25519` generates, its private half
-      deleted, written by `hash-object -w` in both clones, since a ref
-      must name an object where it lives — to `refs/waypost-move/nonce`,
+      deleted, and the source's absolute git directory, written by
+      `hash-object -w` in both clones, since a ref must name an object
+      where it lives — to `refs/waypost-move/nonce`,
       takes the old clone's lock with it (`update-ref refs/waypost/lock
       <nonce> ""` there), does the rest of setup — the configuration
       snapshot, the origin, the rulesets' ids — refusing no state,
       compares the live repository id with the one the source's release
       record holds, a difference a broken state (§3), and fetches the source's `refs/waypost/*` but
       `lock`, `retired` and `moved-from`, with their objects, into
-      `refs/waypost-import/`, never taking `retired-state/`; a
+      `refs/waypost-import/`, never taking `retired-state/`. The import
+      renamed must equal, name for name and id for id, what
+      `for-each-ref refs/waypost/` lists in the source itself under the
+      same four exclusions, and hold a release record — a difference,
+      such as a source's `transfer.hideRefs` hiding its rotated keys
+      from the fetch, is a refusal listing the refs; and a
       `user.signingKey` whose fingerprint the import's rotated keys hold
       is refused again here, since the source may have rotated one
       after it was read. Then, in the old clone, two transactions — the
@@ -1331,16 +1353,19 @@ zones of `B`.
       leave it half done: the first, safe to repeat, copies the window
       and the release record under `refs/waypost/retired-state/` by
       `update` with no old value, as the keep refs are written; the
-      second creates `refs/waypost/retired` — `update` with the empty
-      old value, so it never writes over one — as a blob naming the
-      nonce, on which every form there refuses, deletes the window and
+      second creates `refs/waypost/retired` by `create`, so it never
+      writes over one, as a blob naming the nonce, on which every form
+      there but `unlock` refuses, deletes the window and
       the release record by compare-and-swap, and deletes the lock by
       compare-and-swap on the nonce, so a run that took the lock after
       an `unlock` there makes it fail and applies nothing. The second
       is not safe to repeat, its compare-and-swap failing on a ref it
-      already deleted, so a source whose `retired` names this move's
-      nonce has whatever of its window, release record and lock still
-      stands deleted on resumption by `delete` with no old value. A
+      already deleted: whatever of its window, release record and lock
+      still stands in a source whose `retired` names this move's nonce
+      is inert there, and resumption deletes it by `delete` with no old
+      value when it can; when git's stale lock files there stop it, it
+      says so in fixed words, naming `unlock` in the source, which runs
+      in a retired clone too, and goes on. A
       source holding `retired-state/` but no `retired` — a move killed
       between the two — is a live clone: the next new move, under the
       source's lock, deletes that `retired-state/` before it fetches.
@@ -1350,9 +1375,11 @@ zones of `B`.
       unless it exists, write `moved-from` — one `<ref> <id>` line per
       imported ref, in byte order — alone in its transaction, so it
       stands only once every ref it names does; then, after every
-      `refs/waypost/<x>` but `moved-from` is compared with the import
-      and with `moved-from`'s lines, a difference refused naming the
-      ref, delete the import; then `refs/waypost-move/lock`; and last
+      `refs/waypost/<x>` but `moved-from` is compared with
+      `moved-from`'s lines, names and ids exactly, and with each import
+      ref still standing — one a killed run already deleted being no
+      difference — a difference refused naming the ref, delete the
+      import; then `refs/waypost-move/lock`; and last
       the nonce, so a run killed anywhere still finds the nonce and
       resumes. On every resumption the fingerprint check of
       `user.signingKey` against the rotated keys, imported or moved,
@@ -1479,8 +1506,8 @@ zones of `B`.
     ruleset, printed in fixed words.
   - **S7 One fetch rule.** Setup is `git init --bare` — with
     `--ref-format=files` on git 2.45 and later, before which files is
-    the only format — then `git remote add origin <url>` with its fetch
-    refspec removed (`git config --unset-all remote.origin.fetch`), so
+    the only format — then `git config remote.origin.url <url>`, which
+    setup run again repeats and which writes no fetch refspec, so
     neither a fetch nor a push writes `refs/remotes/`, and a quiet fetch of the default branch only, but for
     `hold release`'s and `hold scan`'s (S8); a new clone's reading of
     the base repository's `waypost-approval/` branches and pull request
@@ -1498,17 +1525,22 @@ zones of `B`.
     the recipe does not use, while any one of them would stop every form
     for good once such an object sits in the default's history, as an
     old repository's zero-padded mode does; the recipe parses the
-    commits (S8) and trees (S9) it reads byte for byte itself —
-    exactly `+refs/heads/<default>`, `+refs/heads/waypost-approval/*` and
-    the full id `<h>` — never all branches, whose names the agent
-    chooses, and never `refs/pull/*`; no git output that may carry an
+    commits (S8) and trees (S9) it reads byte for byte itself — and
+    with `--no-write-fetch-head`, by full ids only: those `git
+    ls-remote origin refs/heads/<default>
+    'refs/heads/waypost-approval/*'` writes to a file, each checked as
+    S4 checks an id, and the full id `<h>` — never all branches, whose
+    names the agent chooses, and never `refs/pull/*`. No ref is written
+    by a fetch: the fresh tip is the id `ls-remote` gave for
+    `<default>`, and an approval branch's tip the id it gave for that
+    branch; no git output that may carry an
     agent's name is shown except through `LC_ALL=C cat -v` from a file.
     The approval branch to push to is the one whose tip is `<h>` (an
     owner's "update branch" on it), when exactly one is; otherwise
     `waypost-approval/<new commit's id>`.
   - **S8 Signing.** `h` and `b` resolve as commits, `rev-parse
-    <h>^{tree}` equals `t`, `b` is an ancestor of `h` and of `origin`'s
-    default. The recipe compares
+    <h>^{tree}` equals `t`, `b` is an ancestor of `h` and of the fresh
+    tip (S7). The recipe compares
     `review.txt` with a copy passed through `LC_ALL=C tr -c '\n\040-\176'
     '[?*]'` and refuses on any difference (R2), then shows it in `less` run
     with `LESSSECURE=1` and `LESS`, `LESSKEY`, `LESSKEYIN`,
@@ -1745,7 +1777,8 @@ zones of `B`.
     update-ref refs/waypost/lock <id> ""`, which fails while the ref
     exists in either object format, and dropped on exit (a lock a killed
     run left is dropped only by `unlock`, which the owner runs knowing no
-    other run is live, and which drops a move's `refs/waypost-move/lock`
+    other run is live — in a retired clone too, the one form that runs
+    there — and which drops a move's `refs/waypost-move/lock`
     too, and git's own lock files a transaction killed after its
     prepare leaves — `*.lock` under `refs/waypost/`, `refs/waypost-move/`
     and `refs/waypost-import/`, `packed-refs.lock` and `config.lock` —
@@ -1883,11 +1916,14 @@ zones of `B`.
     over from the agent's tree, so it is never used on the owner's
     files. A FIFO or a device `ls-files -o` never lists, so never
     opens. On Windows a junction is a directory to git, which would
-    read through it, so the PowerShell recipe refuses any reparse point
-    under the owner's directory before listing it. The owner copies
-    with a tool that keeps links (`cp -R`, `robocopy /SL`): one that
-    follows them (`cp -L`, Explorer) turns an agent's link into a plain
-    file holding its target. `ls-files -s` then gives each written
+    read through it, so the PowerShell recipe refuses any item under
+    the owner's directory whose `LinkType` is set (a symbolic link, a
+    junction) before listing it — a cloud placeholder, a reparse point
+    with no link type, passes. The owner copies with a tool that keeps
+    links (`cp -R`; `robocopy /SL /SJ`, which keeps a junction a
+    junction for that check to refuse): one that follows them (`cp -L`,
+    Explorer, `robocopy` without `/SJ`) turns an agent's link into
+    plain files holding its target. `ls-files -s` then gives each written
     path's mode and blob; a mode other than `100644` or `100755` — a
     symlink, a gitlink — is refused, and so is a line ending in `/` (a
     nested repository) and a count of `ls-files -s` lines different
@@ -1896,23 +1932,37 @@ zones of `B`.
     `GIT_ATTR_NOSYSTEM=1`, `core.attributesFile` naming an empty file
     and `core.autocrlf=false`, and each blob is compared with what
     `hash-object --no-filters --stdin-paths` gives for the same quoted
-    list, run only once the modes passed, so it never meets a symlink:
+    list, run only once the modes passed, so it meets no symlink:
     a difference — an attribute in the owner's directory, or `ident`
     or `working-tree-encoding`, turning the bytes into others — is
     refused, naming the path, so the blob is the bytes the owner wrote
-    on every git the recipe supports. The index decides only that a
+    on every git the recipe supports. `hash-object` runs from the
+    owner's directory, since it resolves the paths against its working
+    directory, and `ls-files -o` and `ls-files -s` both list in byte
+    order, so their lines and `hash-object`'s match by position; the
+    directory is the owner's, which nothing else writes while the form
+    runs (precondition 1). The index decides only that a
     path is a regular file; its mode is never read from the disk, whose
     executable bit Windows, exFAT and SMB do not keep: a path `<base>`
-    holds keeps `<base>`'s mode, a new one is `100644`, and the owner
-    changes either only by naming the path to the content form with
-    `--mode <path> 100755` or `100644`, which the recipe shows in fixed
-    words with the old and new mode before hashing. A written path
-    whose leading segment names a non-tree in `<base>`, or which names
-    a tree there, is refused; so is one with a segment that, its ASCII
-    letters lowered (`tr A-Z a-z` on the C-quoted segment), equals a
-    different segment at the same level of `<base>` or of another
-    written path — `Docs/x` beside `docs/y`, `A.md` beside `a.md` —
-    which a checkout on macOS or Windows would collide. Case beyond
+    holds as a regular file (`100644` or `100755`) keeps that mode, and
+    one it holds as a symlink or a gitlink is refused before hashing,
+    naming it — the owner removes it in one content and writes it in
+    the next, so a file never takes a link's mode; a new one is
+    `100644`; and the owner changes a mode only by naming the path to
+    the content form with `--mode <path> 100755` or `100644`, `<path>`
+    equal, byte for byte, to a line of the list — a path not in it, or
+    named twice, is refused — which the recipe shows in fixed words with
+    the old and new mode before hashing. A written path whose leading
+    segment names a non-tree in `<base>`, or which names a tree there,
+    is refused; so is one with a segment that, its ASCII letters lowered
+    (`tr A-Z a-z` on the C-quoted segment in sh, bytes 0x41–0x5A
+    alone in PowerShell, never `ToLowerInvariant`), equals a different
+    segment in the same tree — under the same parent — of `<base>` or
+    of another written path: `Docs/x` beside `docs/y`, `A.md` beside
+    `a.md`, which a checkout on macOS or Windows would collide; a
+    rename by case alone takes two contents. A shared vector: `A.md`
+    beside `a.md` refused by both recipes, `É.md` beside `é.md` passing
+    both. Case beyond
     ASCII and NFC against NFD are beyond the recipe's tools — §2's fold
     is JavaScript's, which neither `tr` nor .NET's invariant casing
     reproduces — a residual: such a pair collides on checkout but
@@ -1926,9 +1976,8 @@ zones of `B`.
     id where `<base>` holds them, `A` elsewhere — the removed ones as
     `D`, and the directories on those paths as tree lines (`M`, `A`
     for a new one, `D` for one a removal emptied), nothing else, or the
-    content is refused, naming the line: a `T` is a written path whose
-    type changed (a symlink replaced by a file), which the owner
-    removes in one content and writes in the next. The owner lists each path to remove as the C-quoted line
+    content is refused, naming the line — a `T`, a type change, among
+    them, which the check before hashing leaves none of. The owner lists each path to remove as the C-quoted line
     `git -c core.quotePath=true ls-tree -r --full-tree --name-only
     <tip>` prints, each equal, byte for byte, to one such line naming a
     non-tree entry, split on `/` — which quoting never escapes — once
@@ -2976,8 +3025,9 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   content whose `Waypost-Scope-Repository` names another repository —
   no exception of precondition 2, no owner merge, no chain; the
   repository's id differing from the release record's — a broken
-  state, `hold open`, `hold release`, the merge, content, approval and
-  fork forms refusing, setup run again not rewriting it, and `--from`
+  state, `hold open`, `hold release`, `hold abandon`, the merge,
+  content, approval and fork forms refusing, a new clone then set up
+  (New) after the owner's web merge removing the audit, setup run again not rewriting it, and `--from`
   after the repository was re-created refusing rather than taking the
   new id; a rotation written on the Windows VM — read on macOS
   after `--from`; a `refs/waypost/rotated/*` blob holding CR LF or a
@@ -2987,7 +3037,7 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   passed over, naming another repository's id, no key rotated; `setup
   --from` into a clone that has
   `refs/waypost`, or while the old clone holds its lock — refused, and
-  the old clone retired, every form there refusing; setup run again
+  the old clone retired, every form there but `unlock` refusing; setup run again
   with a window open — refused; setup run again after the audit removed
   whole — setup's key replaced and the audit adopted again in the same
   clone with the rulesets kept; a new clone after adoption — refused, under any
@@ -3020,7 +3070,15 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   `--from` run again resuming though the source holds no release
   record any more; a kill inside it after `retired` was applied — the
   window, release record and lock left there deleted on resumption by
-  `delete` with no old value; a kill inside each of the five last
+  `delete` with no old value, and with git's stale lock files left
+  there too — the move finished, the remainder named, and `unlock` in
+  the retired source then clearing them; a kill inside or after the
+  import's deletion — resumption comparing with `moved-from` and the
+  import refs still standing, and finishing; a source whose
+  `transfer.hideRefs` hides `refs/waypost/rotated`, or a fetch under
+  `GIT_NAMESPACE` — the import differing from the source's
+  `for-each-ref`, refused; `--from` naming another source after a kill
+  past `retired` — refused, naming the recorded one; a kill inside each of the five last
   transactions — finished by the next run, `moved-from` written once,
   alone, after every ref it names, and a ref differing from the import
   refused before the import is deleted; a kill between the old
@@ -3033,7 +3091,12 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   any transaction of any form — the next run refusing, naming
   `unlock`, which removes the stale `*.lock` files and `config.lock`,
   and the run then finishing; a fetch and a push in the signing clone
-  — no `refs/remotes/` written, so no stale lock there; a clone made
+  — no ref written by either, the fresh tip and approval tips taken from
+  `ls-remote` and fetched by id; setup run again — `remote.origin.url`
+  rewritten, no refspec; a form run under `GIT_CONFIG_COUNT=1` setting
+  `gc.auto`, under `GIT_CONFIG_PARAMETERS` or `GIT_NAMESPACE` — the
+  variables removed, no effect; `update-ref --stdin` writing `retired`
+  over one standing — refused by `create` in both recipes; a clone made
   under `GIT_DEFAULT_REF_FORMAT=reftable` — files all the same, and a
   clone whose `extensions.refStorage` is `reftable` — refused; an `unlock` and a new run in the source between
   `--from`'s lock and its transaction — the transaction failing on the
@@ -3111,17 +3174,22 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   repository — refused; `.GIT`, `.git.`, `git~1` or `.git:x` there —
   refused by git's path check, the counts differing, and `.git` —
   never listed; a `.DS_Store` — shown before hashing; a CRLF file
-  beside the owner's `.gitattributes` saying `eol=lf`, or under a
-  user attribute file — refused, its blob differing from `hash-object
-  --no-filters`; an executable file `<base>` holds, written from the
+  beside the owner's `.gitattributes` saying `eol=lf`, or under the
+  clone's `info/attributes` — refused, its blob differing from
+  `hash-object --no-filters`; under the user's attribute file — taken,
+  its bytes kept; a junction copied by `robocopy /SL /SJ` — refused, a
+  cloud placeholder — passing; an executable file `<base>` holds, written from the
   Windows VM — kept `100755`; a new file — `100644`; a mode changed
-  only through `--mode`, shown before hashing; a written segment equal
-  in ASCII case to another at its level (`Docs/x` beside `docs/y`,
-  `A.md` beside `a.md` among the written ones) — refused; an NFD name
+  only through `--mode`, shown before hashing, and `--mode` on a path
+  not in the list or named twice — refused; a written segment equal
+  in ASCII case to another under the same parent (`Docs/x` beside
+  `docs/y`, `A.md` beside `a.md` among the written ones) — refused,
+  `src/A.md` beside `test/a.md` and `É.md` beside `é.md` passing, the
+  same in both recipes; an NFD name
   beside its NFC twin — the named residual; a written file equal to
   `<base>`'s — named and left out, and a content left with nothing —
-  refused; a written symlink-to-file change — refused naming its
-  `T` line; S9 writing `a/x` where `a` is a file, a symlink or a
+  refused; a file written over a symlink or a gitlink `<base>` holds —
+  refused before hashing, naming the path; S9 writing `a/x` where `a` is a file, a symlink or a
   submodule, or writing `a` where `a` is a tree — refused; removing a
   directory's last file — the emptied tree dropped and its `D` tree
   line expected, a stray empty tree refused; an owner file whose name needs quoting written beside
@@ -4665,7 +4733,30 @@ runbook.
   `gc.auto=0`, the git environment unset, `config.lock` in `unlock`;
   PowerShell reading its pipes asynchronously; `hold abandon` not
   curing a changed id; Acceptance brought up to date.
-- A sixty-fifth critic pass on these changes, and then on the
+- Pass sixty-five (revision 64): files ref format, a clone without a
+  fetch refspec writing no ref, the CAS that applies nothing when it
+  fails, `config.lock` and the ASCII fold's quoted form held; but
+  keeping `<base>`'s mode turned an owner's file over a symlink into
+  a link with no `T` line; a kill after `retired` left stale lock
+  files in a clone where `unlock` refused; the comparison with the
+  import could not run again once the import was gone; `update` with
+  an empty old value writes over a ref under `-z`; a glob refspec
+  with no destination is invalid and the fresh tip had no named
+  source; environment configuration overrode `gc.auto` unseen; the
+  import was compared only with itself, so a hidden ref vanished;
+  `robocopy /SL` follows junctions. Folded in: a mode only from a
+  regular file of `<base>`, a link there refused before hashing;
+  `unlock` running in a retired clone and the remainder deleted when it
+  can; the comparison with `moved-from` and standing import refs; the
+  import compared with the source's `for-each-ref`; `create` and no
+  `-z`; fetches by the ids `ls-remote` gives, writing no ref, the fresh
+  tip that id; every foreign `GIT_*` variable unset; `robocopy /SL
+  /SJ` and `LinkType`; the fold under the same parent with a shared
+  vector; `--mode` checked against the list; `hash-object` from the
+  owner's directory; the source recorded with the nonce;
+  `remote.origin.url`; PowerShell copying its pipes as bytes; a changed
+  id stopping `hold abandon` too; Acceptance brought up to date.
+- A sixty-sixth critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 

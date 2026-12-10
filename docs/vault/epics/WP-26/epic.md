@@ -80,9 +80,10 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       `.github/waypost` that holds `a\b`, S9's checks after `mktree`
       (a duplicate, a file/directory clash, `.git`, an emptied tree)
       with PowerShell feeding it from a file of bytes, a symlink in the
-      owner's directory refused unread, a junction refused, an
-      executable file kept `100755` and a CRLF file under an attribute
-      refused, a transaction killed after its
+      owner's directory refused unread, a junction copied by
+      `robocopy /SL /SJ` refused and a OneDrive placeholder passing, an
+      executable file kept `100755`, a CRLF file beside an owner's
+      `.gitattributes` refused, PowerShell's pipes copied as bytes, a transaction killed after its
       prepare recovered by `unlock`, a rotation written there read on
       macOS after `--from`, and what GitHub's push accepts (`..`, a
       zero-padded mode, a long `.gitattributes` line) recorded.
