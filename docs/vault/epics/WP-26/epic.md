@@ -91,8 +91,9 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       prepare recovered by `unlock`, a rotation written there read on
       macOS after `--from`, a move killed after its source's retirement
       finished from the VM, `IsInputRedirected` refusing a piped `y`,
-      `Git_Config_Parameters` removed by the case-blind match, the
-      parser test run by `pwsh`, a `.git` file in an owner's
+      `Git_Config_Parameters` removed by the case-blind match, and
+      whether `GıT_CONFIG_PARAMETERS` (U+0131) passes it while git reads
+      it, the parser test run by `pwsh`, a `.git` file in an owner's
       subdirectory passed over by both recipes, and what GitHub's push accepts (`..`, a
       zero-padded mode, a long `.gitattributes` line, a branch named
       `a/refs/heads/main` from the agent's App) recorded.

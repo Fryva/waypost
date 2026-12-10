@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 69; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 70; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -222,7 +222,7 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 69), which
+12. **What the scope ADR now settles itself** (its revision 70), which
    this ADR must keep: the freshness check — every commit on
    `--ancestry-path X..b` holding `p` as the canonical `X` does,
    strictly stronger than `b:p == X:p`, run from the top level without
@@ -274,8 +274,9 @@ is adopted in Waypost's own repository (epic WP-26).
    retired in one transaction that `create` keeps from writing over a
    `retired`, its state left in place, then `checked`, after which the
    move finishes without the source, the last five steps repeatable
-   with `moved-from` alone in its own — so two clones are never live at
-   once but after a move from a copy, and a source lost between its
+   with `moved-from` alone in its own, a move abandoned only by `unlock`
+   in the source first — so two clones are never live at once but
+   through a copy, and a source lost between its
    retirement and `checked`, the import kept in the new clone, and a
    new clone lost after the retirement, the source's state left in it
    and naming that clone, are clones lost, cases this ADR must also
@@ -363,7 +364,7 @@ against in the live run.
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   — revision 50 (`a41dd44`) for the starting point, critic passes 51
-  to 69 for the open items.
+  to 70 for the open items.
 
 ---
 
