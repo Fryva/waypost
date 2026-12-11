@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised eighty-one times (2026-11-07 … 2026-12-11) after fresh-context critic passes |
+| **Status** | proposed — revised eighty-two times (2026-11-07 … 2026-12-11) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1323,9 +1323,13 @@ zones of `B`.
     read as `ssh-keygen` reads it, from the file's bytes undecoded —
     split at LF, a last line without one read too, and every key file
     it opens, the one named and the `.pub` beside a private key, first
-    required to be a regular file (`[ -f ]` in sh, a leaf in
-    PowerShell), so `/dev/zero`, a FIFO or a directory is refused
-    naming the path form, then checked for a NUL before any line of it
+    required to be a regular file — `[ -f ]` in sh, which follows a
+    symbolic link as git and `ssh-keygen` do; in PowerShell, which runs
+    on Windows alone, `Test-Path -PathType Leaf` and a name that is not
+    a reserved device (`CON`, `NUL`, `AUX`, `PRN`, `COM1`–`COM9`,
+    `LPT1`–`LPT9`, with any extension) — so `/dev/zero`, a FIFO, a
+    device or a directory is refused in fixed words saying it is not a
+    regular file, then checked for a NUL before any line of it
     is read and for a mark on its first line: one holding a NUL byte
     anywhere, UTF-16 with a mark or without included, or beginning with
     a byte-order mark (`EF BB BF`, `FF FE`, `FE FF`), refused in fixed
@@ -1858,14 +1862,31 @@ zones of `B`.
     words, the branch's pull requests are read again — as S9 does for
     owner content, and for an approval or fence over an agent's head
     with the head sha the branch's tip — a match taken, a draft
-    refused, none a refusal in fixed words naming the form run again.
-    A form run again over the `h`, `t` and `b` it already signed takes
-    up the `waypost-approval/` branch of the base repository whose tip
-    is a recipe signature of the same kind over them, verifying under
-    its key set, and opens that branch's pull request or takes the open
-    one instead of signing anew, so no second branch is left; an
-    approval of an agent's head stays no chain of the owner's either way
-    (§3), and owner content is taken up as S9 says. **The merge form**, used under the hold: given a pull
+    refused, a signature already an ancestor of the fresh tip said to be
+    on the default (below), and none a refusal in fixed words naming the
+    form run again. A form run again over the `h`, `t` and `b` it
+    already signed takes up a branch it pushed rather than signing anew,
+    so no second branch is left: after S2–S4, every check on the head
+    above, `less` and the owner's first `[y/N]`, in place of
+    `commit-tree`, it looks for the `waypost-approval/` branches of the
+    base repository whose tip is a recipe signature of the same kind —
+    approval or fence — with parent `h`, tree `t`, `Waypost-Scope-Base:
+    <b>` and the repository id the release record holds, verifying
+    under the fresh tip's `allowed_signers` over an agent's head and
+    under the key set over owner content, and named
+    `waypost-approval/<that tip's id>`, or `waypost-approval/<root>`
+    over owner content; of several, the first by full id in byte order.
+    A tip already an ancestor of the fresh tip (`merge-base
+    --is-ancestor`) is said in fixed words to be on the default already,
+    and the run ends with success, never naming the form run again;
+    otherwise the push gate and the second `[y/N]` follow as for a new
+    signature, nothing pushed, and its pull request is opened or the
+    open one taken — on `N` the branch is left as it is, the words
+    saying that whoever opens its pull request may use the signature
+    already pushed. An approval or fence of an agent's head stays no
+    chain of the owner's either way (the chains, below); a run again of
+    the content form goes by S9, and a signature over owner content is
+    taken up by this rule. **The merge form**, used under the hold: given a pull
     request number and the owner's content commit `<root>` (S9), the
     recipe checks the hold and the audit's ruleset (S6) and takes
     `<top>`, the top of `<root>`'s chain (below); it requires an open
@@ -3404,12 +3425,18 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   answer, the hold left active; a `gh pr create` failing with nothing
   found on reading again — refused, not retried, naming the content
   form run again with the same files, and in S8 — refused, naming the
-  form run again, which takes up the pushed branch over the same `h`,
-  `t` and `b` and signs nothing anew, its pull request matched by the
-  branch's tip, an approval of an agent's head still no chain of the
-  owner's, never listed by `hold scan` nor blocking `hold release`; a
-  branch whose tip's signature verifies under a rotated key — not
-  taken up, signed anew;
+  form run again, which after `less` and `[y/N]` takes up the pushed
+  branch over the same `h`, `t` and `b` and signs nothing anew, its
+  pull request matched by the branch's tip, an approval or fence of an
+  agent's head still no chain of the owner's, not listed as binding by
+  `hold scan` nor blocking `hold release`; the same after a kill
+  between the push and `gh pr create`; `N` at that `[y/N]` — the
+  branch left untouched, the words saying its signature is already
+  usable; a signature the agent already merged — said to be on the
+  default, success, the form never named again; two matching branches
+  — the first by full id taken; a head adding a rotated key back, or
+  whose `allowed_signers` differs from the fresh tip's — refused before
+  any take-up, naming update branch;
   an agent's pull request from the owner's branch into the default, not
   a draft — taken; one the agent opens between the push and `gh pr
   create` — taken, or, a draft, refused naming Ready for review; `hold
@@ -3484,7 +3511,10 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   — refused by both recipes, naming the encoding, no byte of it
   written; a named private key with a mark, or outside the list —
   refused, no byte of it written; `user.signingKey` naming `/dev/zero`,
-  a FIFO or a directory — refused before any read; the signing probe
+  a FIFO or a directory, or a private key whose `.pub` beside is one —
+  refused before any read, saying it is not a regular file (in sh; in
+  PowerShell `CON` and `NUL`); a symbolic link to a regular key —
+  followed, taken; the signing probe
   failing to sign, and not verifying under the key read through `<k>`
   — two refusals in fixed words naming their causes, nothing recorded,
   each after the warning line, and a `.sig` standing beside the message
@@ -5660,7 +5690,25 @@ runbook.
   file required first, a NUL checked before any read and a mark on the
   first line; the vectors sharpened; the `sk-` signer on macOS
   recorded in the runbook.
-- An eighty-second critic pass on these changes, and then on the
+- Pass eighty-two (revision 81): the regular-file check held, live in
+  bash and dash with symbolic links; but taking up a pushed signature
+  had no end for one the agent had already merged, so the owner was
+  told to run the form again for ever; its place in S8's sequence was
+  unstated, so a take-up could skip `less`, `[y/N]` or the push gate;
+  the match left out the repository id, the branch's name and a choice
+  of several, and read the content form's own take-up into it; a
+  rotated-key vector promised an outcome the head checks never reach;
+  and "a leaf" in PowerShell is not a regular file. Folded in: the
+  take-up after S2–S4, the head checks, `less` and the first `[y/N]`,
+  in place of `commit-tree`, the push gate and second `[y/N]` after
+  it, `N` leaving the branch; a signature already an ancestor of the
+  fresh tip said to be on the default, ending with success; the match
+  by kind, parent, tree, base, repository id, verifying set and branch
+  name, the first by full id; the rotated-key vector refused before
+  any take-up; PowerShell's predicate named with Windows' reserved
+  devices; vectors for a kill, `N`, a merged signature, a `.pub`
+  beside that is no regular file and a symbolic link.
+- An eighty-third critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
