@@ -94,7 +94,8 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       `Git_Config_Parameters` removed by the case-blind match and
       `GıT_CONFIG_PARAMETERS` (U+0131) removed as a name outside ASCII,
       `--retire` naming its own clone through another case, a junction,
-      `subst` and `\\localhost\c$` refused by the probe, PowerShell 7.3
+      `subst` and `\\localhost\c$` refused by the probe or by
+      `safe.directory`, whichever refused recorded, PowerShell 7.3
       stopped by `#Requires`, the parser test run by `pwsh`, a `.git` file in an owner's
       subdirectory passed over by both recipes, and what GitHub's push accepts (`..`, a
       zero-padded mode, a long `.gitattributes` line, a branch named
