@@ -70,9 +70,10 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 - [ ] Every item of the ADR's Acceptance holds, invariants R1–R6 and
       S1–S12 each by a test named by its number.
 - [ ] The live runbook passes on macOS, Linux and the Windows VM —
-      there including a path not valid UTF-8 checked out by Git for
+      on macOS including the signing probe under an `sk-` key, touched
+      after its warning line, and on the VM including a path not valid UTF-8 checked out by Git for
       Windows onto a zone's file (refused as in every zone), setup's
-      `print-pubkey` probe with `-q` on the fixed vectors against the
+      `print-pubkey` proof with `-q` on the fixed vectors against the
       VM's own `ssh-keygen`, a commit signed under a certificate in a
       fork's pull request head (its subject key rotated), a revoked
       approval of `src\auth.js` judged as on Linux, S9 content built

@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised seventy-nine times (2026-11-07 … 2026-12-11) after fresh-context critic passes |
+| **Status** | proposed — revised eighty times (2026-11-07 … 2026-12-11) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1321,18 +1321,20 @@ zones of `B`.
     `/c/…`, `\\?\…`, `\\.\…` and `//server/…` are refused, naming the
     form `C:/…`, or `\\server\share\…` for `//server/…`); then the key
     read as `ssh-keygen` reads it, from the file's bytes undecoded —
-    split at LF, a last line without one read too, and a public key
-    file read, the one named or the `.pub` beside a private key,
-    beginning with a byte-order mark (`EF BB BF`, `FF FE`, `FE FF`) or
-    else holding a NUL byte anywhere, UTF-16 with a mark or without
-    included, refused in fixed words naming the encoding, since
-    `ssh-keygen` reads such a file differently by platform — POSIX
-    passing over the line, Win32-OpenSSH dropping a UTF-8 mark — and
-    dash drops a NUL, so both recipes refuse it alike (in sh `tr -d
-    '\000'` into a file and `cmp -s` against the original, two steps,
-    on a public key alone — of a private key only the first line is
-    read, never copied; in PowerShell `[System.IO.File]::ReadAllBytes`,
-    never `Get-Content`):
+    split at LF, a last line without one read too, and every key file
+    it opens, the one named and the `.pub` beside a private key,
+    checked before any line of it is read: one holding a NUL byte
+    anywhere, UTF-16 with a mark or without included, or beginning with
+    a byte-order mark (`EF BB BF`, `FF FE`, `FE FF`), refused in fixed
+    words naming the encoding, since `ssh-keygen` reads such a file
+    differently by platform — POSIX passing over the line,
+    Win32-OpenSSH dropping a UTF-8 mark — and sh's `read` cuts a line
+    at a NUL in bash and drops the NUL in dash, so both recipes refuse
+    it alike (in sh `tr -dc '\000' < <file> > <nuls>` first, a refusal
+    when `<nuls>` is not empty, so only NUL bytes are ever written,
+    never a key's, and only then `read`, a first line beginning with a
+    mark's bytes refused; in PowerShell the same on
+    `[System.IO.File]::ReadAllBytes`, never `Get-Content`):
     the named file itself when its first line
     neither empty nor beginning with `#`, its line ending (LF or CR LF)
     dropped, is `<type> <base64>[ <comment>]`, fields parted by one
@@ -1355,18 +1357,22 @@ zones of `B`.
     must match it, failing otherwise — and setup, whenever it reads
     `user.signingKey`, makes sure rather than trusting that reading of
     `ssh-keygen` — the **signing probe**: after a fixed line saying the
-    key may ask for a touch, a PIN or a passphrase, which the signer's
-    captured output would hide, it signs a fixed message once through
-    the `gpg.ssh.program` the recipe's config names, `-Y sign -n
-    waypost-setup -f <path> <file>` as git calls it, `<file>` in a
-    fresh `mktemp -d` directory so no `<file>.sig` stands to be asked
-    about, reads the signature from `<file>.sig`, and verifies it with
-    `<k> -Y verify -f <allowed signers> -I waypost-setup -n
-    waypost-setup -s <file>.sig` reading `<file>`, the allowed signers
-    one line, `waypost-setup` and the key read; a signing that fails
-    and a signature under another key are two refusals in fixed words,
-    neither recording anything, and the namespace keeps the signature
-    from verifying as git's, so no fingerprint is compared later. With that key and fingerprint,
+    key may ask for a touch, whose prompt the signer's captured output
+    hides, or for a PIN or a passphrase, it signs a fixed message once
+    through the `gpg.ssh.program` the recipe's config names, `-Y sign
+    -n waypost-setup -f <path> <file>` as git calls it, `<file>` in a
+    fresh `mktemp -d` directory, since over a standing `<file>.sig`
+    with no terminal on its input `ssh-keygen` keeps the old signature
+    and exits 0; reads the signature from `<file>.sig`; and verifies it
+    with `<k> -Y verify -f <allowed signers> -I waypost-setup -n
+    waypost-setup -s <file>.sig`, `<file>` its standard input (in
+    PowerShell through S5's byte stdin), the allowed signers one line,
+    `waypost-setup` and the key read. A signing that fails and a
+    signature that does not verify under the key read through `<k>` —
+    another key, or a `<k>` that cannot verify — are two refusals in
+    fixed words naming those causes, neither recording anything, so no
+    fingerprint from a failed probe is compared later; the namespace
+    keeps the signature from verifying as git's. With that key and fingerprint,
     the form the window and the release record keep too,
     so a check of adoption content writes its allowed signers from it —
     and never read back from `user.signingKey` once recorded) — a
@@ -1386,10 +1392,11 @@ zones of `B`.
     but setup's three ways and `unlock` reads it and parses it strictly,
     and Again and the move's step that writes setup's key (below) read
     its version before they rewrite it: a version it does not read is
-    the refusal S8 names, never setup run again — one no recipe writes,
-    not one a newer recipe wrote, which needs that recipe, is left by
-    `git update-ref -d refs/waypost-setup` and setup again, setup's key
-    then taken back from the window or the release record — so two recipes never
+    the refusal S8 names, never setup run again, its words giving both
+    ways out, which the recipe cannot tell apart: a version a newer
+    recipe wrote needs that recipe, and one no recipe writes is left by
+    `git -C <clone> update-ref -d refs/waypost-setup` and setup again,
+    setup's key then taken as every way takes it — so two recipes never
     rewrite it in turn; to a form that reads it a missing ref or object
     or a line out of its form is a refusal naming
     setup run again — or `--from`, in a clone a move has begun; setup's
@@ -1464,7 +1471,7 @@ zones of `B`.
       before OpenSSH 8.7, which ignores `-O print-pubkey` — some Windows
       releases ship one; the runbook records the VM's — are refused
       rather than rotating no key; on Windows `gpg.ssh.program` names the
-      `ssh-keygen` the owner chose, and the probe, not its version,
+      `ssh-keygen` the owner chose, and the proof, not its version,
       decides. The reading costs one `ssh-keygen` per commit with a
       recipe subject and a signature, a number the agent can raise — a
       slower setup, never a pass. A recipe commit signed in another
@@ -1844,7 +1851,11 @@ zones of `B`.
     --head waypost-approval/<id> --body ""` with the title `waypost:
     owner approval of <id>`, `waypost: signed fence commit on <id>` or
     `waypost: owner content <id>`, never interactively, so no template
-    or editor runs. **The merge form**, used under the hold: given a pull
+    or editor runs; after any `gh pr create` that fails, never by its
+    words, the branch's pull requests are read again as S9 does — a
+    match taken, a draft refused, none a refusal in fixed words — and a
+    form run again signs anew, the first branch, binding until it is
+    revoked, listed by `hold scan` as every chain that binds is. **The merge form**, used under the hold: given a pull
     request number and the owner's content commit `<root>` (S9), the
     recipe checks the hold and the audit's ruleset (S6) and takes
     `<top>`, the top of `<root>`'s chain (below); it requires an open
@@ -2345,7 +2356,8 @@ zones of `B`.
     with none the recipe opens its own; after any `gh pr create` that
     fails, never by its words, the pull requests are read again as
     above — a match taken, a draft refused, none a refusal in fixed
-    words, not retried; a draft one is a refusal
+    words naming the content form run again with the same files, which
+    takes up the pushed branch, not retried; a draft one is a refusal
     naming Ready for review, since GitHub keeps one open pull request
     per head and base (open question 2). Before the push
     the recipe lists the content's workflow files (for adoption, every
@@ -3378,8 +3390,11 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   appended but never pushed, or pushed with no pull request — named as
   having none; `hold scan` before a stale `*.lock`, a configuration
   other than the snapshot or `extensions.refStorage=reftable` —
-  refused, the hold left active; a `gh pr create` failing with
-  nothing found on reading again — refused, not retried;
+  refused, the hold left active, and with a `gh api` call failing — no
+  answer, the hold left active; a `gh pr create` failing with nothing
+  found on reading again — refused, not retried, naming the content
+  form run again with the same files, and in S8 — refused, a run again
+  signing anew while `hold scan` lists the first branch;
   an agent's pull request from the owner's branch into the default, not
   a draft — taken; one the agent opens between the push and `gh pr
   create` — taken, or, a draft, refused naming Ready for review; `hold
@@ -3449,13 +3464,18 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   both recipes, naming the encoding; a `.pub` without a final LF —
   taken by both; a `.pub` that is itself a private key — refused; a
   private key's path whose `.pub` beside holds a byte-order mark or a
-  NUL — refused, the private key never copied; the signing probe
-  failing to sign, and verifying only under another key than the one
-  read — two refusals in fixed words, nothing recorded, each after the
-  warning line and with no `.sig` asked about; a setup record in a
-  version no recipe writes — the refusal naming `git update-ref -d
-  refs/waypost-setup` and setup again, after which setup's key comes
-  back from the window or the release record; a private key's header in
+  NUL — refused, the private key never copied; a private key with a
+  NUL in its first line, or in UTF-16 without a mark — refused by both
+  recipes, naming the encoding; a named private key with a mark, or
+  outside the list — refused, no byte of it written; the signing probe
+  failing to sign, and not verifying under the key read through `<k>`
+  — two refusals in fixed words naming their causes, nothing recorded,
+  each after the warning line, and a `.sig` standing beside the message
+  never possible; a setup record in a version the recipe does not
+  list — the refusal naming both a newer recipe and `git -C <clone>
+  update-ref -d refs/waypost-setup` with setup again, after which
+  setup's key is taken as every way takes it, before any adoption from
+  `user.signingKey`; a private key's header in
   CR LF — read as in LF; an `include.path` or an `includeIf` in the clone's
   config — refused; setup run again after the audit removed
   whole — setup's key replaced and the audit adopted again in the same
@@ -3466,8 +3486,8 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   included) and default tip rotated, below an "update branch" merge
   too; a commit an agent typed with a recipe subject and a forged or
   transplanted owner signature — passed over, rotating nothing; a spare
-  key that signed nothing — not rotated; setup's probe on the recipe's
-  fixed vectors — passing on OpenSSH 8.7 or later for every type of the
+  key that signed nothing — not rotated; setup's proof of
+  `print-pubkey` on the recipe's fixed vectors — passing on OpenSSH 8.7 or later for every type of the
   closed list, `sk-` included, and under a certificate of each,
   printing the certificate's line, a vector over another message printing
   nothing, and refused on an `ssh-keygen` before 8.7, as some Windows
@@ -5590,7 +5610,23 @@ runbook.
   out. Folded in: each, the owner taking the probe's touch with its
   warning line and the refusal of a marked `.pub` on Windows for the
   two recipes' sake.
-- An eightieth critic pass on these changes, and then on the
+- Pass eighty (revision 79): the signing probe and the lock-file rule
+  held, checked live; but checking a mark and a NUL on the public key
+  alone let dash take a private key whose first line holds a NUL, and
+  the check copied a private key that did not look like one; `-Y
+  verify` reads its message from standard input alone; "another key"
+  was a cause the recipe cannot tell; the setup record's way out could
+  not tell a newer recipe's version from a lost one, and named two of
+  the three sources of setup's key; "probe" still meant the proof in
+  four places; the vector for `hold scan` without GitHub was dropped.
+  Folded in: every key file checked for a NUL by `tr -dc` before any
+  line is read, so no key byte is written; the message as `<k>`'s
+  standard input, the reason for a fresh directory and the touch's
+  prompt stated, the refusal named by what it checks; both ways out
+  in the setup record's refusal; the proof named so everywhere; the
+  `gh api` vector back; a failing `gh pr create` in S8 read again too,
+  and the content form's refusal naming its way on.
+- An eighty-first critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
