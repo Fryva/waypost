@@ -94,8 +94,10 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       `user.signingKey` as `C:/…`, `\\server\share\…` and `~/…` taken and
       as `/c/…` or `C:x` refused, a CRLF `.pub` taken, a UTF-16 `.pub`
       written by Windows PowerShell 5.1's `>` refused, `\\?\C:\…`,
-      `\\.\…`, `//server/…`, `/…` and `\…` refused, setup's probe
-      signature made through the VM's `ssh-keygen`,
+      `\\.\…`, `//server/…`, `/…` and `\…` refused, the signing probe
+      made through the VM's `ssh-keygen` with its warning line shown, a
+      `.pub` with a UTF-8 byte-order mark refused and what the VM's
+      `ssh-keygen` signs with from it recorded,
       `Git_Config_Parameters` removed by the case-blind match and
       `GıT_CONFIG_PARAMETERS` (U+0131) removed as a name outside ASCII,
       `--retire` naming its own clone through another case, a junction,
