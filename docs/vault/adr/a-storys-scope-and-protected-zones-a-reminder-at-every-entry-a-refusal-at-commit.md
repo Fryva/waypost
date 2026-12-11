@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised seventy-five times (2026-11-07 … 2026-12-11) after fresh-context critic passes |
+| **Status** | proposed — revised seventy-six times (2026-11-07 … 2026-12-11) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1009,7 +1009,8 @@ zones of `B`.
   accepted the recipe has no way out of its kind: `hold open` refuses
   for good, so no S9 content lands — no workflow change, no zone
   decision, no key rotation — and no approval is signed. The hold stays
-  active while `hold scan` (S8) finds a chain that binds, since with it
+  active while `hold scan` (S8) finds a chain that binds, or cannot
+  answer, since with it
   off anyone could merge that chain and nothing can revoke it, and then
   the agent's pull requests stop too; otherwise it is left off, and
   those that need no approval still merge on a green check. The owner's only way forward is a decision outside the recipe,
@@ -1310,23 +1311,32 @@ zones of `B`.
     `waypost-approval/**` and tag rulesets and the repository's numeric
     id (`gh api repos/<origin> --jq .id`), with setup's key (kept as a
     field of its own — `user.signingKey` read as `git config
-    --type=path` prints it, so `~` is expanded as git expands it, a
-    path not absolute refused, since git resolves a relative one from
-    the directory it runs in; then the key read as `ssh-keygen` reads
-    it: the named file itself when its first line neither empty nor
-    beginning with `#` is `<type> <base64>[ <comment>]` with a type of
-    the closed list the shared vectors hold, else, when the file is a
-    private key, the `.pub` beside it in that form, a missing one a
-    refusal (`-y` would ask for a passphrase), and anything else a
-    refusal; a `key::` or literal `user.signingKey` refused in fixed
+    --type=path` prints it, so `~` is expanded as git expands it — a
+    raw value beginning `:(`, which that strips and signing does not,
+    refused — and a path not absolute refused, since git resolves a
+    relative one from the directory it runs in (in PowerShell by
+    `[System.IO.Path]::IsPathFullyQualified`, a member of the list, so
+    `C:\…`, `C:/…` and `\\server\share\…` pass and `/…`, `\…`, `C:x` and
+    `/c/…` are refused, naming the form `C:/…`); then the key read as
+    `ssh-keygen` reads it: the named file itself when its first line
+    neither empty nor beginning with `#`, its line ending (LF or CR LF)
+    dropped, is `<type> <base64>[ <comment>]`, fields parted by one
+    space, with a type of the closed list the shared vectors hold,
+    else, when the file's first line is exactly `-----BEGIN OPENSSH
+    PRIVATE KEY-----` or a PEM header of the closed list (`RSA`, `EC`,
+    `DSA`, and plain and `ENCRYPTED` `PRIVATE KEY`), the `.pub` beside
+    it read the same way, a missing one a refusal (`-y` would ask for a
+    passphrase), and anything else a refusal; a `key::` or literal `user.signingKey` refused in fixed
     words naming the path form, `ssh-keygen -y -f <key> > <key>.pub`,
     and a key line saved in a `.pub` to name; the key `<type>
     <base64>`, its fingerprint what `ssh-keygen -E sha256 -lf` gives
     for that line alone. The key read and the signer cannot differ:
-    git signs with a public key file's key through the agent, and with
-    a private key's path through the `.pub` beside it, by the agent or
-    by the private key only when the two match, failing otherwise, so
-    no second fingerprint is compared. With that key and fingerprint,
+    for a public key file git signs with its key, through the agent or
+    the private key at its path without `.pub`, which must match it,
+    and for a private key's path with the `.pub` beside it when that is
+    in form — the only case the recipe takes — by the agent or the
+    private key, which must match it, failing otherwise, so no second
+    fingerprint is compared. With that key and fingerprint,
     the form the window and the release record keep too,
     so a check of adoption content writes its allowed signers from it —
     and never read back from `user.signingKey` once recorded) — a
@@ -1353,8 +1363,8 @@ zones of `B`.
     key it takes it from the adoption window, else from the release
     record's last adoption merge, else, before any adoption, from
     `user.signingKey` — a move writing it again from the state it moved
-    in its fourth last transaction, with the move's lock, never from
-    the source's before then. It
+    in the fourth of its five last transactions, the one deleting the
+    move's lock, never from the source's before then. It
     records them only when the actor is `User` with the id `gh api user --jq .id`
     returns and the mode is `pull_request` (precondition 1); before
     adoption it then writes the first release record (S8). A clone has
@@ -1500,7 +1510,9 @@ zones of `B`.
       difference — a difference refused naming the ref, delete the
       import and `checked`; then, in one transaction, setup's key from
       the moved state written to `refs/waypost-setup` by compare-and-swap
-      on the value read, unless it already holds it, and
+      on the value read — read as every form reads it, a version this
+      recipe does not list refused, a lost one or one out of its form
+      redone by the rest of setup first — unless it already holds it, and
       `refs/waypost-move/lock` deleted; and last the nonce alone. **Resumption** is `--from` run again after `unlock`
       (which drops `refs/waypost-move/lock` too) while a nonce stands, in
       the clone whose git directory the nonce records — elsewhere, a copy
@@ -2031,8 +2043,8 @@ zones of `B`.
     shared vectors of both recipes say. A recipe reads every version it
     lists and writes its own at the next writing; the form's own name
     with a version the recipe does not list is a refusal naming that
-    version and those it reads, by every form, `hold scan` and `hold
-    abandon` included, and by a move before the retirement (S6), never
+    version and those it reads, by every form that reads them, `hold
+    scan` and `hold abandon` included, and by a move before the retirement (S6), never
     a broken state; any other first line, or a record out of the form
     its version names, is a broken state (§3). Every commit these
     blobs name is also held by `refs/waypost/keep/<id>`, written in the
@@ -2071,7 +2083,9 @@ zones of `B`.
     adoption window, the first
     owner merge after `B` the merge of the window's root and the last
     one's `P2` carrying a successful `scope-audit`
-    run — or the tip still `B` (adoption put off); and, reconciling with
+    run — or the tip still `B` (adoption put off, the pull request of
+    every root the window recorded then named for the owner to close);
+    and, reconciling with
     GitHub, no chain that binds, looking at the tip of every
     `waypost-approval/` branch fetched as S7 does and the head of every
     pull request from such a branch of the base repository — its
@@ -2105,7 +2119,7 @@ zones of `B`.
     the rotated, the owner then runs setup again in the same clone
     (S6), which replaces it by a new one, and the next adoption is
     signed by that. `hold scan`, read-only and open in every state but
-    a retired clone,
+    a retired clone and a record in a version it does not list,
     lists the chains that bind, as `hold release` finds them, back to
     the time the release record holds, or, without a release record,
     every pull request from a `waypost-approval/` branch. All of them print hex ids, numbers,
@@ -2252,20 +2266,26 @@ zones of `B`.
     `h` and the bound of precondition 2's exception — and opens its pull
     request as S8 does; signing then refuses a run whose head is not
     owner content, or signatures over it, whose content's parent is the
-    fresh tip. A run killed between the push and `gh pr create` is
-    finished by the next, which finds the `waypost-approval/` branch
-    whose tip is owner content on the fresh tip with the tree it would
-    build and, unless that root is one of the window's roots but not
-    its last, opens that branch's pull request instead of building
-    another root, appending the root to the window's roots when it is
-    not among them; an older root of the window is passed over and
-    another built. Inside a window the content form refuses to build on a
-    tip the window is not kept up to, and it builds
-    adoption content (S8), with its mark, exactly when the window is an
-    adoption window and no owner merge follows its `B`, and appends its
-    root to the window's roots, the last the window's own; another
-    adoption root on the same parent, an older one included, is never
-    the window's. Before the push
+    fresh tip. Inside a window the content form refuses to build on a
+    tip the window is not kept up to, and it builds adoption content
+    (S8), with its mark, exactly when the window is an adoption window
+    and no owner merge follows its `B`, and appends its root to the
+    window's roots in a transaction of its own after every check and
+    right before the push, the last the window's own; no other content
+    is ever appended, and another adoption root on the same parent, an
+    older one included, is never the window's. A run killed after that
+    transaction and before `gh pr create` is finished by the next: for
+    adoption content it takes the window's root alone, while that is
+    owner content on the fresh tip with the tree it would build —
+    pushing its branch when missing, its workflow files shown again
+    for the owner's check, and taking its pull request when one is
+    open — and otherwise builds and appends another; any other branch
+    found, an older root of the window or a root it never recorded, an
+    abandoned window's included, is passed over. For other content it
+    takes, among the `waypost-approval/` branches whose tip is owner
+    content without the mark on the fresh tip with the tree it would
+    build, the first by full id in byte order, opening its pull request
+    or taking the open one, instead of building another root. Before the push
     the recipe lists the content's workflow files (for adoption, every
     workflow file of the new tree) through `LC_ALL=C cat -vet` and the owner checks them against precondition 4's checklist,
     since they run on that branch at once. The recipe never pushes an
@@ -3268,9 +3288,17 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   content as an adoption window's first merge — refused for want of
   the mark, and an older adoption root on the same parent — refused as
   not the window's, an older root of the same window included; a
-  resumption finding that older root's branch with the tree it would
-  build — building another; `hold abandon` with two roots built — both
-  pull requests named to close; content built on a tip the window is not kept up to
+  resumption finding that older root's branch, or an abandoned
+  window's root with the tree it would build on an unmoved tip —
+  passing it over and building another; a kill after appending the
+  root and before the push — its branch pushed by the next run once
+  the workflow files are shown again, and between the push and `gh pr
+  create` — its pull request opened, or the open one taken; the first
+  owner pull request after an adoption merge, killed before `gh pr
+  create` — finished with no root appended, `hold release` passing;
+  the same in an S9 window — the window left in its form; `hold
+  release` with adoption put off and `hold abandon` with two roots
+  built — every root's pull request named to close; content built on a tip the window is not kept up to
   — refused; content keeping `scope-audit.yml` or `pin` with an
   `allowed_signers` missing, holding no key line, or holding a raw
   `.pub`, options or CRLF — refused; content removing all four files —
@@ -3322,8 +3350,13 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   path as GitHub writes it, a public key file without the suffix
   beside another key's `.pub`, a `.pub` whose first line is a comment,
   or `~/…` — the key git signs with taken, its fingerprint from that
-  line; a `.pub` missing beside a private path, a relative path, or a
-  `key::` or literal value — refused, naming the path form; an `include.path` or an `includeIf` in the clone's
+  line, and a `.pub` in CR LF, with a comment or without, and a PEM
+  private key's path taken the same way by both recipes; a `.pub`
+  missing beside a private path, a relative path, or a `key::` or
+  literal value — refused, naming the path form; an RFC 4716 `.pub`,
+  fields parted by a tab, and a value beginning `:(` — refused; on
+  Windows `C:/…` and `\\server\share\…` — taken, and `/…`, `\…`, `C:x`
+  and `/c/…` — refused, naming `C:/…`; an `include.path` or an `includeIf` in the clone's
   config — refused; setup run again after the audit removed
   whole — setup's key replaced and the audit adopted again in the same
   clone with the rulesets kept; a new clone after adoption — refused, under any
@@ -3421,7 +3454,8 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   owner dropped and used since, or a copy put at the recorded path —
   the move starting over only on the owner's `y`; a kill inside each
   of the five last transactions — finished by the next run, setup's
-  key taken from the moved state as the move's lock is deleted,
+  key taken from the moved state as the move's lock is deleted, a
+  setup record there in a version the recipe does not list refused,
   `moved-from` written once, alone, after every ref it names, and a
   ref differing from the import refused before the import is deleted;
   a new move from a source holding `refs/waypost/retired` — refused,
@@ -5374,7 +5408,7 @@ runbook.
   and an unknown version could not name its writer; the source's
   versions were first parsed after the retirement; five places still
   spoke of a single recorded root. Folded in: setup's key written with
-  the move's lock in the fourth last transaction; `user.signingKey`
+  the move's lock in the fourth of its five last transactions; `user.signingKey`
   read through `--type=path`, absolute only, and the key read as
   `ssh-keygen` reads it, its fingerprint from that line; `<form>
   <version>` with an unknown version refused naming the versions read,
@@ -5384,7 +5418,26 @@ runbook.
   passing an older root over; the older-copy check comparing the
   window's kind, `B` and setup's key; Acceptance, the recovery ADR and
   the epic brought up to date.
-- A seventy-sixth critic pass on these changes, and then on the
+- Pass seventy-six (revision 75): the move's fourth transaction, the
+  form line's grammar, the window's root as the last of its roots and
+  the older-copy check held; but a resumption appended any root it
+  found, so S9 content after an adoption merge, or an abandoned
+  window's root, could become the window's root; the key file was not
+  read to the byte (CR LF, what a private key is, the separator), an
+  absolute path on Windows was undefined, `:(optional)` passed
+  `--type=path` but fails signing, and `hold scan` was both open in
+  every state and refused on an unknown version. Folded in: the root
+  appended in its own transaction right before the push and a
+  resumption taking the window's root alone, any other passed over,
+  no other content ever appended; the key line's ending, separator
+  and private key headers fixed, `IsPathFullyQualified`, a raw `:(`
+  refused; the explanation of why the key read is the signer
+  corrected; the fourth of five transactions named so; the setup
+  record in the fourth read strictly; `hold scan`'s exception and the
+  hold kept on when it cannot answer; `hold release` with adoption
+  put off naming every root's pull request; Acceptance, the recovery
+  ADR and the epic brought up to date.
+- A seventy-seventh critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
