@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised eighty times (2026-11-07 … 2026-12-11) after fresh-context critic passes |
+| **Status** | proposed — revised eighty-one times (2026-11-07 … 2026-12-11) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1322,8 +1322,11 @@ zones of `B`.
     form `C:/…`, or `\\server\share\…` for `//server/…`); then the key
     read as `ssh-keygen` reads it, from the file's bytes undecoded —
     split at LF, a last line without one read too, and every key file
-    it opens, the one named and the `.pub` beside a private key,
-    checked before any line of it is read: one holding a NUL byte
+    it opens, the one named and the `.pub` beside a private key, first
+    required to be a regular file (`[ -f ]` in sh, a leaf in
+    PowerShell), so `/dev/zero`, a FIFO or a directory is refused
+    naming the path form, then checked for a NUL before any line of it
+    is read and for a mark on its first line: one holding a NUL byte
     anywhere, UTF-16 with a mark or without included, or beginning with
     a byte-order mark (`EF BB BF`, `FF FE`, `FE FF`), refused in fixed
     words naming the encoding, since `ssh-keygen` reads such a file
@@ -1852,10 +1855,17 @@ zones of `B`.
     owner approval of <id>`, `waypost: signed fence commit on <id>` or
     `waypost: owner content <id>`, never interactively, so no template
     or editor runs; after any `gh pr create` that fails, never by its
-    words, the branch's pull requests are read again as S9 does — a
-    match taken, a draft refused, none a refusal in fixed words — and a
-    form run again signs anew, the first branch, binding until it is
-    revoked, listed by `hold scan` as every chain that binds is. **The merge form**, used under the hold: given a pull
+    words, the branch's pull requests are read again — as S9 does for
+    owner content, and for an approval or fence over an agent's head
+    with the head sha the branch's tip — a match taken, a draft
+    refused, none a refusal in fixed words naming the form run again.
+    A form run again over the `h`, `t` and `b` it already signed takes
+    up the `waypost-approval/` branch of the base repository whose tip
+    is a recipe signature of the same kind over them, verifying under
+    its key set, and opens that branch's pull request or takes the open
+    one instead of signing anew, so no second branch is left; an
+    approval of an agent's head stays no chain of the owner's either way
+    (§3), and owner content is taken up as S9 says. **The merge form**, used under the hold: given a pull
     request number and the owner's content commit `<root>` (S9), the
     recipe checks the hold and the audit's ruleset (S6) and takes
     `<top>`, the top of `<root>`'s chain (below); it requires an open
@@ -3393,8 +3403,13 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   refused, the hold left active, and with a `gh api` call failing — no
   answer, the hold left active; a `gh pr create` failing with nothing
   found on reading again — refused, not retried, naming the content
-  form run again with the same files, and in S8 — refused, a run again
-  signing anew while `hold scan` lists the first branch;
+  form run again with the same files, and in S8 — refused, naming the
+  form run again, which takes up the pushed branch over the same `h`,
+  `t` and `b` and signs nothing anew, its pull request matched by the
+  branch's tip, an approval of an agent's head still no chain of the
+  owner's, never listed by `hold scan` nor blocking `hold release`; a
+  branch whose tip's signature verifies under a rotated key — not
+  taken up, signed anew;
   an agent's pull request from the owner's branch into the default, not
   a draft — taken; one the agent opens between the push and `gh pr
   create` — taken, or, a draft, refused naming Ready for review; `hold
@@ -3464,18 +3479,22 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   both recipes, naming the encoding; a `.pub` without a final LF —
   taken by both; a `.pub` that is itself a private key — refused; a
   private key's path whose `.pub` beside holds a byte-order mark or a
-  NUL — refused, the private key never copied; a private key with a
-  NUL in its first line, or in UTF-16 without a mark — refused by both
-  recipes, naming the encoding; a named private key with a mark, or
-  outside the list — refused, no byte of it written; the signing probe
+  NUL — refused, no byte of the private key written; a private key
+  with a NUL in its first line or past it, or in UTF-16 without a mark
+  — refused by both recipes, naming the encoding, no byte of it
+  written; a named private key with a mark, or outside the list —
+  refused, no byte of it written; `user.signingKey` naming `/dev/zero`,
+  a FIFO or a directory — refused before any read; the signing probe
   failing to sign, and not verifying under the key read through `<k>`
   — two refusals in fixed words naming their causes, nothing recorded,
   each after the warning line, and a `.sig` standing beside the message
   never possible; a setup record in a version the recipe does not
   list — the refusal naming both a newer recipe and `git -C <clone>
   update-ref -d refs/waypost-setup` with setup again, after which
-  setup's key is taken as every way takes it, before any adoption from
-  `user.signingKey`; a private key's header in
+  setup's key is taken from the adoption window, else the release
+  record's last adoption merge, else, before any adoption, from
+  `user.signingKey` — a changed `user.signingKey` never taken after an
+  adoption; a private key's header in
   CR LF — read as in LF; an `include.path` or an `includeIf` in the clone's
   config — refused; setup run again after the audit removed
   whole — setup's key replaced and the audit adopted again in the same
@@ -5618,7 +5637,7 @@ runbook.
   was a cause the recipe cannot tell; the setup record's way out could
   not tell a newer recipe's version from a lost one, and named two of
   the three sources of setup's key; "probe" still meant the proof in
-  four places; the vector for `hold scan` without GitHub was dropped.
+  five places; the vector for `hold scan` without GitHub was dropped.
   Folded in: every key file checked for a NUL by `tr -dc` before any
   line is read, so no key byte is written; the message as `<k>`'s
   standard input, the reason for a fresh directory and the touch's
@@ -5626,7 +5645,22 @@ runbook.
   in the setup record's refusal; the proof named so everywhere; the
   `gh api` vector back; a failing `gh pr create` in S8 read again too,
   and the content form's refusal naming its way on.
-- An eighty-first critic pass on these changes, and then on the
+- Pass eighty-one (revision 80): the NUL check by `tr -dc`, the
+  signing probe, the setup record's way out and the proof's name held,
+  checked live in bash and dash; but revision 80's sentence on a
+  failing `gh pr create` in S8 promised a first branch `hold scan`
+  lists where an approval of an agent's head is no chain of the
+  owner's, against an older vector, and matched its pull request by a
+  chain's top it has none of; the mark was said to be checked before
+  any line is read; a key path could name `/dev/zero`; a vector named
+  setup's key's sources loosely, and another tested a NUL in the first
+  line only. Folded in: a form run again takes up the branch over the
+  same `h`, `t` and `b` instead of signing anew, an agent's head's
+  approval matched by the branch's tip and still no chain; a regular
+  file required first, a NUL checked before any read and a mark on the
+  first line; the vectors sharpened; the `sk-` signer on macOS
+  recorded in the runbook.
+- An eighty-second critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 

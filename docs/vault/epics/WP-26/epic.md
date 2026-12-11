@@ -71,7 +71,9 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       S1–S12 each by a test named by its number.
 - [ ] The live runbook passes on macOS, Linux and the Windows VM —
       on macOS including the signing probe under an `sk-` key, touched
-      after its warning line, and on the VM including a path not valid UTF-8 checked out by Git for
+      after its warning line, through an `ssh-keygen` with FIDO built in
+      (Homebrew's `openssh`) or `SSH_SK_PROVIDER`, the signer used
+      recorded, and on the VM including a path not valid UTF-8 checked out by Git for
       Windows onto a zone's file (refused as in every zone), setup's
       `print-pubkey` proof with `-q` on the fixed vectors against the
       VM's own `ssh-keygen`, a commit signed under a certificate in a
