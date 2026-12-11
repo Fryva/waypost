@@ -92,7 +92,8 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       macOS after `--from`, a move killed after its source's retirement
       finished from the VM, `IsInputRedirected` refusing a piped `y`,
       `user.signingKey` as `C:/…`, `\\server\share\…` and `~/…` taken and
-      as `/c/…` or `C:x` refused, a CRLF `.pub` taken,
+      as `/c/…` or `C:x` refused, a CRLF `.pub` taken, a UTF-16 `.pub`
+      written by Windows PowerShell 5.1's `>` refused,
       `Git_Config_Parameters` removed by the case-blind match and
       `GıT_CONFIG_PARAMETERS` (U+0131) removed as a name outside ASCII,
       `--retire` naming its own clone through another case, a junction,

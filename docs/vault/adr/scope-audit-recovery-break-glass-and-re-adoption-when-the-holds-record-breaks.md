@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 76; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 77; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -223,7 +223,7 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 76), which
+12. **What the scope ADR now settles itself** (its revision 77), which
    this ADR must keep: the freshness check — every commit on
    `--ancestry-path X..b` holding `p` as the canonical `X` does,
    strictly stronger than `b:p == X:p`, run from the top level without
@@ -255,7 +255,8 @@ is adopted in Waypost's own repository (epic WP-26).
    ancestry under the audit's full form, or up to an owner merge
    removing the audit, so an agent's push breaks nothing outside an
    adoption window; `hold scan`, the hold kept active while a chain
-   binds and disabled only while none does; rotated keys recorded only
+   binds or `hold scan` cannot answer, and disabled only while none
+   does; rotated keys recorded only
    by the recipe — at `hold open` after a released adoption, `hold
    release`, `hold abandon` and a new clone's setup, the last only from
    signatures verifying on the recipe's own commits after a positive
@@ -290,7 +291,8 @@ is adopted in Waypost's own repository (epic WP-26).
    open and with one open rewriting the configuration and the setup
    record alone, setup's key taken from the window or the release
    record — the setup record a ref outside `refs/waypost/`, read
-   strictly by every form but setup's and `unlock`, setup's key kept as
+   strictly by every form but setup's and `unlock`, its version read
+   by Again and a move before they rewrite it, setup's key kept as
    its key line in the record, the adoption window and the release
    record, every window and release record, and the setup record,
    parsed as strictly from a line naming its form and version, one out of its form a broken
@@ -386,7 +388,7 @@ against in the live run.
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   — revision 50 (`a41dd44`) for the starting point, critic passes 51
-  to 76 for the open items.
+  to 77 for the open items.
 
 ---
 
