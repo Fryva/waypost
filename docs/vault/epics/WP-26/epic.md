@@ -77,7 +77,8 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       push and `gh pr create`, under the agent's pull request from the
       owner's branch, with a pull request's head sha read late, and
       after the signature merged by a merge commit and by squash, a
-      squash with a pin upgrade included, and on
+      squash with a pin upgrade included and a fence, a run and an
+      approval squashed together, and on
       the VM including a path not valid UTF-8 checked out by Git for
       Windows onto a zone's file (refused as in every zone), setup's
       `print-pubkey` proof with `-q` on the fixed vectors against the
