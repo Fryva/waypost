@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised eighty-five times (2026-11-07 … 2026-12-12) after fresh-context critic passes |
+| **Status** | proposed — revised eighty-six times (2026-11-07 … 2026-12-12) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1171,8 +1171,9 @@ zones of `B`.
     the base repository whose id the release record holds — the base
     compared inside `--jq` as `.base.ref == .base.repo.default_branch`
     and `.base.repo.id` printed as a number, never a name taken out of
-    the answer. After the clone's own checks (S6: retirement, version,
-    lock, configuration, rulesets and the repository's id), so a retired
+    the answer. After the clone's own checks (the local state, S8:
+    retirement, version and lock; S6: configuration, rulesets and the
+    repository's id), so a retired
     or broken clone refuses as every form does, and after the fresh tip
     and `<h>` are read and fetched as S7 says, but before any run is
     read or any artifact fetched, `h` is said in fixed words to be on
@@ -1183,14 +1184,22 @@ zones of `B`.
     `gh api --paginate 'repos/<origin>/commits/<h>/pulls?per_page=100'`
     is a pull request merged so (`.merged_at != null`, the list having
     no `.merged`) from a `waypost-approval/` branch of the base
-    repository, which only the owner writes (S6), whose head's tree,
-    read through `gh api`, is `h`'s — the endpoint listing only pull
-    requests whose commits hold `h`, a squash carrying `h`'s change
-    alone, whether one fence or approval or a fence, a run and an
-    approval (§3) lay over it, a pin upgrade included; so a head merged
-    after its signature was pushed is never sent to render again, nor
-    refused for an artifact past its retention (S12), and a branch with
-    another tree never ends a run early. Then the runs of
+    repository (`.head.repo.id // 0`, so a deleted fork's `null` is no
+    match and no refusal), which only the owner writes (S6), whose head
+    reaches `h` by first parents within 64 steps, each read through `gh
+    api repos/<origin>/git/commits/<sha>` printing hex only, and each a
+    commit whose tree equals its parent's — a signature, adding nothing
+    — or a merge whose second parent `compare` reports behind or
+    identical to the fresh tip — an owner's "update branch", bringing
+    only the default (S7); the endpoint lists only pull requests whose
+    commits hold `h`, so a squash carries `h`'s change alone, whether one
+    fence or approval, a fence, a run and an approval (§3), or a
+    re-signature after "update branch" lay over it, a pin upgrade
+    included; so a head merged after its signature was pushed is never
+    sent to render again, nor refused for an artifact past its
+    retention (S12), and a branch adding anything else never ends a run
+    early. Over owner content the early end comes before the hold's
+    check, since it shows and signs nothing. Then the runs of
     `scope-audit.yml` with event `pull_request_target` and that
     `head_sha`; every read with `--jq`, printing hex and numbers only,
     the merged state, the base and every name compared inside it; it
@@ -1258,7 +1267,8 @@ zones of `B`.
     recipe, so its checks of Windows' file types never meet a Unix
     device; its checks written as functions the entry point calls, each
     needing nothing of the script's scope and refusing by `throw`, the
-    exit code set by the entry point alone, so CI's `pwsh` on
+    exit code set by the entry point alone, the test setting the same
+    error preferences the entry point sets, so CI's `pwsh` on
     `ubuntu-latest` loads them from the parser's AST without running
     the entry point and runs every shared vector that opens no file —
     comparisons, sets, key lines, version lines; never paths, which
@@ -1328,12 +1338,22 @@ zones of `B`.
     to files by `BaseStream.CopyToAsync`, never read as lines, so a full
     pipe never stalls both sides; both copies are awaited before
     `WaitForExit()`, and its `ExitCode` checked, since the error
-    preference does not reach a process started that way. Every call
-    whose exit code is its answer — `merge-base --is-ancestor`,
-    `cat-file -e` — goes the same way, with or without stdin, its
-    `ExitCode` 0 a yes, 1 a no and any other a refusal in fixed words,
-    since under `$PSNativeCommandUseErrorActionPreference` a call
-    through `&` throws on 1.
+    preference does not reach a process started that way. Its
+    `FileName` is always an absolute path, each program's resolved once
+    at the start by `(Get-Command -CommandType Application -Name <p>
+    -TotalCount 1).Source` under the fixed `PATH`, never a bare name,
+    since .NET hands a bare name to `CreateProcess`, which looks in the
+    current directory before `PATH`, so a `git.exe` an agent left
+    outside the zones would run with the owner's agent and token. Every
+    call whose exit code is its answer goes the same way, with or
+    without stdin, since under `$PSNativeCommandUseErrorActionPreference`
+    a call through `&` throws on 1: `merge-base --is-ancestor`,
+    `cat-file -e` and `verify-commit`, `ExitCode` 0 a yes, 1 a no and
+    any other a refusal in fixed words, git's message after them as
+    `--retire`'s check quotes it; `ssh-keygen -Y check-novalidate`, 0
+    its line read and any other passed over, since OpenSSH exits 255
+    both on a bad signature and on its own failure, which setup's proof
+    of `<k>` on fixed vectors (S6) rules out.
   - **S6 Configuration.** Every git call runs with
     `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL` pointing at the
     recipe's own config file, written by the owner at setup: identity,
@@ -1377,7 +1397,8 @@ zones of `B`.
     the open or of `Read` — a broken link, a link to a directory, a busy
     port, an offline placeholder — the same refusal and never .NET's
     message, the stream's variable `$null` before the `try` and
-    disposed in the `finally` only when set; at most 65 536 bytes read
+    disposed in the `finally` only when set, as `if ($fs) {
+    $fs.Dispose() }`, a form the parser test allows; at most 65 536 bytes read
     from that one stream and one more refused, since a volume's handle
     seeks too and only there can a key path reach one (sh's `[ -f ]`
     admits a regular file alone, and its tools bound no read, a huge
@@ -1950,8 +1971,9 @@ zones of `B`.
     by a merged pull request whose head's tree is `h`'s — that is said
     in fixed words and the run ends with success, never naming the form
     run again; otherwise, of several, the first by full id in byte
-    order, and of one tip on two branches the one whose pull request is
-    open, else the first by name in byte order, is taken, the push gate
+    order, and of one tip on several branches the first by name in byte
+    order among those whose pull request is open, else among all, is
+    taken, the push gate
     and the second `[y/N]` follow as for a new signature, nothing
     pushed, and its pull request is opened or the open one taken. A
     push gate that refuses, or `N` at either answer, ends the run as a
@@ -3522,7 +3544,16 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   whose head's tree is not `h`'s, or one from a fork — no early end;
   `merge-base` exiting 128 in S3 — refused; a retired clone — refused
   before any early end; under PowerShell a head not on the default,
-  `merge-base` exiting 1 — a no, never PowerShell's exception; a pull
+  `merge-base` exiting 1 — a no, never PowerShell's exception, and
+  `verify-commit` exiting 1 on a foreign or no signature — a no, a fork
+  head with the recipe's subject and a bad signature passed over by
+  setup's scan, `check-novalidate` exiting 255; a `git.exe` in the
+  directory the recipe is launched from (on Windows) — never run, the
+  absolute path taken; a signature re-made after an owner's "update
+  branch" on the approval branch and squashed — on the default in S3;
+  a merged pull request from a deleted fork — no match, no refusal; a
+  first-parent walk past 64 steps, or meeting a commit that adds
+  content — no early end; a pull
   request merged into a branch other than the default, or a
   `waypost-approval/` pull request merged into one — not on the
   default; two matching branches, one merged — on the default; two
@@ -3534,7 +3565,7 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   pin upgrade with a stale `pin.mjs` — refused, saying it changes only
   with its pin as `<W>`'s copy; a `W` not taken — refused, naming the
   pin review; one tip on two branches, one with an open pull request —
-  that one taken; one
+  that one taken, both open — the first by name; one
   adding a rotated key back, differing otherwise too — refused before
   `less`, naming the key's fingerprint first; a key rotated on the
   default after the render — render again (S2);
@@ -5874,7 +5905,23 @@ runbook.
   exceptions the same refusal, the byte limit's asymmetry stated;
   functions refusing by `throw`, paths left to the VM; ties to the open
   pull request; vectors for each.
-- An eighty-sixth critic pass on these changes, and then on the
+- Pass eighty-six (revision 85): a blocker — a process started through
+  `System.Diagnostics.Process` by a bare name runs a `git.exe` from the
+  current directory, since `CreateProcess` looks there before `PATH`,
+  and revision 85 sent the first calls of every run that way;
+  `verify-commit` and `check-novalidate` answer by exit code too, the
+  latter 255 on a bad signature, so a fork head could block setup for
+  good; the tree test missed a re-signature after "update branch"; a
+  deleted fork's `head.repo` is `null`; the local state's checks were
+  credited to S6; the `finally`'s form, ties among open pull requests
+  and the test's preferences were unstated. Folded in: every `FileName`
+  an absolute path from `Get-Command` under the fixed `PATH`; the exit
+  codes call by call, `check-novalidate` passed over on any but 0; the
+  early end by a first-parent walk through signatures and "update
+  branch" merges, 64 steps at most; `// 0` for a missing head
+  repository; the reference, the form, the ties and the test's
+  preferences named; vectors and the runbook.
+- An eighty-seventh critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 

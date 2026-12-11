@@ -77,8 +77,9 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       push and `gh pr create`, under the agent's pull request from the
       owner's branch, with a pull request's head sha read late, and
       after the signature merged by a merge commit and by squash, a
-      squash with a pin upgrade included and a fence, a run and an
-      approval squashed together, and on
+      squash with a pin upgrade included, a fence, a run and an
+      approval squashed together, and a re-signature after "update
+      branch" on the approval branch squashed, and on
       the VM including a path not valid UTF-8 checked out by Git for
       Windows onto a zone's file (refused as in every zone), setup's
       `print-pubkey` proof with `-q` on the fixed vectors against the
@@ -99,7 +100,10 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       `.gitattributes` refused, PowerShell's pipes copied as bytes, a transaction killed after its
       prepare recovered by `unlock`, a rotation written there read on
       macOS after `--from`, a move killed after its source's retirement
-      finished from the VM, `IsInputRedirected` refusing a piped `y`,
+      finished from the VM, `IsInputRedirected` refusing a piped `y`, a `git.exe` in the
+      launch directory never run, `merge-base` exiting 1 and
+      `verify-commit` exiting 1 read as a no, a fork head with a bad
+      signature passed over by setup's scan,
       `user.signingKey` as `C:/…`, `\\server\share\…` and `~/…` taken and
       as `/c/…` or `C:x` refused, a CRLF `.pub` taken, a UTF-16 `.pub`
       written by Windows PowerShell 5.1's `>` refused, `\\?\C:\…`,
