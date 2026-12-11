@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 74; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 75; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -223,7 +223,7 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 74), which
+12. **What the scope ADR now settles itself** (its revision 75), which
    this ADR must keep: the freshness check — every commit on
    `--ancestry-path X..b` holding `p` as the canonical `X` does,
    strictly stronger than `b:p == X:p`, run from the top level without
@@ -274,7 +274,9 @@ is adopted in Waypost's own repository (epic WP-26).
    lock is held, the source
    retired in one transaction that `create` keeps from writing over a
    `retired`, its state left in place, then `checked`, after which the
-   move finishes without the source, the last five steps repeatable
+   move finishes without the source, the last five steps repeatable,
+   setup's key from the moved state written in the fourth with the
+   move's lock deleted
    with `moved-from` alone in its own, a move abandoned only by `unlock`
    in the source first — so two clones are never live at once but
    through a copy, and a source lost between its
@@ -293,13 +295,16 @@ is adopted in Waypost's own repository (epic WP-26).
    its key line in the record, the adoption window and the release
    record, every window and release record parsed as strictly from a
    fixed line naming its form and version, one out of its form a broken
-   state this ADR covers and one in an unknown version a refusal, so
+   state this ADR covers and one in an unknown version a refusal, a
+   move checking them before the retirement, so
    this ADR's new fields come as a new version the recipe also reads
    in the old; each release record's time, `YYYY-MM-DDTHH:MM:SSZ` or
    `none`, and its generation, one more at every writing after the
    first, `hold rebaseline` included, a window closing only with the
-   next — rules any record this ADR writes must keep; setup's key read
-   from a `.pub` and checked by `hold open` against `user.signingKey`
+   next — rules any record this ADR writes must keep; an adoption
+   window's roots kept as a list, its root the last, the older-copy
+   check by prefix; setup's key read as `ssh-keygen` reads it from an
+   absolute path and checked by `hold open` against `user.signingKey`
    and the rotated keys, which `hold rebaseline --key` must keep too; `hold abandon` needing a release
    record and rotating binding chains' keys; the audit removed whole
    closing by `hold release`.
@@ -381,7 +386,7 @@ against in the live run.
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   — revision 50 (`a41dd44`) for the starting point, critic passes 51
-  to 74 for the open items.
+  to 75 for the open items.
 
 ---
 

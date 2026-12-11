@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised seventy-four times (2026-11-07 … 2026-12-11) after fresh-context critic passes |
+| **Status** | proposed — revised seventy-five times (2026-11-07 … 2026-12-11) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -947,8 +947,8 @@ zones of `B`.
   built on; in adoption's window — opened while the audit's ruleset
   still lacks its required check, a state only the owner sets — the
   merge form takes that ruleset without the check for the window's
-  first merge only (S6), which must be the adoption content the window
-  recorded, carrying its mark (S8); that content first removes every entry the
+  first merge only (S6), which must be the window's root, the adoption
+  content it recorded last, carrying its mark (S8); that content first removes every entry the
   tip holds at or under `.github/waypost`, the Dependabot names the
   owner does not write, and `.github` or `.github/workflows` when one is
   not a tree, whoever put them there, printing their number and those
@@ -1308,18 +1308,26 @@ zones of `B`.
     hold ruleset's id with its bypass actor and mode, the id of the
     ruleset that requires the audit (precondition 3) and the ids of the
     `waypost-approval/**` and tag rulesets and the repository's numeric
-    id (`gh api repos/<origin> --jq .id`), with the fingerprint `ssh-keygen
-    -E sha256 -lf` gives for `user.signingKey` (setup's key, kept as a
-    field of its own — its key `<type> <base64>`, read from
-    `user.signingKey` itself when its path ends in `.pub`, as GitHub's
-    instructions write it, and otherwise from the `.pub` beside it, a
-    missing one a refusal (`-y` would ask for a passphrase); a `key::`
-    or literal `user.signingKey` is refused in fixed words naming the
-    path form and `ssh-keygen -y -f <key> > <key>.pub`. That `.pub` and
-    the signer cannot differ: `ssh-keygen -lf` reads it first, and git
-    signs with the key it names or fails, so no fingerprint is compared.
-    With that fingerprint, the form the window and the release record
-    keep too,
+    id (`gh api repos/<origin> --jq .id`), with setup's key (kept as a
+    field of its own — `user.signingKey` read as `git config
+    --type=path` prints it, so `~` is expanded as git expands it, a
+    path not absolute refused, since git resolves a relative one from
+    the directory it runs in; then the key read as `ssh-keygen` reads
+    it: the named file itself when its first line neither empty nor
+    beginning with `#` is `<type> <base64>[ <comment>]` with a type of
+    the closed list the shared vectors hold, else, when the file is a
+    private key, the `.pub` beside it in that form, a missing one a
+    refusal (`-y` would ask for a passphrase), and anything else a
+    refusal; a `key::` or literal `user.signingKey` refused in fixed
+    words naming the path form, `ssh-keygen -y -f <key> > <key>.pub`,
+    and a key line saved in a `.pub` to name; the key `<type>
+    <base64>`, its fingerprint what `ssh-keygen -E sha256 -lf` gives
+    for that line alone. The key read and the signer cannot differ:
+    git signs with a public key file's key through the agent, and with
+    a private key's path through the `.pub` beside it, by the agent or
+    by the private key only when the two match, failing otherwise, so
+    no second fingerprint is compared. With that key and fingerprint,
+    the form the window and the release record keep too,
     so a check of adoption content writes its allowed signers from it —
     and never read back from `user.signingKey` once recorded) — a
     certificate, whose type ends in `-CERT`, is refused, since the
@@ -1329,21 +1337,24 @@ zones of `B`.
     `refs/waypost-setup`, a blob written by `update-ref` on the value it
     read (none the first time), outside `refs/waypost/` so a move
     neither imports nor compares it and a new clone writes its own. Its
-    form, a shared vector of both recipes, is a fixed first line, one
+    form, a shared vector of both recipes, is a first line naming its
+    form and version as S8 writes the window's, one
     `<field> <value>` line per field in a fixed order, and the snapshot
     last, as `git config --file <git-dir>/config --list --null` prints
     it, a key beginning `include.` or `includeif.`, as git prints them,
     a refusal. Every form
     but setup's three ways and `unlock` reads it and parses it strictly,
-    a missing ref or object or a line out of its form a refusal naming
+    a version it does not read the refusal S8 names, never setup run
+    again, so two recipes never rewrite it in turn, and a missing ref
+    or object or a line out of its form a refusal naming
     setup run again — or `--from`, in a clone a move has begun; setup's
     ways write it, a resumption of `--from` that finds it lost redoing
     the rest of setup first, and whenever a way does not replace setup's
     key it takes it from the adoption window, else from the release
     record's last adoption merge, else, before any adoption, from
     `user.signingKey` — a move writing it again from the state it moved
-    as its last step before the nonce is deleted, never from the
-    source's before then. It
+    in its fourth last transaction, with the move's lock, never from
+    the source's before then. It
     records them only when the actor is `User` with the id `gh api user --jq .id`
     returns and the mode is `pull_request` (precondition 1); before
     adoption it then writes the first release record (S8). A clone has
@@ -1456,7 +1467,10 @@ zones of `B`.
       same three exclusions, and hold a release record — a difference,
       such as a source's `transfer.hideRefs` hiding its rotated keys from
       the fetch, is a refusal listing the refs — and a `user.signingKey`
-      whose fingerprint the import's rotated keys hold is refused again.
+      whose fingerprint the import's rotated keys hold is refused again;
+      every window and release record the import holds is parsed there,
+      before any retirement — a version this recipe does not list
+      refused, one out of its form a broken state (§3).
       **The retirement** is one transaction in the source: `create
       refs/waypost/retired <nonce>`, so it never writes over one, and the
       lock deleted by compare-and-swap on the nonce, which git checks
@@ -1484,8 +1498,10 @@ zones of `B`.
       `moved-from`'s lines, names and ids exactly, and with each import
       ref still standing — one a killed run already deleted being no
       difference — a difference refused naming the ref, delete the
-      import and `checked`; then `refs/waypost-move/lock`; and last the
-      nonce alone. **Resumption** is `--from` run again after `unlock`
+      import and `checked`; then, in one transaction, setup's key from
+      the moved state written to `refs/waypost-setup` by compare-and-swap
+      on the value read, unless it already holds it, and
+      `refs/waypost-move/lock` deleted; and last the nonce alone. **Resumption** is `--from` run again after `unlock`
       (which drops `refs/waypost-move/lock` too) while a nonce stands, in
       the clone whose git directory the nonce records — elsewhere, a copy
       or the clone moved or renamed, it is refused, naming the recorded
@@ -1525,8 +1541,9 @@ zones of `B`.
       one whose release record's generation (S8) is lower than the
       import's, one whose generation equals it with other bytes — a copy
       that went its own way — and one whose record is the import's own
-      but which lacks a window the import holds, or whose window's merges
-      and roots do not begin with the import's, naming them: rotations only grow, and a window leaves only
+      but which lacks a window the import holds, or whose window's kind,
+      `B` or setup's key differ from the import's, or whose merges and
+      roots do not begin with the import's, naming them: rotations only grow, and a window leaves only
       with the next generation, by `hold release` or `hold abandon`, so
       such a source is an older copy. The owner abandons a move only by `unlock` in the
       source first, and deletes the new clone only once that `unlock`
@@ -1647,7 +1664,7 @@ zones of `B`.
     form. The same ruleset without its `required_status_checks` rule,
     which cannot exist before the audit's first run, is taken by the
     merge form only for the first merge of an adoption window, which
-    must be the adoption content the window recorded (S8), and which
+    must be the window's root (S8), and which
     `hold open` opens only while the ruleset reads the form without the
     check and the release record holds it too (a state only the owner
     sets, which no file the agent can add decides); `hold release` takes
@@ -1786,8 +1803,8 @@ zones of `B`.
     `<top>`, the top of `<root>`'s chain (below); it requires an open
     window kept up to the fresh tip (below) —
     when it does not, the state is broken (§3) — and, for an adoption
-    window's first merge, `<root>` the adoption root the window
-    recorded. A pull request a
+    window's first merge, `<root>` the window's root — an older root of
+    the window refused. A pull request a
     killed run already merged goes straight to the check after the PUT.
     It reads the
     pull request through `gh api` and requires it open, its head
@@ -1988,7 +2005,8 @@ zones of `B`.
     with `B`, the kind (S9 or adoption), an adoption window's setup's
     key, each merge the merge form made
     in it, an adoption window's roots in the order the content form
-    built them, and the audit's, the approval and the
+    built them, the last the window's root, which every mention of it
+    means, and the audit's, the approval and the
     tag ruleset's `updated_at`; the **release record**,
     `refs/waypost/hold/released`, a blob with the tip the last release
     left, the form the audit's ruleset then read, the audit's, the
@@ -2006,14 +2024,17 @@ zones of `B`.
     its key, `<type> <base64>`; and the repository's numeric id, which setup's first
     record takes from `gh api` and every later record copies; and the
     rotated keys. The window and the release record each begin with a
-    fixed line naming their form and its version, and are parsed as
-    strictly as the setup record, every field the version names present
-    — a root not yet built, setup's key in an S9 window and no merge
-    written as shared vectors of both recipes say. A recipe reads every
-    version it lists and writes its own at the next writing; a version
-    it does not know is a refusal naming the recipe or `W` that writes
-    it, never a broken state; a window or release record out of the
-    form its version names is a broken state (§3). Every commit these
+    line `<form> <version>` — the form's name, one space, a decimal
+    version with no leading zero, LF — and are parsed as strictly as
+    the setup record, every field the version names present — a root
+    not yet built, setup's key in an S9 window and no merge written as
+    shared vectors of both recipes say. A recipe reads every version it
+    lists and writes its own at the next writing; the form's own name
+    with a version the recipe does not list is a refusal naming that
+    version and those it reads, by every form, `hold scan` and `hold
+    abandon` included, and by a move before the retirement (S6), never
+    a broken state; any other first line, or a record out of the form
+    its version names, is a broken state (§3). Every commit these
     blobs name is also held by `refs/waypost/keep/<id>`, written in the
     same transaction by `update <ref> <id>` with no old value, so one
     already there is no failure, and deleted once no blob names it, so
@@ -2048,8 +2069,8 @@ zones of `B`.
     (S6); the audit's ruleset in the
     form S6 allows release; the window kept up to the fresh tip; in an
     adoption window, the first
-    owner merge after `B` the merge of the adoption root the window
-    recorded and the last one's `P2` carrying a successful `scope-audit`
+    owner merge after `B` the merge of the window's root and the last
+    one's `P2` carrying a successful `scope-audit`
     run — or the tip still `B` (adoption put off); and, reconciling with
     GitHub, no chain that binds, looking at the tip of every
     `waypost-approval/` branch fetched as S7 does and the head of every
@@ -2077,7 +2098,8 @@ zones of `B`.
     adoption writes an `allowed_signers` without them. In the same
     transaction it removes any window and writes the release record
     anew — setup's tip check skipped, its time kept — and the owner
-    closes the abandoned root's pull request, a root merged with a red
+    closes the pull request of every root the window recorded, each
+    named, a root merged with a red
     first run included. An abandoned root binds nothing (it carries no
     signature) and is never the next window's. When setup's key is among
     the rotated, the owner then runs setup again in the same clone
@@ -2233,8 +2255,11 @@ zones of `B`.
     fresh tip. A run killed between the push and `gh pr create` is
     finished by the next, which finds the `waypost-approval/` branch
     whose tip is owner content on the fresh tip with the tree it would
-    build and opens that branch's pull request instead of building
-    another root. Inside a window the content form refuses to build on a
+    build and, unless that root is one of the window's roots but not
+    its last, opens that branch's pull request instead of building
+    another root, appending the root to the window's roots when it is
+    not among them; an older root of the window is passed over and
+    another built. Inside a window the content form refuses to build on a
     tip the window is not kept up to, and it builds
     adoption content (S8), with its mark, exactly when the window is an
     adoption window and no owner merge follows its `B`, and appends its
@@ -3242,7 +3267,10 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   CI; `release` with the audit's ruleset disabled — refused; S9
   content as an adoption window's first merge — refused for want of
   the mark, and an older adoption root on the same parent — refused as
-  not the window's; content built on a tip the window is not kept up to
+  not the window's, an older root of the same window included; a
+  resumption finding that older root's branch with the tree it would
+  build — building another; `hold abandon` with two roots built — both
+  pull requests named to close; content built on a tip the window is not kept up to
   — refused; content keeping `scope-audit.yml` or `pin` with an
   `allowed_signers` missing, holding no key line, or holding a raw
   `.pub`, options or CRLF — refused; content removing all four files —
@@ -3290,10 +3318,12 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   between `hold open` and the root included — refused, naming `hold
   abandon` and then setup run again; `hold open` of an adoption window
   with setup's key rotated or not `user.signingKey` — refused, naming
-  setup run again; `user.signingKey` a private key's path, or a
-  `.pub` path as GitHub writes it — its key taken; a `.pub` missing
-  beside a private path, or a `key::` or literal value — refused,
-  naming the path form; an `include.path` or an `includeIf` in the clone's
+  setup run again; `user.signingKey` a private key's path, a `.pub`
+  path as GitHub writes it, a public key file without the suffix
+  beside another key's `.pub`, a `.pub` whose first line is a comment,
+  or `~/…` — the key git signs with taken, its fingerprint from that
+  line; a `.pub` missing beside a private path, a relative path, or a
+  `key::` or literal value — refused, naming the path form; an `include.path` or an `includeIf` in the clone's
   config — refused; setup run again after the audit removed
   whole — setup's key replaced and the audit adopted again in the same
   clone with the rulesets kept; a new clone after adoption — refused, under any
@@ -3359,16 +3389,20 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   unreadable — refused; a source lacking a rotated key the standing
   import holds, whose release record's generation is lower than the
   import's, of the same generation with other bytes, or which holds the
-  import's own release record without its window, or with merges or
-  roots not beginning with the import's — refused before any start
+  import's own release record without its window, with another kind,
+  `B` or setup's key in it, or with merges or roots not beginning with
+  the import's — refused before any start
   over, naming them; a window opened, a merge made, or a root built or
   rebuilt in the source after the import — passing; a new clone's
   record after `hold abandon`, generation 2 with time `none` — read;
   a window out of its form beside a readable record with no adoption
-  merge — dropped by `hold abandon`; a record in an earlier version of
-  its form — read, and written in the recipe's own at the next
-  writing; one in a version the recipe does not know — refused,
-  naming the recipe that writes it; `CLICOLOR_FORCE` set — no effect; a `Date` header out of its fixed form —
+  merge — dropped by `hold abandon`; from the first change of form, a
+  record in an earlier version — read, and written in the recipe's own
+  at the next writing; a form line `<form> 01`, `<form> v2` or with a
+  trailing space — a broken state; one in a version the recipe does
+  not list — refused by every form, naming the version and those it
+  reads, and by a move before the retirement; a setup record in such a
+  version — the same refusal, never setup run again; `CLICOLOR_FORCE` set — no effect; a `Date` header out of its fixed form —
   refused; a `Date` line ending in CR — taken; two release record
   times — ordered alike by both recipes, equal ones included and
   `none` before any; a source after `hold abandon` with its tip
@@ -3376,8 +3410,8 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   generation; a copy of the import's generation with other bytes, or
   lacking the import's root — refused; a window or release record
   without its form line, or with a field missing — a broken state,
-  `hold scan` reading such a record as none and `hold abandon`
-  refusing it; the `--retire` probe answering 128 — refused, quoting
+  `hold scan` reading such a release record as none and `hold abandon`
+  refusing it, and dropping such a window beside a readable record; the `--retire` probe answering 128 — refused, quoting
   git, and found through alternates — refused, naming them; a kill
   before the source's lock was taken — starting over with no question;
   a source whose lock another run holds — refused before the question,
@@ -3386,7 +3420,8 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   the owner's `y`; a source whose lock the
   owner dropped and used since, or a copy put at the recorded path —
   the move starting over only on the owner's `y`; a kill inside each
-  of the five last transactions — finished by the next run,
+  of the five last transactions — finished by the next run, setup's
+  key taken from the moved state as the move's lock is deleted,
   `moved-from` written once, alone, after every ref it names, and a
   ref differing from the import refused before the import is deleted;
   a new move from a source holding `refs/waypost/retired` — refused,
@@ -3419,8 +3454,8 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   system gitconfig with an `insteadOf` and a `refs/replace/` ref for the
   tip — no effect, `GIT_CONFIG_NOSYSTEM` and `GIT_NO_REPLACE_OBJECTS`
   set after the removal; `GIT_X-Y` under macOS's `/bin/sh` — refused
-  before any `unset`, naming `env -u`, and dropped by dash, never
-  reaching git under a later bash; two names differing in case on
+  before any `unset`, naming `env -u`, and dropped by dash; under a
+  later bash passed on, never read by git — no effect; two names differing in case on
   Windows, and `GıT_CONFIG_PARAMETERS` with U+0131 — never reaching
   git; `GH_REPO` naming another repository, `GH_HOST` another host,
   and gh's configuration holding one other host only — no effect,
@@ -5326,10 +5361,30 @@ runbook.
   refused with the way to a `.pub`, no fingerprint compared; a window's
   roots kept as a list, the older-copy check by prefix; one more
   generation at every later writing of the record; `none` until the
-  first release; `CLICOLOR_FORCE` unset; a move writing setup's key as
-  its last step before the nonce; Acceptance, the recovery ADR and the
-  epic brought up to date.
-- A seventy-fifth critic pass on these changes, and then on the
+  first release; `CLICOLOR_FORCE` unset; `GIT_X-Y` under a later bash
+  named harmless; `hold abandon` refusing a release record out of its
+  form in §3; a move writing setup's key as its last step before the
+  nonce; Acceptance, the recovery ADR and the epic brought up to date.
+- Pass seventy-five (revision 74): the versioned form, the generation,
+  `none` and the prefix check held; but the move's new write of
+  setup's key stood outside its five last transactions; a public key
+  file without the `.pub` suffix is read by `ssh-keygen` and git
+  itself, not the `.pub` beside it, and `~` and a relative path in
+  `user.signingKey` were unresolved; the form line had no grammar,
+  and an unknown version could not name its writer; the source's
+  versions were first parsed after the retirement; five places still
+  spoke of a single recorded root. Folded in: setup's key written with
+  the move's lock in the fourth last transaction; `user.signingKey`
+  read through `--type=path`, absolute only, and the key read as
+  `ssh-keygen` reads it, its fingerprint from that line; `<form>
+  <version>` with an unknown version refused naming the versions read,
+  a move checking them before the retirement, the setup record
+  versioned too; the window's root the last of its roots everywhere,
+  `hold abandon` closing every root's pull request and a resumption
+  passing an older root over; the older-copy check comparing the
+  window's kind, `B` and setup's key; Acceptance, the recovery ADR and
+  the epic brought up to date.
+- A seventy-sixth critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
