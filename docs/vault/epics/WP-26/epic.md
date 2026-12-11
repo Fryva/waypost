@@ -76,7 +76,8 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       recorded, and S8's take-up against GitHub after a kill between the
       push and `gh pr create`, under the agent's pull request from the
       owner's branch, with a pull request's head sha read late, and
-      after the signature merged by a merge commit and by squash, and on
+      after the signature merged by a merge commit and by squash, a
+      squash with a pin upgrade included, and on
       the VM including a path not valid UTF-8 checked out by Git for
       Windows onto a zone's file (refused as in every zone), setup's
       `print-pubkey` proof with `-q` on the fixed vectors against the
@@ -102,9 +103,11 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       as `/c/…` or `C:x` refused, a CRLF `.pub` taken, a UTF-16 `.pub`
       written by Windows PowerShell 5.1's `>` refused, `\\?\C:\…`,
       `\\.\…`, `//server/…`, `/…` and `\…` refused, `C:/…/CON`,
-      `C:/…/NUL`, `C:/…/CONIN$` and a superscript `COM¹` refused by the
-      open handle's `CanSeek` as no regular file and a `NUL.txt` as the
-      build treats it recorded, the signing probe
+      `C:/…/NUL`, `C:/…/CONIN$` and a superscript `COM¹` refused as no
+      regular file, which check refused — `Test-Path`, the open or
+      `CanSeek` — recorded, and a `NUL.txt` as the build treats it, the
+      PowerShell recipe's half of the shared vectors that open a file,
+      read the console or meet a junction, the signing probe
       made through the VM's `ssh-keygen` with its warning line shown, a
       `.pub` with a UTF-8 byte-order mark refused and what the VM's
       `ssh-keygen` signs with from it recorded,

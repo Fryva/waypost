@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 83; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 84; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -223,7 +223,7 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 83), which
+12. **What the scope ADR now settles itself** (its revision 84), which
    this ADR must keep: the freshness check — every commit on
    `--ancestry-path X..b` holding `p` as the canonical `X` does,
    strictly stronger than `b:p == X:p`, run from the top level without
@@ -261,9 +261,13 @@ is adopted in Waypost's own repository (epic WP-26).
    merge form reads it, a draft refused in both and any failing `gh pr
    create` read again, never by its words, a form run again taking up
    a matching branch it pushed, after the owner's checks and first
-   answer, rather than signing anew, one already on the default — an
-   ancestor of its tip or a merged pull request of its branch — said so
-   with success, which break-glass and
+   answer, rather than signing anew, one already on the default — the
+   signature an ancestor of the default's tip or a merged pull request
+   of its branch — said so with success, a head already on the default
+   ending S3 with success before any artifact, `N` or a refusing push
+   gate naming every match, and a recovery form that must sign a
+   commit the default holds doing so apart from the approval and fence
+   forms, which break-glass and
    re-adoption must keep; rotated keys recorded only
    by the recipe — at `hold open` after a released adoption, `hold
    release`, `hold abandon` and a new clone's setup, the last only from
@@ -398,7 +402,7 @@ against in the live run.
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   — revision 50 (`a41dd44`) for the starting point, critic passes 51
-  to 83 for the open items.
+  to 84 for the open items.
 
 ---
 
