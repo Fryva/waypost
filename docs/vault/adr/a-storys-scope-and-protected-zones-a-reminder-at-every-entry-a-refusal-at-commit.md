@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised seventy-seven times (2026-11-07 … 2026-12-11) after fresh-context critic passes |
+| **Status** | proposed — revised seventy-eight times (2026-11-07 … 2026-12-11) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1319,10 +1319,15 @@ zones of `B`.
     beyond it a drive letter or a `\\server\share` prefix alone, so
     `C:\…`, `C:/…` and `\\server\share\…` pass and `/…`, `\…`, `C:x`,
     `/c/…`, `\\?\…`, `\\.\…` and `//server/…` are refused, naming the
-    form `C:/…`); then the key read as `ssh-keygen` reads it, from the
-    file's bytes undecoded — split at LF, a last line without one read
-    too, a byte-order mark kept, so one, or UTF-16, is out of form (in
-    PowerShell `[System.IO.File]::ReadAllBytes`, never `Get-Content`):
+    form `C:/…`, or `\\server\share\…` for `//server/…`); then the key
+    read as `ssh-keygen` reads it, from the file's bytes undecoded —
+    split at LF, a last line without one read too, and a file beginning
+    with a byte-order mark (`EF BB BF`, `FF FE`, `FE FF`) or holding a
+    NUL byte anywhere, UTF-16 with a mark or without included, refused
+    in fixed words naming the encoding, since `ssh-keygen` passes over
+    such a line and dash drops a NUL (in sh `tr -d '\000'` into a file
+    and `cmp -s` against the original, two steps; in PowerShell
+    `[System.IO.File]::ReadAllBytes`, never `Get-Content`):
     the named file itself when its first line
     neither empty nor beginning with `#`, its line ending (LF or CR LF)
     dropped, is `<type> <base64>[ <comment>]`, fields parted by one
@@ -1333,17 +1338,23 @@ zones of `B`.
     `DSA`, and plain and `ENCRYPTED` `PRIVATE KEY`), the `.pub` beside
     it read by that first rule alone, a missing one a refusal (`-y` would ask for a
     passphrase), and anything else a refusal; a `key::` or literal `user.signingKey` refused in fixed
-    words naming the path form, `ssh-keygen -y -f <key> > <key>.pub`,
-    and a key line saved in a `.pub` to name; the key `<type>
+    words naming the path form, `ssh-keygen -y -f <key> > <key>.pub`
+    run in pwsh 7.4 or later, cmd or sh, never Windows PowerShell 5.1,
+    whose `>` writes UTF-16, and a key line saved in a `.pub` to name; the key `<type>
     <base64>`, its fingerprint what `ssh-keygen -E sha256 -lf` gives
-    for that line alone. The key read and the signer cannot differ for
-    any file the recipe takes:
-    for a public key file git signs with its key, through the agent or
-    the private key at its path without `.pub`, which must match it,
-    and for a private key's path with the `.pub` beside it when that is
-    in form — the only case the recipe takes — by the agent or the
-    private key, which must match it, failing otherwise, so no second
-    fingerprint is compared. With that key and fingerprint,
+    for that line alone. The key read and the signer should not differ
+    for any file the recipe takes — for a public key file git signs
+    with its key, through the agent or the private key at its path
+    without `.pub`, which must match it, and for a private key's path
+    with the `.pub` beside it, by the agent or the private key, which
+    must match it, failing otherwise — and setup, whenever it reads
+    `user.signingKey`, makes sure rather than trusting that reading of
+    `ssh-keygen`: it signs a fixed message once through the
+    `gpg.ssh.program` the recipe's config names, `-Y sign -n
+    waypost-setup -f <path>` as git calls it, and verifies the
+    signature with `-Y verify` against an allowed signers line holding
+    the key read alone, a failure a refusal in fixed words that records
+    nothing, so no fingerprint is compared later. With that key and fingerprint,
     the form the window and the release record keep too,
     so a check of adoption content writes its allowed signers from it —
     and never read back from `user.signingKey` once recorded) — a
@@ -1363,7 +1374,8 @@ zones of `B`.
     but setup's three ways and `unlock` reads it and parses it strictly,
     and Again and the move's step that writes setup's key (below) read
     its version before they rewrite it: a version it does not read is
-    the refusal S8 names, never setup run again, so two recipes never
+    the refusal S8 names, never setup run again — one no recipe writes
+    is left by `git update-ref -d refs/waypost-setup` and setup again — so two recipes never
     rewrite it in turn; to a form that reads it a missing ref or object
     or a line out of its form is a refusal naming
     setup run again — or `--from`, in a clone a move has begun; setup's
@@ -1828,10 +1840,10 @@ zones of `B`.
     the window refused. A pull request a
     killed run already merged goes straight to the check after the PUT.
     It reads the
-    pull request through `gh api` and requires it open and not a draft
-    (a draft a refusal naming Ready for review), its head
+    pull request through `gh api` and requires it open, its head
     repository the base, its head ref `waypost-approval/<root>`, its head
-    sha `<top>` and its base the default; it fetches the default as S7
+    sha `<top>`, its base the default and, last, not a draft (a draft a
+    refusal naming Ready for review); it fetches the default as S7
     does and requires `<root>^1` to be the fresh tip and `<root>` to
     verify as owner content under the key set for it (below). A tip that has
     moved is a refusal and a rebuild on it while the window is kept up
@@ -2067,7 +2079,9 @@ zones of `B`.
     its state left in place, and a clone set up again keeps
     its state (S6); a clone without a release record opens no window —
     a broken state (§3). A run killed after appending a root or after a
-    push is finished by the next (S9);
+    push is taken over by the next run building the same tree on the
+    same tip (S9) — otherwise its root stays recorded and binds
+    nothing;
     one killed after a PUT has its merge read from GitHub (the merge
     form); a lock it left needs `unlock`. The chains stay on GitHub,
     where `hold release` finds them.
@@ -2134,7 +2148,10 @@ zones of `B`.
     signed by that. `hold scan`, read-only and open in every broken
     state (§3), refusing only what every form that reads the records
     refuses — a retired clone, a record in a version it does not list,
-    a setup record lost or out of its form, a git lock file —
+    a setup record lost or out of its form, a configuration differing
+    from the snapshot or an `extensions.refStorage` other than `files`,
+    and the lock files S8 lists, which every reading form looks for
+    before it reads —
     lists the chains that bind, as `hold release` finds them, back to
     the time the release record holds, or, without a release record,
     every pull request from a `waypost-approval/` branch. All of them print hex ids, numbers,
@@ -2289,8 +2306,11 @@ zones of `B`.
     right before the push, the last the window's own; no other content
     is ever appended, and another adoption root on the same parent, an
     older one included, is never the window's. Every run of the content
-    form first finishes what a killed one left after that transaction
-    or a push and before `gh pr create`: for adoption content it takes the window's root alone, while that is
+    form — after the checks every form makes and the hold's, once it
+    has the fresh tip and the tree it would build, and before it
+    compares `user.signingKey` with the window's setup's key — first
+    finishes what a killed one left after that transaction or a push
+    and before `gh pr create`: for adoption content it takes the window's root alone, while that is
     owner content on the fresh tip with the tree it would build —
     pushing its branch when missing, its workflow files shown again
     for the owner's check, and taking its pull request when one is
@@ -2303,11 +2323,14 @@ zones of `B`.
     or taking the open one, instead of building another root. A
     branch's pull request is one the merge form would read — open, its
     head repository the base, its head ref exactly that branch, its head
-    sha the root or the top of its chain, its base the default — any
-    other, an agent's into another base, a retargeted one or a fork's
-    of the same branch name, passed over, and with none the recipe opens
-    its own; a draft one is a refusal naming Ready for review, since
-    GitHub keeps one open pull request per head and base. Before the push
+    sha the root or the top of its chain, its base the default — one
+    the agent's App opened included, since the merge commit's title and
+    message are fixed; any other, an agent's into another base, a
+    retargeted one or a fork's of the same branch name, passed over, and
+    with none the recipe opens its own, a `gh pr create` answering that
+    one already exists read again as above; a draft one is a refusal
+    naming Ready for review, since GitHub keeps one open pull request
+    per head and base (open question 2). Before the push
     the recipe lists the content's workflow files (for adoption, every
     workflow file of the new tree) through `LC_ALL=C cat -vet` and the owner checks them against precondition 4's checklist,
     since they run on that branch at once. The recipe never pushes an
@@ -2813,7 +2836,12 @@ revisions.
   4, which that push runs. The recipe reports it with the merge's id,
   and the owner checks those runs (S8). Retargeting onto another
   approval branch breaks that chain too, and repeated retargeting only
-  delays the owner: a denial of service, not a bypass.
+  delays the owner: a denial of service, not a bypass. So is a pull
+  request the agent's App closes, opens as a draft from the owner's
+  branch or turns into one: the recipe refuses, naming Ready for review
+  or the closed request, and the owner closes the agent's draft — the
+  recipe then opens its own — or suspends the App's installation while
+  merging.
 - **Third-party Apps** are in effect excluded: their device flow and
   callback are the vendor's to set, not the owner's, so on this
   repository only Apps the owner registers remain.
@@ -2995,7 +3023,11 @@ revisions.
    `Fryva/waypost` stays public (otherwise anonymous fetches from other
    projects fail, and Waypost's own audit needs a token bound to that
    URL); whether a tag ruleset's `**` target matches every tag; whether a
-   fine-grained token can push a tag named like the default branch. GitHub
+   fine-grained token can push a tag named like the default branch;
+   whether GitHub keeps one open pull request per head and base when a
+   base is changed or a request reopened, whether the REST merge
+   refuses a draft, and whether an App with Pull requests write can
+   turn another's pull request into a draft. GitHub
    documents that a skipped run counts as success (hence no `if:`) and that
    `pull_request_target` is usable for required checks.
 3. The rule-compliance ADR (uncommitted, proposed) relies on "the optional
@@ -3317,8 +3349,9 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   the workflow files are shown again, and between the push and `gh pr
   create` — its pull request opened, or the open one taken; the first
   owner pull request after an adoption merge, killed before `gh pr
-  create` — finished with no root appended, `hold release` passing;
-  an agent's pull request from the owner's branch into another base, a
+  create` — finished with no root appended, `hold release` passing,
+  and the same in an S9 window — the window left in its form; an
+  agent's pull request from the owner's branch into another base, a
   retargeted owner pull request and a fork's of the same branch name —
   passed over, the owner's opened; a draft one into the default, and
   a draft at the merge form — refused, naming Ready for review; two
@@ -3327,7 +3360,9 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   `user.signingKey` differs — its branch pushed, no refusal; a root
   appended but never pushed, or pushed with no pull request — named as
   having none; `hold scan` unable to answer — the hold left active;
-  the same in an S9 window — the window left in its form; `hold
+  an agent's pull request from the owner's branch into the default, not
+  a draft — taken; one the agent opens between the push and `gh pr
+  create` — taken, or, a draft, refused naming Ready for review; `hold
   release` with adoption put off and `hold abandon` with two roots
   built — every root's pull request named to close; content built on a tip the window is not kept up to
   — refused; content keeping `scope-audit.yml` or `pin` with an
@@ -3388,8 +3423,11 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   fields parted by a tab, and a value beginning `:(` — refused; on
   Windows `C:/…` and `\\server\share\…` — taken, and `/…`, `\…`, `C:x`,
   `/c/…`, `\\?\C:\…`, `\\.\…` and `//server/…` — refused, naming
-  `C:/…`; a `.pub` with a UTF-8 byte-order mark or in UTF-16 — refused
-  by both recipes; one without a final LF — taken by both; a `.pub`
+  `C:/…`, or `\\server\share\…` for `//server/…`; a `.pub` with a
+  UTF-8 byte-order mark, in UTF-16 with a mark or without, or with a
+  NUL before one key line and another key line after — refused by
+  both recipes, naming the encoding; setup's probe signature failing
+  to verify under the key read — refused, nothing recorded; one without a final LF — taken by both; a `.pub`
   that is itself a private key — refused; a private key's header in
   CR LF — read as in LF; an `include.path` or an `includeIf` in the clone's
   config — refused; setup run again after the audit removed
@@ -3491,10 +3529,12 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   of the five last transactions — finished by the next run, setup's
   key taken from the moved state as the move's lock is deleted, a
   setup record there in a version the recipe does not list refused,
-  and one lost or out of its form redone by the rest of setup; Again
-  over a setup record in a version the recipe does not list — refused,
+  and one lost or out of its form redone by the rest of setup,
   `moved-from` written once, alone, after every ref it names, and a
   ref differing from the import refused before the import is deleted;
+  Again over a setup record in a version the recipe does not list —
+  refused, and over one out of its form (`<form> 01`, a stray line, a
+  field missing) — rewritten;
   a new move from a source holding `refs/waypost/retired` — refused,
   and `retired` never written over; a `user.signingKey` changed
   between attempts to one the import rotated — refused on resumption; a SIGKILL after `prepare` in
@@ -5491,7 +5531,26 @@ runbook.
   or as having none; `hold scan` refusing only what every reading form
   refuses; Again and the move reading the setup record's version;
   Acceptance, the recovery ADR and the epic brought up to date.
-- A seventy-eighth critic pass on these changes, and then on the
+- Pass seventy-eight (revision 77): the branch's pull request, the
+  draft refusal, roots named as having none and the setup record's
+  version held; but a NUL before the key line parted dash from
+  `ssh-keygen` and PowerShell, so "the key read and the signer cannot
+  differ" was false there, and UTF-16 without a mark reached dash;
+  two of revision 76's Acceptance vectors were split by the
+  insertions; where the resumption runs, `hold scan`'s full list, the
+  draft and closing as a denial of service, and the GitHub
+  assumptions were loose. Folded in: a byte-order mark or a NUL
+  anywhere refused, naming the encoding, and a probe signature at
+  setup verified under the key read, so the claim no longer rests on
+  reading `ssh-keygen`; the vectors put back in place; the resumption
+  after the common checks and before the key comparison, a killed run
+  taken over only on the same tree and tip; `hold scan` refusing the
+  configuration snapshot and the lock files too; the agent's non-draft
+  pull request taken and `already exists` read again; closing and
+  drafting named beside retargeting; the draft checked last in the
+  merge form; the refusal words for Windows PowerShell 5.1 and `//`;
+  open question 2, the recovery ADR and the epic brought up to date.
+- A seventy-ninth critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 

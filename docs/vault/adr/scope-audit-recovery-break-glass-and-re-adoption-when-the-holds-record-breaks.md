@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 77; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 78; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -223,7 +223,7 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 77), which
+12. **What the scope ADR now settles itself** (its revision 78), which
    this ADR must keep: the freshness check — every commit on
    `--ancestry-path X..b` holding `p` as the canonical `X` does,
    strictly stronger than `b:p == X:p`, run from the top level without
@@ -256,7 +256,10 @@ is adopted in Waypost's own repository (epic WP-26).
    removing the audit, so an agent's push breaks nothing outside an
    adoption window; `hold scan`, the hold kept active while a chain
    binds or `hold scan` cannot answer, and disabled only while none
-   does; rotated keys recorded only
+   does, `hold scan` open in every broken state and refusing only what
+   every reading form refuses; a branch's pull request read as the
+   merge form reads it, a draft refused in both, which break-glass and
+   re-adoption must keep; rotated keys recorded only
    by the recipe — at `hold open` after a released adoption, `hold
    release`, `hold abandon` and a new clone's setup, the last only from
    signatures verifying on the recipe's own commits after a positive
@@ -306,7 +309,8 @@ is adopted in Waypost's own repository (epic WP-26).
    window's roots kept as a list, each appended right before its push
    and no other content ever, its root the last, the older-copy check
    by prefix; setup's key read as `ssh-keygen` reads it from an
-   absolute path and checked by `hold open` against `user.signingKey`
+   absolute path, its bytes undecoded and a probe signature verified
+   under it, and checked by `hold open` against `user.signingKey`
    and the rotated keys, which `hold rebaseline --key` must keep too; `hold abandon` needing a release
    record and rotating binding chains' keys; the audit removed whole
    closing by `hold release`.
@@ -388,7 +392,7 @@ against in the live run.
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   — revision 50 (`a41dd44`) for the starting point, critic passes 51
-  to 77 for the open items.
+  to 78 for the open items.
 
 ---
 
