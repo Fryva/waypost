@@ -111,7 +111,10 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       private working directory, whether a fresh `.sig` ever gets a 255
       and a valid commit's `verify-commit` ever an exit 1 under Defender
       recorded, the copy into the run's repository keeping every id
-      through PowerShell's byte path, a message not in UTF-8 included, `merge-base` exiting 1 and
+      through PowerShell's byte path, a message not in UTF-8 included,
+      a taken `CreateNew` name retried (the `HResult` PowerShell's
+      `catch` sees), an empty `GIT_CONFIG_GLOBAL` under an elevated
+      `pwsh` or a redirected `%TEMP%` still reading, `merge-base` exiting 1 and
       `verify-commit` exiting 1 read as a no, a fork head with a bad
       signature passed over by setup's scan,
       `user.signingKey` as `C:/…`, `\\server\share\…` and `~/…` taken and
