@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised eighty-nine times (2026-11-07 … 2026-12-12) after fresh-context critic passes |
+| **Status** | proposed — revised ninety times (2026-11-07 … 2026-12-12) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1249,9 +1249,10 @@ zones of `B`.
     github.com/<origin>` (`gh api` has no `-R`), so neither `GH_HOST`,
     `GH_REPO` nor the one host gh's own configuration may hold sends a
     request elsewhere; every `GH_*` and `GITHUB_*` variable but
-    `GH_CONFIG_DIR`, `CLICOLOR_FORCE`, which would colour `gh api
-    -i`'s header names, and `DEBUG`, which gh reads when `GH_DEBUG` is
-    gone and which writes to stderr, are unset with the `GIT_*` ones — `GH_TOKEN` and
+    `GH_CONFIG_DIR` is unset with the `GIT_*` ones, and so are
+    `CLICOLOR_FORCE`, which would colour `gh api -i`'s header names,
+    and `DEBUG` and `GODEBUG`, which gh reads when `GH_DEBUG` is gone
+    or Go's runtime reads and which write to stderr — `GH_TOKEN` and
     `GITHUB_TOKEN` among them, which would override the owner's login —
     so the token is the one `gh auth login` stored for github.com, in
     the system keyring or the configuration directory gh picks
@@ -1376,8 +1377,10 @@ zones of `B`.
     of directory, so none resolves into a temporary directory any
     process of the user may write; in PowerShell every other `mktemp
     -d` is `CreateTempSubdirectory()` and every `mktemp` a file made in
-    the run's directory by `[System.IO.File]::Open(<path>, 'CreateNew')`,
-    both members of the list. Every call whose non-zero exit the recipe
+    the run's directory by `[System.IO.File]::Open(<path>, 'CreateNew')`
+    under a name from `[System.IO.Path]::GetRandomFileName()`, a taken
+    name tried again, the stream written and disposed in a `finally`
+    before any child opens the file, all members of the list. Every call whose non-zero exit the recipe
     reads or names in its own words goes through `Process`, with or
     without stdin, since under `$PSNativeCommandUseErrorActionPreference`
     a call through `&` throws on it: `merge-base --is-ancestor`,
@@ -1392,8 +1395,8 @@ zones of `B`.
     `documentation_url` changes nothing, and a stderr that differs
     shown through `tr` with the refusal; `gh pr create`,
     any failure read again (S8); `ssh-keygen -Y sign` in the probe; and
-    `ssh-keygen -Y check-novalidate`, 0 its line read, 255 read once
-    more and then passed over —
+    `ssh-keygen -Y check-novalidate`, 0 its line read, a 255 read once
+    more and a second 255 passed over —
     OpenSSH's answer to a bad signature, which an agent can push — and
     any other a refusal, the tool being broken; a 255 from its own
     failure to read a valid owner signature leaves that key unrotated,
@@ -1429,12 +1432,16 @@ zones of `B`.
     form `C:/…`, or `\\server\share\…` for `//server/…`); `gpg.ssh.program`
     read raw (`git config --global --get`, never `--type=path`, since
     git before 2.51 runs it unexpanded) and held to the same rule — set
-    and absolute as written, a value beginning `~`, `%(` or `:(` refused
-    naming the expanded path to write instead — since it is `<k>`, the
+    and absolute as written, a value beginning `~` or `%(` refused
+    naming the expanded path to write instead and one beginning `:(` in
+    fixed words, drop `:(optional)` and write the absolute path — since it is `<k>`, the
     one `ssh-keygen` every form starts and git signs with, and a bare
     name would bring back the search of the current directory; both
     keys read from the recipe's own file alone (`--global`, which
-    `GIT_CONFIG_GLOBAL` names); then the key
+    `GIT_CONFIG_GLOBAL` names), a key beginning `include.` or
+    `includeif.` in that file, as `git config --global --list --null`
+    prints it, a refusal naming it, since `--global` reads no include
+    and git's own signing would; then the key
     read as `ssh-keygen` reads it, from the file's bytes undecoded —
     split at LF, a last line without one read too, and every key file
     it opens, the one named and the `.pub` beside a private key, first
@@ -1523,10 +1530,8 @@ zones of `B`.
     form and version as S8 writes the window's, one
     `<field> <value>` line per field in a fixed order, and the snapshot
     last, as `git config --file <git-dir>/config --list --null` prints
-    it, a key beginning `include.`, `includeif.` or `gpg.`, as git
-    prints them, a refusal, so no `gpg.minTrustLevel` or
-    `gpg.ssh.revocationFile` of the clone's own makes its
-    `verify-commit` differ from the control's. Every form
+    it, a key beginning `include.` or `includeif.`, as git prints them,
+    a refusal. Every form
     but setup's three ways and `unlock` reads it and parses it strictly,
     and Again and the move's step that writes setup's key (below) read
     its version before they rewrite it: a version it does not read is
@@ -1615,7 +1620,7 @@ zones of `B`.
       decides. A 255 on a commit with a recipe subject is tried once
       more before it is passed over, since a scanner holding the fresh
       `.sig` answers so too, the runbook recording on the VM whether one
-    does. The reading costs one or two `ssh-keygen` per commit with a
+      does. The reading costs one or two `ssh-keygen` per commit with a
       recipe subject and a signature, a number the agent can raise — a
       slower setup, never a pass. A recipe commit signed in another
       repository names that repository's id, can never bind here (§3),
@@ -2101,7 +2106,14 @@ zones of `B`.
     verify-commit` (git 2.34 and OpenSSH 8.2 or later; for a new clone's
     reading of old keys, an `ssh-keygen` that passes setup's proof of
     `print-pubkey` on its fixed vectors, S6), its exit 0 a verifying
-    signature, 1 none and any other a refusal in both recipes — and,
+    signature, 1 none and any other a refusal in both recipes, the
+    call run with `-c gpg.ssh.program=<k>` in a bare repository of the
+    run's own (`git init --bare` in its `mktemp -d` directory, never
+    the clone), the commit copied there first by `cat-file commit` into
+    `hash-object -t commit -w --stdin`, so no configuration of the
+    clone's own — a local `gpg.*`, `extensions.worktreeConfig` and its
+    `config.worktree`, whatever git adds next — reaches it, and the
+    control below is the same call in the same repository — and,
     since git exits 1 too when `<k>` is missing, broken or exits 0
     silently, or fails for one type alone, before every reading where
     none permits — `hold scan`, `hold release`, `hold abandon` and the
@@ -2110,15 +2122,17 @@ zones of `B`.
     for each type of the closed list that the keys read hold (the `sk-`
     ones signed once with a security key, as the proof's vectors are)
     and over its forgery, the same signature header over a changed
-    message, each written by `hash-object -t commit -w --stdin` into a
-    bare repository in the run's own directory, never the signing
-    clone, and read under that vector's own allowed-signers line, must
-    give 0 and 1, else the form cannot answer and the hold stays
-    active; in those readings an exit 1 on a commit with one SSH
-    `gpgsig` header and a recipe subject is read once more, as setup's
-    scan reads a 255 again, and the control runs again after the last
-    reading, else no answer, so a scanner holding git's fresh signature
-    file never turns a binding chain into none —
+    message, each written the same way into that repository and read
+    under that vector's own allowed-signers line, must give 0 and 1, a
+    1 on the vector read once more, else the form cannot answer and the
+    hold stays active; in those readings an exit 1 on a commit with one
+    SSH `gpgsig` header and a recipe subject is read once more, as
+    setup's scan reads a 255 again, and the control runs again after
+    the last reading and before anything the answer permits — a release
+    record, a rotation, a ruleset changed — else no answer; two
+    failures in a row on one valid commit between two passing controls
+    still read as none, a residual the runbook's reading under Defender
+    bounds, as setup's scan names its own —
     `<absent>` an
     absolute path inside the run's own `mktemp -d` directory that holds
     no file (a spawn that fails, on every platform, where `false` is
@@ -3644,9 +3658,16 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   after setup, with an ECDSA key in the set — every form where none
   permits cannot answer, the merge form's removal of the audit
   included; `gpg.ssh.program` unset, a bare name or relative —
-  refused, naming the form, and one beginning `~`, `%(` or `:(` —
-  refused, naming the expanded path; a `gpg.minTrustLevel` in the
-  clone's own config — refused by the snapshot; a `<k>` broken for a
+  refused, naming the form, and one beginning `~` or `%(` —
+  refused, naming the expanded path, `:(optional)/…` — refused in its
+  fixed words; an `[include]` in the recipe's own file — refused,
+  naming it; a `gpg.minTrustLevel` or a `gpg.ssh.program` in the
+  clone's own `config` or, under `extensions.worktreeConfig`, its
+  `config.worktree` — the readings unchanged; a control passing
+  before the readings and failing after them — no answer, nothing
+  written; a vector answering 1 and then 0 — the form answering; a
+  name taken under PowerShell's `CreateNew` — another drawn; `GODEBUG`
+  inherited — unset; a `<k>` broken for a
   type no key read holds — the forms answering; a fake `<k>` exiting
   255 and then 0 on a commit — rotated, 255 twice — passed over, in
   both recipes, and `verify-commit` exiting 1 and then 0 in a hold
@@ -6073,10 +6094,26 @@ runbook.
   snapshot refusing `gpg.`; `hash-object` by `git -C` from the private
   directory; `DEBUG` unset and a differing stderr shown; PowerShell's
   `mktemp` named; vectors and the runbook.
-- A ninetieth critic pass on these changes, and then on the
+- Pass ninety (revision 89): no blocker; but `extensions.worktreeConfig`
+  carried `gpg.*` past the snapshot's refusal into the clone's
+  `verify-commit`; `--global` read no `include` of the recipe's own
+  file, though git signs with it; the retry's "never" hid a residual
+  and set no order for the control after the readings; item 12 lagged;
+  `:(`'s words, `CreateNew`'s names and handles, `GODEBUG` and the
+  `DEBUG` phrase were loose. Folded in: every `verify-commit` run in a
+  bare repository of the run's own on the commit copied there, with
+  `-c gpg.ssh.program=<k>`, the same call and repository as the
+  control, the snapshot's `gpg.` refusal dropped as needless; an
+  `include.` or `includeif.` in the recipe's own file refused; the
+  control after the last reading and before anything the answer
+  permits, its vector read once more on 1, the residual of two
+  failures named; `:(` in fixed words; `CreateNew` by
+  `GetRandomFileName`, disposed before any child; `GODEBUG` unset;
+  item 12, vectors and the runbook.
+- A ninety-first critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
 ---
 
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-12*

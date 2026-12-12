@@ -71,7 +71,8 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       S1–S12 each by a test named by its number.
 - [ ] The live runbook passes on macOS, Linux and the Windows VM —
       on Linux including `gpg.ssh.program = ~/…` refused under the VM's
-      git 2.47, naming the expanded path, on macOS including the signing
+      git 2.47, naming the expanded path, and git's own signature under
+      that value failing there, as the premise holds, on macOS including the signing
       probe under an `sk-` key, touched
       after its warning line, through an `ssh-keygen` with FIDO built in
       (Homebrew's `openssh`) or `SSH_SK_PROVIDER`, the signer used
@@ -108,7 +109,8 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       read without an exception and gh's exact stderr line recorded,
       `<k>` removed after setup leaving the hold kept, S9 built with the
       private working directory, whether a fresh `.sig` ever gets a 255
-      under Defender recorded, `merge-base` exiting 1 and
+      and a valid commit's `verify-commit` ever an exit 1 under Defender
+      recorded, `merge-base` exiting 1 and
       `verify-commit` exiting 1 read as a no, a fork head with a bad
       signature passed over by setup's scan,
       `user.signingKey` as `C:/…`, `\\server\share\…` and `~/…` taken and
@@ -180,4 +182,4 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 
 ---
 
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-12*
