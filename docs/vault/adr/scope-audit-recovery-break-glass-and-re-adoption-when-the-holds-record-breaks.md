@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 88; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 89; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -223,7 +223,7 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 88), which
+12. **What the scope ADR now settles itself** (its revision 89), which
    this ADR must keep: the freshness check — every commit on
    `--ancestry-path X..b` holding `p` as the canonical `X` does,
    strictly stronger than `b:p == X:p`, run from the top level without
@@ -267,7 +267,8 @@ is adopted in Waypost's own repository (epic WP-26).
    merges — "update branch" or a conflict resolved — alone, as S3 finds
    it — said so with success, every program
    PowerShell starts by an absolute path from a private working
-   directory but S9's `hash-object`, `gpg.ssh.program` absolute,
+   directory, S9's `hash-object` by `git -C`, `gpg.ssh.program` read
+   raw and absolute as written,
    `verify-commit` proved on a fixed signed commit of each type in use
    and its forgery before any form trusts its "none", a
    head already on the default ending S3 with success before any
@@ -409,7 +410,7 @@ against in the live run.
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   — revision 50 (`a41dd44`) for the starting point, critic passes 51
-  to 88 for the open items.
+  to 89 for the open items.
 
 ---
 

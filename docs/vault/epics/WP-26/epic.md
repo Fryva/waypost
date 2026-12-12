@@ -70,7 +70,9 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 - [ ] Every item of the ADR's Acceptance holds, invariants R1–R6 and
       S1–S12 each by a test named by its number.
 - [ ] The live runbook passes on macOS, Linux and the Windows VM —
-      on macOS including the signing probe under an `sk-` key, touched
+      on Linux including `gpg.ssh.program = ~/…` refused under the VM's
+      git 2.47, naming the expanded path, on macOS including the signing
+      probe under an `sk-` key, touched
       after its warning line, through an `ssh-keygen` with FIDO built in
       (Homebrew's `openssh`) or `SSH_SK_PROVIDER`, the signer used
       recorded, and S8's take-up against GitHub after a kill between the
@@ -105,7 +107,8 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       from outside every checkout, `gh api …/protection` answering 404
       read without an exception and gh's exact stderr line recorded,
       `<k>` removed after setup leaving the hold kept, S9 built with the
-      private working directory, `merge-base` exiting 1 and
+      private working directory, whether a fresh `.sig` ever gets a 255
+      under Defender recorded, `merge-base` exiting 1 and
       `verify-commit` exiting 1 read as a no, a fork head with a bad
       signature passed over by setup's scan,
       `user.signingKey` as `C:/…`, `\\server\share\…` and `~/…` taken and

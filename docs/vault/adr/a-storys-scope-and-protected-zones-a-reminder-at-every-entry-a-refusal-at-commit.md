@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised eighty-eight times (2026-11-07 … 2026-12-12) after fresh-context critic passes |
+| **Status** | proposed — revised eighty-nine times (2026-11-07 … 2026-12-12) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1249,8 +1249,9 @@ zones of `B`.
     github.com/<origin>` (`gh api` has no `-R`), so neither `GH_HOST`,
     `GH_REPO` nor the one host gh's own configuration may hold sends a
     request elsewhere; every `GH_*` and `GITHUB_*` variable but
-    `GH_CONFIG_DIR`, and `CLICOLOR_FORCE`, which would colour `gh api
-    -i`'s header names, are unset with the `GIT_*` ones — `GH_TOKEN` and
+    `GH_CONFIG_DIR`, `CLICOLOR_FORCE`, which would colour `gh api
+    -i`'s header names, and `DEBUG`, which gh reads when `GH_DEBUG` is
+    gone and which writes to stderr, are unset with the `GIT_*` ones — `GH_TOKEN` and
     `GITHUB_TOKEN` among them, which would override the owner's login —
     so the token is the one `gh auth login` stored for github.com, in
     the system keyring or the configuration directory gh picks
@@ -1367,13 +1368,16 @@ zones of `B`.
     `[System.IO.Directory]::CreateTempSubdirectory()`, a member of the
     list,
     and every `Process` gets that `WorkingDirectory`, so no child loads
-    a library or reads a repository from where the owner stood — but
-    for S9's `hash-object`, which resolves its paths against its
-    working directory and runs from the owner's directory (S9); the sh
+    a library or reads a repository from where the owner stood, S9's
+    `hash-object` included, which reaches the owner's directory by `git
+    -C <its absolute path>` (S9); the sh
     recipe `cd`s there too, and in both every path the owner gives (a
     `--from` clone, S9's directory) is made absolute before the change
     of directory, so none resolves into a temporary directory any
-    process of the user may write. Every call whose non-zero exit the recipe
+    process of the user may write; in PowerShell every other `mktemp
+    -d` is `CreateTempSubdirectory()` and every `mktemp` a file made in
+    the run's directory by `[System.IO.File]::Open(<path>, 'CreateNew')`,
+    both members of the list. Every call whose non-zero exit the recipe
     reads or names in its own words goes through `Process`, with or
     without stdin, since under `$PSNativeCommandUseErrorActionPreference`
     a call through `&` throws on it: `merge-base --is-ancestor`,
@@ -1385,9 +1389,11 @@ zones of `B`.
     recipes by `cmp` of its stderr, written to a file, with the fixed
     line `gh: Branch not protected (HTTP 404)` and LF, the live runbook
     recording gh's exact form, so no JSON is parsed and a changed
-    `documentation_url` changes nothing; `gh pr create`,
+    `documentation_url` changes nothing, and a stderr that differs
+    shown through `tr` with the refusal; `gh pr create`,
     any failure read again (S8); `ssh-keygen -Y sign` in the probe; and
-    `ssh-keygen -Y check-novalidate`, 0 its line read, 255 passed over —
+    `ssh-keygen -Y check-novalidate`, 0 its line read, 255 read once
+    more and then passed over —
     OpenSSH's answer to a bad signature, which an agent can push — and
     any other a refusal, the tool being broken; a 255 from its own
     failure to read a valid owner signature leaves that key unrotated,
@@ -1421,10 +1427,14 @@ zones of `B`.
     `C:\…`, `C:/…` and `\\server\share\…` pass and `/…`, `\…`, `C:x`,
     `/c/…`, `\\?\…`, `\\.\…` and `//server/…` are refused, naming the
     form `C:/…`, or `\\server\share\…` for `//server/…`); `gpg.ssh.program`
-    read the same way and held to the same rule — set, absolute, `~`
-    expanded, refused otherwise naming the form — since it is `<k>`,
-    the one `ssh-keygen` every form starts, and a bare name would bring
-    back the search of the current directory; then the key
+    read raw (`git config --global --get`, never `--type=path`, since
+    git before 2.51 runs it unexpanded) and held to the same rule — set
+    and absolute as written, a value beginning `~`, `%(` or `:(` refused
+    naming the expanded path to write instead — since it is `<k>`, the
+    one `ssh-keygen` every form starts and git signs with, and a bare
+    name would bring back the search of the current directory; both
+    keys read from the recipe's own file alone (`--global`, which
+    `GIT_CONFIG_GLOBAL` names); then the key
     read as `ssh-keygen` reads it, from the file's bytes undecoded —
     split at LF, a last line without one read too, and every key file
     it opens, the one named and the `.pub` beside a private key, first
@@ -1513,8 +1523,10 @@ zones of `B`.
     form and version as S8 writes the window's, one
     `<field> <value>` line per field in a fixed order, and the snapshot
     last, as `git config --file <git-dir>/config --list --null` prints
-    it, a key beginning `include.` or `includeif.`, as git prints them,
-    a refusal. Every form
+    it, a key beginning `include.`, `includeif.` or `gpg.`, as git
+    prints them, a refusal, so no `gpg.minTrustLevel` or
+    `gpg.ssh.revocationFile` of the clone's own makes its
+    `verify-commit` differ from the control's. Every form
     but setup's three ways and `unlock` reads it and parses it strictly,
     and Again and the move's step that writes setup's key (below) read
     its version before they rewrite it: a version it does not read is
@@ -1602,7 +1614,8 @@ zones of `B`.
       `ssh-keygen` the owner chose, and the proof, not its version,
       decides. A 255 on a commit with a recipe subject is tried once
       more before it is passed over, since a scanner holding the fresh
-      `.sig` answers so too. The reading costs one `ssh-keygen` per commit with a
+      `.sig` answers so too, the runbook recording on the VM whether one
+    does. The reading costs one or two `ssh-keygen` per commit with a
       recipe subject and a signature, a number the agent can raise — a
       slower setup, never a pass. A recipe commit signed in another
       repository names that repository's id, can never bind here (§3),
@@ -2101,7 +2114,11 @@ zones of `B`.
     bare repository in the run's own directory, never the signing
     clone, and read under that vector's own allowed-signers line, must
     give 0 and 1, else the form cannot answer and the hold stays
-    active —
+    active; in those readings an exit 1 on a commit with one SSH
+    `gpgsig` header and a recipe subject is read once more, as setup's
+    scan reads a 255 again, and the control runs again after the last
+    reading, else no answer, so a scanner holding git's fresh signature
+    file never turns a binding chain into none —
     `<absent>` an
     absolute path inside the run's own `mktemp -d` directory that holds
     no file (a spawn that fails, on every platform, where `false` is
@@ -2456,9 +2473,10 @@ zones of `B`.
     a difference — an attribute in the owner's directory, or `ident`
     or `working-tree-encoding`, turning the bytes into others — is
     refused, naming the path, so the blob is the bytes the owner wrote
-    on every git the recipe supports. `hash-object` runs from the
-    owner's directory, since it resolves the paths against its working
-    directory, with `--git-dir` and `--work-tree` named as the index's
+    on every git the recipe supports. `hash-object` resolves the paths
+    against the owner's directory, reached by `git -C <its absolute
+    path>` from the private working directory (S5), with `--git-dir`
+    and `--work-tree` named as the index's
     commands name them, so a repository around that directory is never
     found, and `ls-files -o` and `ls-files -s` both list in byte
     order, so their lines and `hash-object`'s match by position; the
@@ -3626,7 +3644,14 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   after setup, with an ECDSA key in the set — every form where none
   permits cannot answer, the merge form's removal of the audit
   included; `gpg.ssh.program` unset, a bare name or relative —
-  refused, naming the form; a `<k>` answering 1 to a bad signature —
+  refused, naming the form, and one beginning `~`, `%(` or `:(` —
+  refused, naming the expanded path; a `gpg.minTrustLevel` in the
+  clone's own config — refused by the snapshot; a `<k>` broken for a
+  type no key read holds — the forms answering; a fake `<k>` exiting
+  255 and then 0 on a commit — rotated, 255 twice — passed over, in
+  both recipes, and `verify-commit` exiting 1 and then 0 in a hold
+  form — binding; `DEBUG=1` inherited — unset, the 404 still read; a
+  `<k>` answering 1 to a bad signature —
   refused by the proof; S9 run from a private working directory —
   `hash-object` still resolving against the owner's directory; a
   relative `--from` — made absolute first;
@@ -3756,7 +3781,7 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   `print-pubkey` on the recipe's fixed vectors — passing on OpenSSH 8.7 or later for every type of the
   closed list, `sk-` included, and under a certificate of each,
   printing the certificate's line, a vector over another message printing
-  nothing, and refused on an `ssh-keygen` before 8.7, as some Windows
+  nothing with exit 255, a `<k>` answering 1 there refused, and refused on an `ssh-keygen` before 8.7, as some Windows
   releases ship (the VM's version recorded), which ignores
   `-O print-pubkey`, on a build without
   OpenSSL, which cannot verify RSA or ECDSA, and for a reading without
@@ -6034,7 +6059,21 @@ runbook.
   `CreateTempSubdirectory`; `gpg.ssh.program` under `user.signingKey`'s
   rule; the proof pinning 255, a 255 tried once more; the 404 read by
   its stderr line; the launch's reason; vectors.
-- An eighty-ninth critic pass on these changes, and then on the
+- Pass eighty-nine (revision 88): no blocker, the control and its
+  forgery checked live and the list of readings where none permits
+  found whole; but git before 2.51 runs `gpg.ssh.program` unexpanded,
+  so a `~` value passed the proof and failed every signature; the retry
+  on a fresh `.sig` covered setup's scan alone; a clone's own `gpg.*`
+  could make its `verify-commit` differ from the control's; S9's
+  exception to the working directory was needless; gh's `DEBUG`
+  fallback broke the 404's comparison; text and vectors lagged.
+  Folded in: `gpg.ssh.program` read raw from the recipe's file and
+  absolute as written, `~`, `%(` and `:(` refused; an exit 1 in the
+  readings read once more and the control run again after them; the
+  snapshot refusing `gpg.`; `hash-object` by `git -C` from the private
+  directory; `DEBUG` unset and a differing stderr shown; PowerShell's
+  `mktemp` named; vectors and the runbook.
+- A ninetieth critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
