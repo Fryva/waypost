@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 90; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 91; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -223,7 +223,7 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 90), which
+12. **What the scope ADR now settles itself** (its revision 91), which
    this ADR must keep: the freshness check — every commit on
    `--ancestry-path X..b` holding `p` as the canonical `X` does,
    strictly stronger than `b:p == X:p`, run from the top level without
@@ -269,8 +269,12 @@ is adopted in Waypost's own repository (epic WP-26).
    PowerShell starts by an absolute path from a private working
    directory, S9's `hash-object` by `git -C`, `gpg.ssh.program` read
    raw and absolute as written, no `include.` in the recipe's own file,
-   every `verify-commit` run with `<k>` in a bare repository of the
-   run's own on the commit copied there, proved on a fixed signed
+   no `gpg.`, `user.signingkey`, foreign `extensions.` or
+   `config.worktree` in the clone's, every `commit-tree -S` naming `<k>`
+   and the key by `-c`, every `verify-commit` run with `<k>` in a bare
+   repository of the run's own on the commit copied there by
+   `--literally`, its id compared, under an empty `GIT_CONFIG_GLOBAL`,
+   a valid signature failing it twice no answer, proved on a fixed signed
    commit of each type in use and its forgery before any form trusts
    its "none" and again after the last reading and before anything it
    permits, an exit 1 there and a 255 in setup's scan read once more, a
@@ -413,7 +417,7 @@ against in the live run.
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   — revision 50 (`a41dd44`) for the starting point, critic passes 51
-  to 90 for the open items.
+  to 91 for the open items.
 
 ---
 

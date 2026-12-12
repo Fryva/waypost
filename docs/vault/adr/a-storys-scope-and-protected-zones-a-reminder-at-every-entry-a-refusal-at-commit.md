@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised ninety times (2026-11-07 … 2026-12-12) after fresh-context critic passes |
+| **Status** | proposed — revised ninety-one times (2026-11-07 … 2026-12-12) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -880,7 +880,8 @@ zones of `B`.
     `${{ github.repository_id }}` (§3), with the cwd the project's
     repository, and a missing argument, a `--repository` not of §3's
     form, or a missing, empty or unreadable list exits 2;
-  - signatures are judged exactly as S8 judges owner content: the
+  - signatures are judged by S8's rule for owner content, in CI's own
+    repository rather than a copy of the run's: the
     commit's one signature header for the object format, SSH-armoured,
     and the exit code of `git -c gpg.format=ssh -c
     gpg.openpgp.program=<absent> -c gpg.x509.program=<absent> -c
@@ -1361,7 +1362,8 @@ zones of `B`.
     `.cmd` or `.bat` earlier in `PATHEXT` is refused, and none found a
     refusal in fixed words, never PowerShell's message; `ssh-keygen`
     always `<k>`, the absolute `gpg.ssh.program` setup proved (S6), so
-    the proof, the scans and git's own signing run one program; the
+    the proof, the scans and git's own signing run one program, every
+    `commit-tree -S` naming it by `-c` (S6); the
     same paths through `&` (`& $git`), the parser test refusing a bare
     name after `&` and `Get-Command` other than so. The entry point,
     before starting anything, sets `[Environment]::CurrentDirectory`
@@ -1379,7 +1381,8 @@ zones of `B`.
     -d` is `CreateTempSubdirectory()` and every `mktemp` a file made in
     the run's directory by `[System.IO.File]::Open(<path>, 'CreateNew')`
     under a name from `[System.IO.Path]::GetRandomFileName()`, a taken
-    name tried again, the stream written and disposed in a `finally`
+    name — `HResult -band 0xFFFF` 80 alone — tried again up to 16 times
+    and any other failure a refusal, the stream written and disposed in a `finally`
     before any child opens the file, all members of the list. Every call whose non-zero exit the recipe
     reads or names in its own words goes through `Process`, with or
     without stdin, since under `$PSNativeCommandUseErrorActionPreference`
@@ -1530,8 +1533,16 @@ zones of `B`.
     form and version as S8 writes the window's, one
     `<field> <value>` line per field in a fixed order, and the snapshot
     last, as `git config --file <git-dir>/config --list --null` prints
-    it, a key beginning `include.` or `includeif.`, as git prints them,
-    a refusal. Every form
+    it, a key beginning `include.`, `includeif.` or `gpg.`, the key
+    `user.signingkey`, or one beginning `extensions.` but
+    `extensions.objectformat` and `extensions.refstorage`, as git prints
+    them, a refusal naming the key and `git -C <clone> config --unset`,
+    in New, Moved and Again alike, never a `[y/N]`, and so is an
+    existing `<git-dir>/config.worktree`, since `extensions.worktreeConfig`
+    would bring in a file the snapshot never reads; and every `commit-tree
+    -S` runs with `-c gpg.format=ssh -c gpg.ssh.program=<k> -c
+    user.signingKey=<the key setup read>`, so no configuration of the
+    clone's own picks the program or the key git signs with. Every form
     but setup's three ways and `unlock` reads it and parses it strictly,
     and Again and the move's step that writes setup's key (below) read
     its version before they rewrite it: a version it does not read is
@@ -1911,7 +1922,8 @@ zones of `B`.
     (which owner token suffices is open question 2); a ruleset returned
     without them is a refusal. Any difference is a refusal naming the
     ruleset, printed in fixed words.
-  - **S7 One fetch rule.** Setup is `git init --bare` — with
+  - **S7 One fetch rule.** Setup is `git init --bare --template=
+    --object-format=sha1`, the one format GitHub serves, as CI's — with
     `--ref-format=files` on git 2.45 and later, before which files is
     the only format — then `git config remote.origin.url <url>`, which
     setup run again repeats and which writes no fetch refspec, so
@@ -1925,7 +1937,8 @@ zones of `B`.
     --symref origin HEAD`; it is never taken from a pull request. Each
     signature fetches, quietly and with `fetch.fsckObjects=false` —
     the clone never checks out and reads objects only through
-    `cat-file`, `ls-tree` and `verify-commit`, `index-pack` checks every
+    `cat-file` and `ls-tree`, `verify-commit` reading a copy in a
+    repository of the run's own (S8), `index-pack` checks every
     object's id against its bytes whatever fsck says, and fsck's other
     checks (entry names, zero-padded modes, `.gitattributes` and
     `.gitmodules` content, header syntax) guard a checkout or a parser
@@ -2108,18 +2121,26 @@ zones of `B`.
     `print-pubkey` on its fixed vectors, S6), its exit 0 a verifying
     signature, 1 none and any other a refusal in both recipes, the
     call run with `-c gpg.ssh.program=<k>` in a bare repository of the
-    run's own (`git init --bare` in its `mktemp -d` directory, never
-    the clone), the commit copied there first by `cat-file commit` into
-    `hash-object -t commit -w --stdin`, so no configuration of the
-    clone's own — a local `gpg.*`, `extensions.worktreeConfig` and its
-    `config.worktree`, whatever git adds next — reaches it, and the
+    run's own — `git init --bare --template= --object-format=<the
+    clone's, from rev-parse --show-object-format>` in a fresh `mktemp
+    -d` subdirectory (`CreateTempSubdirectory()`), never the working
+    directory itself, which every child would find as its repository,
+    nor the clone — the commit copied there first by `cat-file commit`
+    into `hash-object --literally -t commit -w --stdin`, byte for byte
+    whatever fsck would say of its headers (S7), the id it prints equal
+    to the commit's full id, else a refusal, never a none, and
+    `verify-commit` always by that id; those three calls run with
+    `GIT_CONFIG_GLOBAL` naming an empty file of the run, so neither the
+    clone's configuration nor the recipe's own file nor a template
+    reaches them and the list of `-c` alone sets the call, and the
     control below is the same call in the same repository — and,
     since git exits 1 too when `<k>` is missing, broken or exits 0
     silently, or fails for one type alone, before every reading where
     none permits — `hold scan`, `hold release`, `hold abandon` and the
     merge form's check for the audit removed whole — the same call,
     with the same `<k>`, over a fixed signed commit S1's copy carries
-    for each type of the closed list that the keys read hold (the `sk-`
+    for each type of the closed list that the keys read hold, in each
+    object format (the `sk-`
     ones signed once with a security key, as the proof's vectors are)
     and over its forgery, the same signature header over a changed
     message, each written the same way into that repository and read
@@ -2127,12 +2148,14 @@ zones of `B`.
     1 on the vector read once more, else the form cannot answer and the
     hold stays active; in those readings an exit 1 on a commit with one
     SSH `gpgsig` header and a recipe subject is read once more, as
-    setup's scan reads a 255 again, and the control runs again after
-    the last reading and before anything the answer permits — a release
-    record, a rotation, a ruleset changed — else no answer; two
-    failures in a row on one valid commit between two passing controls
-    still read as none, a residual the runbook's reading under Defender
-    bounds, as setup's scan names its own —
+    setup's scan reads a 255 again, and a second 1 there whose
+    signature `ssh-keygen -Y check-novalidate -O print-pubkey`, read as
+    setup's scan reads it, accepts under a key of the set is no none
+    but no answer, so a failing scanner or a process of the user's that
+    kills `ssh-keygen` never turns a binding chain into none; and the
+    control runs again after the last reading and before the answer or
+    the words that permit anything are printed or any record written,
+    else no answer —
     `<absent>` an
     absolute path inside the run's own `mktemp -d` directory that holds
     no file (a spawn that fails, on every platform, where `false` is
@@ -3661,12 +3684,21 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   refused, naming the form, and one beginning `~` or `%(` —
   refused, naming the expanded path, `:(optional)/…` — refused in its
   fixed words; an `[include]` in the recipe's own file — refused,
-  naming it; a `gpg.minTrustLevel` or a `gpg.ssh.program` in the
-  clone's own `config` or, under `extensions.worktreeConfig`, its
-  `config.worktree` — the readings unchanged; a control passing
+  naming it, an `[includeIf]` printed in lower case among them; a
+  `gpg.ssh.program`, `gpg.minTrustLevel` or `user.signingKey` in the
+  clone's own `config`, an `extensions.worktreeConfig` or an existing
+  `config.worktree` — refused by the snapshot in New, Moved and
+  Again, and no signature ever starting a program other than `<k>`;
+  an `init.templateDir`, `init.defaultObjectFormat=sha256` or
+  `gpg.ssh.revocationFile` in the recipe's own file — the readings
+  unchanged; a signed commit with `badTimezone` — copied and read; a
+  commit whose bytes in the clone give another id — refused, not
+  none; a SHA-256 clone — read against its own format's vectors; a
+  valid signature failing `verify-commit` twice — no answer; a control passing
   before the readings and failing after them — no answer, nothing
   written; a vector answering 1 and then 0 — the form answering; a
-  name taken under PowerShell's `CreateNew` — another drawn; `GODEBUG`
+  name taken under PowerShell's `CreateNew` — another drawn, a full
+  disk — refused after no retry; `GODEBUG`
   inherited — unset; a `<k>` broken for a
   type no key read holds — the forms answering; a fake `<k>` exiting
   255 and then 0 on a commit — rotated, 255 twice — passed over, in
@@ -6110,7 +6142,25 @@ runbook.
   failures named; `:(` in fixed words; `CreateNew` by
   `GetRandomFileName`, disposed before any child; `GODEBUG` unset;
   item 12, vectors and the runbook.
-- A ninety-first critic pass on these changes, and then on the
+- Pass ninety-one (revision 90): a blocker — revision 90 dropped the
+  snapshot's `gpg.` refusal, but `commit-tree -S` still signs in the
+  clone, where a local `gpg.ssh.program` or a `config.worktree` under
+  `extensions.worktreeConfig` would hand the owner's key to another
+  program (reproduced); the copy's strict `hash-object` refused
+  headers S7 lets in; the copy's id was never compared; the run's
+  repository had no object format and took a template and the
+  recipe's own file; two failures on a valid signature still read as
+  none; stale text. Folded in: the snapshot refusing `gpg.`,
+  `user.signingkey`, `extensions.` but the object and ref formats, and
+  any `config.worktree`, without a `[y/N]`, and every `commit-tree -S`
+  naming `<k>` and the key by `-c`; the copy by `--literally`, its id
+  compared, in a fresh subdirectory made `--template=` with the
+  clone's object format and an empty `GIT_CONFIG_GLOBAL`, the vectors
+  in each format, S7's `init` SHA-1; a second 1 on a signature
+  `check-novalidate` accepts under a key of the set no answer; the
+  control before any answer is printed; `CreateNew` retried on a taken
+  name alone; vectors and the runbook.
+- A ninety-second critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
