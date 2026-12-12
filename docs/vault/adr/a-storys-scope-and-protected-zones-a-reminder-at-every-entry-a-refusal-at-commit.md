@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised ninety-two times (2026-11-07 … 2026-12-12) after fresh-context critic passes |
+| **Status** | proposed — revised ninety-three times (2026-11-07 … 2026-12-13) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1533,13 +1533,20 @@ zones of `B`.
     form and version as S8 writes the window's, one
     `<field> <value>` line per field in a fixed order, and the snapshot
     last, as `git config --file <git-dir>/config --list --null` prints
-    it, every key outside a fixed list a refusal — the ones `git init
+    it, read and judged before setup writes anything: first a
+    `core.repositoryformatversion` other than 0 or any `extensions.`
+    key, a clone of another format, refused in fixed words — make a new
+    clone by `setup --from <it>` — and never with an `--unset-all`,
+    which would hide every ref the clone holds; then any key twice, and
+    every key outside a fixed list, a refusal — the ones `git init
     --bare --template= --object-format=sha1 --ref-format=files` writes
     on some platform (`core.repositoryformatversion`, `core.filemode`,
     `core.bare`, `core.ignorecase`, `core.precomposeunicode`,
     `core.symlinks`) and setup's own (`remote.origin.url`, `gc.auto`,
     `maintenance.auto`) — the refusal naming the key through `tr`, as
-    Again's diff is shown, and `git -C <clone> config --unset-all`, in
+    Again's diff is shown, `git -C <clone> config --unset-all`, and
+    that a key git itself wrote means the recipe's list is behind that
+    git, in
     New, Moved and Again alike, never a `[y/N]`; so are an existing
     `<git-dir>/config.worktree` or `<git-dir>/commondir`, files git
     reads that the snapshot never does, and a `hooks/` holding any
@@ -1547,9 +1554,10 @@ zones of `B`.
     fetch would hold the owner's agent socket, and whatever the owner
     needs lives in the recipe's own file (S6) instead; and every
     `commit-tree -S` runs with `-c gpg.format=ssh -c
-    gpg.ssh.program=<k>`, the key `user.signingKey` from the recipe's
-    own file as this run read it, so no configuration of the clone's
-    own picks the program git signs with. Every form
+    gpg.ssh.program=<k> -c user.signingKey=<the absolute path this run
+    read from the recipe's own file>`, a path, never a key line, so no
+    configuration of the clone's own picks the program or the key git
+    signs with. Every form
     but setup's three ways and `unlock` reads it and parses it strictly,
     and Again and the move's step that writes setup's key (below) read
     its version before they rewrite it: a version it does not read is
@@ -1595,8 +1603,9 @@ zones of `B`.
       `GIT_NO_LAZY_FETCH=1`, git 2.45 or later, is moot before it, since
       only commits are read) into a
       throwaway repository apart from the signing clone and from S1's,
-      made by `git init --bare --template= --object-format=sha1` as
-      S7's is, deleted afterwards; git writes its promisor settings there, which
+      made by `git init --bare --template= --object-format=sha1`, with
+      `--ref-format=files` on git 2.45 and later, as S7's is, deleted
+      afterwards; git writes its promisor settings there, which
       is why it is not the signing clone with its configuration
       snapshot. A commit with a recipe subject whose signature
       does not verify over it — one an agent typed, or an owner's
@@ -2155,13 +2164,18 @@ zones of `B`.
     1 on the vector read once more, else the form cannot answer and the
     hold stays active; in those readings an exit 1 on a commit with one
     SSH `gpgsig` header and a recipe subject is read once more, as
-    setup's scan reads a 255 again, and a second 1 there whose
-    signature `ssh-keygen -Y check-novalidate -q -n git -O
-    print-pubkey` accepts, printing the bare key line of a key of the
-    set — a `*-cert-v01@openssh.com` line never counts, since the
+    setup's scan reads a 255 again, and a second 1 there, on a commit
+    whose first line is its `tree` line and whose signature header is
+    its last header, as git writes them — any other order a none, since
+    git refuses to parse a signature moved before `tree` that
+    `check-novalidate` still accepts — whose signature, split out and
+    given as setup's scan gives it, `ssh-keygen -Y check-novalidate -q
+    -n git -O print-pubkey` accepts, exiting 0 and printing exactly one
+    line, the bare key line of a key of the set — a `*-cert-v01@openssh.com` line never counts, since the
     closed allowed-signers form verifies no certificate and an agent
     can rewrap an owner's public signature in one of its own CA — is
-    no none but no answer; a 255 there, read once more as setup's scan
+    no none but no answer, and so is an exit 0 with no line or more
+    than one, or any exit but 0 and 255; a 255 there, read once more as setup's scan
     reads it, stays a none, since an agent can push bad signatures, so
     two failures of `verify-commit` and two of `check-novalidate` on
     one valid commit between two passing controls still read as none,
@@ -3305,7 +3319,9 @@ revisions.
    are listed and which `gh run download -n` takes, how artifact storage
    counts against a private repository's quota, and that GitHub's
    receive-side fsck keeps out objects a `fetch.fsckObjects` would then
-   refuse; that a `git fetch --depth=1` by a full commit
+   refuse, a commit with its `gpgsig` header before `tree` among them,
+   though the recipe's "no answer" rests on its own header order
+   check, not on it; that a `git fetch --depth=1` by a full commit
    id of Waypost's repository succeeds from a runner, and whether
    `Fryva/waypost` stays public (otherwise anonymous fetches from other
    projects fail, and Waypost's own audit needs a token bound to that
@@ -3624,8 +3640,9 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   content, its key in the owner's keyring — refused, by the recipe and
   by CI; in a SHA-256 repository an SSH signature in `gpgsig-sha256` —
   accepted, and an SSH `gpgsig` beside a PGP `gpgsig-sha256`, or two
-  signature headers in either format — refused, by the recipe and by
-  CI; `release` with the audit's ruleset disabled — refused; S9
+  signature headers in either format — refused, by CI, the recipe's
+  clone being SHA-1 alone; a SHA-256 or reftable clone — refused in its
+  fixed words, `setup --from` named, never `--unset-all`; `release` with the audit's ruleset disabled — refused; S9
   content as an adoption window's first merge — refused for want of
   the mark, and an older adoption root on the same parent — refused as
   not the window's, an older root of the same window included; a
@@ -3707,7 +3724,13 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   an `init.templateDir` in the recipe's own file — setup's scan
   unchanged; an owner's content rewrapped in a certificate of an
   agent's CA and approved as an agent's head — a none, the forms
-  answering;
+  answering; an owner's content with its `gpgsig` header moved before
+  `tree` — a none; `check-novalidate` printing a bare key outside the
+  set — a none, printing nothing — no answer; `verify-commit` 1 twice
+  and `check-novalidate` 255 twice on a valid commit — a none, the
+  named residual; `remote.origin.url` twice in the clone's `config` —
+  refused before setup writes it, naming the key and `--unset-all`;
+  `-c user.signingKey` given a key line — never, a path always;
   an `init.templateDir`, `init.defaultObjectFormat=sha256` or
   `gpg.ssh.revocationFile` in the recipe's own file — the readings
   unchanged; a signed commit with `badTimezone` — copied and read; a
@@ -6193,10 +6216,23 @@ runbook.
   refused with `--unset-all`, `commondir` and a non-empty `hooks/` too;
   the throwaway `init` as S7's; the run's repository SHA-1, the
   per-format vectors dropped; Moved's words; vectors.
-- A ninety-third critic pass on these changes, and then on the
+- Pass ninety-three (revision 92): no blocker, no other rewrapping of
+  SSHSIG's fields found; but a `gpgsig` header moved before `tree`
+  makes git refuse what `check-novalidate` accepts (reproduced), kept
+  out today by the approval form and GitHub's fsck alone; the refusal
+  advised `--unset-all` for format keys, hiding every ref; a key twice
+  had a vector but no rule; item 12 lagged; the SHA-256 vector still
+  named the recipe; the "no answer" reading's exits were loose. Folded
+  in: "no answer" on git's header order alone; format keys judged
+  first in their own words, `setup --from` named; any key twice
+  refused, the snapshot judged before setup writes; the key pinned by
+  `-c user.signingKey=<absolute path>`; the reading's exits; the
+  throwaway's `--ref-format`; vectors, the fsck assumption and the
+  runbook.
+- A ninety-fourth critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
 ---
 
-*Last updated: 2026-12-12*
+*Last updated: 2026-12-13*

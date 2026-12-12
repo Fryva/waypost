@@ -112,6 +112,10 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       and a valid commit's `verify-commit` ever an exit 1 under Defender
       recorded, the copy into the run's repository keeping every id
       through PowerShell's byte path, a message not in UTF-8 included,
+      `git config --list --null` of a fresh S7 clone recorded on the VM
+      and on Linux against the recipe's list, a commit with `gpgsig`
+      before `tree` pushed to a scratch repository and GitHub's answer
+      recorded,
       a taken `CreateNew` name retried (the `HResult` PowerShell's
       `catch` sees), an empty `GIT_CONFIG_GLOBAL` under an elevated
       `pwsh` or a redirected `%TEMP%` still reading, `merge-base` exiting 1 and
@@ -186,4 +190,4 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 
 ---
 
-*Last updated: 2026-12-12*
+*Last updated: 2026-12-13*
