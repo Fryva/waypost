@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised eighty-six times (2026-11-07 … 2026-12-12) after fresh-context critic passes |
+| **Status** | proposed — revised eighty-seven times (2026-11-07 … 2026-12-12) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1188,16 +1188,21 @@ zones of `B`.
     match and no refusal), which only the owner writes (S6), whose head
     reaches `h` by first parents within 64 steps, each read through `gh
     api repos/<origin>/git/commits/<sha>` printing hex only, and each a
-    commit whose tree equals its parent's — a signature, adding nothing
-    — or a merge whose second parent `compare` reports behind or
-    identical to the fresh tip — an owner's "update branch", bringing
-    only the default (S7); the endpoint lists only pull requests whose
-    commits hold `h`, so a squash carries `h`'s change alone, whether one
-    fence or approval, a fence, a run and an approval (§3), or a
-    re-signature after "update branch" lay over it, a pin upgrade
+    commit with exactly one parent and its parent's tree — a signature,
+    adding nothing — or a commit with exactly two parents whose second
+    is on the default, `cat-file -e` and `merge-base --is-ancestor
+    <second> <fresh tip>` both answering yes in the signing clone, which
+    holds the default's history (S7), no `compare` asked — an owner's
+    "update branch", or a conflict the owner resolved on GitHub, whose
+    tree is the owner's own content on a branch only the owner writes;
+    the endpoint lists only pull requests whose commits hold `h`, so a
+    squash carries `h`'s change and the owner's own merges alone,
+    whether one fence or approval, a fence, a run and an approval (§3),
+    or a re-signature after "update branch" lay over it, a pin upgrade
     included; so a head merged after its signature was pushed is never
     sent to render again, nor refused for an artifact past its
-    retention (S12), and a branch adding anything else never ends a run
+    retention (S12), and a branch with any other commit, an octopus or a
+    one-parent commit changing the tree included, never ends a run
     early. Over owner content the early end comes before the hold's
     check, since it shows and signs nothing. Then the runs of
     `scope-audit.yml` with event `pull_request_target` and that
@@ -1276,7 +1281,9 @@ zones of `B`.
     the vectors that open a file, read the console or meet a junction
     run on the Windows VM, marked on Windows; `updated_at` taken as text
     through `--jq`, since `ConvertFrom-Json` makes it a date — run
-    as `pwsh -NoProfile -NonInteractive` with `$ErrorActionPreference =
+    as `pwsh -NoProfile -NonInteractive`, `pwsh` named by its absolute
+    path from a directory outside every checkout, since a shell looks
+    for `pwsh` in the current directory first, with `$ErrorActionPreference =
     'Stop'`, `$PSNativeCommandUseErrorActionPreference = $true` and
     `$PSNativeCommandArgumentPassing = 'Standard'`; every comparison of
     strings ordinal — `Equals`, `[string]::Compare`, `StartsWith`,
@@ -1339,21 +1346,40 @@ zones of `B`.
     pipe never stalls both sides; both copies are awaited before
     `WaitForExit()`, and its `ExitCode` checked, since the error
     preference does not reach a process started that way. Its
-    `FileName` is always an absolute path, each program's resolved once
-    at the start by `(Get-Command -CommandType Application -Name <p>
-    -TotalCount 1).Source` under the fixed `PATH`, never a bare name,
-    since .NET hands a bare name to `CreateProcess`, which looks in the
-    current directory before `PATH`, so a `git.exe` an agent left
-    outside the zones would run with the owner's agent and token. Every
-    call whose exit code is its answer goes the same way, with or
+    `FileName` is always an absolute path, never a bare name, since
+    .NET hands a bare name to `CreateProcess`, which looks in the
+    directory of `pwsh.exe` and then the current directory before
+    `PATH`, so a `git.exe` an agent left outside the zones would run
+    with the owner's agent and token: `git` and `gh` resolved once at
+    the start by `(Get-Command -CommandType Application -Name <p>
+    -TotalCount 1).Source` under the fixed `PATH` — the owner's Git,
+    GitHub CLI and `%SystemRoot%\System32` directories, none one the
+    agent writes — required to end, ordinally, in `.exe`, so a `.com`,
+    `.cmd` or `.bat` earlier in `PATHEXT` is refused, and none found a
+    refusal in fixed words, never PowerShell's message; `ssh-keygen`
+    always `<k>`, the absolute `gpg.ssh.program` setup proved (S6), so
+    the proof, the scans and git's own signing run one program; the
+    same paths through `&` (`& $git`), the parser test refusing a bare
+    name after `&` and `Get-Command` other than so. The entry point,
+    before starting anything, sets `[Environment]::CurrentDirectory`
+    and `Set-Location -LiteralPath` to its private `mktemp` directory,
+    and every `Process` gets that `WorkingDirectory`, so no child loads
+    a library or reads a repository from where the owner stood; the sh
+    recipe `cd`s there too. Every call whose non-zero exit the recipe
+    reads or names in its own words goes through `Process`, with or
     without stdin, since under `$PSNativeCommandUseErrorActionPreference`
-    a call through `&` throws on 1: `merge-base --is-ancestor`,
+    a call through `&` throws on it: `merge-base --is-ancestor`,
     `cat-file -e` and `verify-commit`, `ExitCode` 0 a yes, 1 a no and
     any other a refusal in fixed words, git's message after them as
-    `--retire`'s check quotes it; `ssh-keygen -Y check-novalidate`, 0
-    its line read and any other passed over, since OpenSSH exits 255
-    both on a bad signature and on its own failure, which setup's proof
-    of `<k>` on fixed vectors (S6) rules out.
+    `--retire`'s check quotes it; `gh api
+    repos/<origin>/branches/<default>/protection`, whose expected 404
+    exits 1 and is read from its body without `--jq`; `gh pr create`,
+    any failure read again (S8); `ssh-keygen -Y sign` in the probe; and
+    `ssh-keygen -Y check-novalidate`, 0 its line read, 255 passed over —
+    OpenSSH's answer to a bad signature, which an agent can push — and
+    any other a refusal, the tool being broken; a 255 from its own
+    failure to read a valid owner signature leaves that key unrotated,
+    a residual the runbook's scan on a fixed chain bounds.
   - **S6 Configuration.** Every git call runs with
     `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL` pointing at the
     recipe's own config file, written by the owner at setup: identity,
@@ -1967,8 +1993,8 @@ zones of `B`.
     `allowed_signers` over an agent's head and under the key set over
     owner content. When any match is already on the default — its tip
     an ancestor of the fresh tip (`merge-base --is-ancestor`, any exit
-    but 0 and 1 a refusal), or `h` found on the default as S3 finds it,
-    by a merged pull request whose head's tree is `h`'s — that is said
+    but 0 and 1 a refusal), or `h` found on the default as S3 finds it
+    — that is said
     in fixed words and the run ends with success, never naming the form
     run again; otherwise, of several, the first by full id in byte
     order, and of one tip on several branches the first by name in byte
@@ -2041,7 +2067,15 @@ zones of `B`.
     gpg.x509.program=<absent> -c gpg.ssh.allowedSignersFile=<file>
     verify-commit` (git 2.34 and OpenSSH 8.2 or later; for a new clone's
     reading of old keys, an `ssh-keygen` that passes setup's proof of
-    `print-pubkey` on its fixed vectors, S6),
+    `print-pubkey` on its fixed vectors, S6), its exit 0 a verifying
+    signature, 1 none and any other a refusal in both recipes — and,
+    since git exits 1 too when `<k>` is missing, broken or exits 0
+    silently, before any reading where none permits (`hold scan`, `hold
+    release`, `hold abandon`) the same call, with the same `<k>`, over
+    a fixed signed commit S1's copy carries beside the proof's vectors
+    and over its forgery, under that vector's own allowed-signers line,
+    must give 0 and 1, else the form cannot answer and the hold stays
+    active —
     `<absent>` an
     absolute path inside the run's own `mktemp -d` directory that holds
     no file (a spawn that fails, on every platform, where `false` is
@@ -3541,7 +3575,9 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   form named again, and the same past the artifact's retention, after
   a fence, a run and an approval squashed together, and with the pull
   request beyond the endpoint's first 30; a `waypost-approval/` branch
-  whose head's tree is not `h`'s, or one from a fork — no early end;
+  whose first-parent walk meets a commit adding content, or one from a
+  fork — no early end; an "update branch" whose conflict the owner
+  resolved on GitHub — its merge walked, on the default;
   `merge-base` exiting 128 in S3 — refused; a retired clone — refused
   before any early end; under PowerShell a head not on the default,
   `merge-base` exiting 1 — a no, never PowerShell's exception, and
@@ -3552,8 +3588,15 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   absolute path taken; a signature re-made after an owner's "update
   branch" on the approval branch and squashed — on the default in S3;
   a merged pull request from a deleted fork — no match, no refusal; a
-  first-parent walk past 64 steps, or meeting a commit that adds
-  content — no early end; a pull
+  first-parent walk past 64 steps, or meeting a one-parent commit that
+  changes the tree, an octopus, or a merge whose second parent is not
+  on the default — no early end; `<k>` broken or removed after setup —
+  `hold scan`, `hold release` and `hold abandon` cannot answer, the
+  hold kept, the fixed vector's `verify-commit` not 0 and 1; under
+  PowerShell `gh api …/protection` answering 404 — read, no exception;
+  `ssh-keygen` on `PATH` other than `<k>` — never started; a `git.cmd`
+  earlier on `PATH` — refused; `check-novalidate` exiting other than 0
+  or 255 — refused; a pull
   request merged into a branch other than the default, or a
   `waypost-approval/` pull request merged into one — not on the
   default; two matching branches, one merged — on the default; two
@@ -5921,7 +5964,26 @@ runbook.
   branch" merges, 64 steps at most; `// 0` for a missing head
   repository; the reference, the form, the ties and the test's
   preferences named; vectors and the runbook.
-- An eighty-seventh critic pass on these changes, and then on the
+- Pass eighty-seven (revision 86): a blocker — git's `verify-commit`
+  exits 1 also when `<k>` is missing or broken, and in the hold forms
+  "none verifies" means "no chain binds", so a broken signer disabled
+  the hold; S8 kept the tree test S3 had dropped, and a vector
+  contradicted the walk; the walk's merge step took any tree and
+  counted no parents, and `compare` was named without its order;
+  `ssh-keygen` had two sources of its path; `gh api …/protection` and
+  `gh pr create`, whose failures the recipe reads, still went through
+  `&`; `pwsh` and the children's working directory came from where the
+  owner stood; `check-novalidate`'s other exits and `PATHEXT` were
+  open. Folded in: a positive control on a fixed signed commit and its
+  forgery before every hold form, else no answer and the hold kept;
+  S8 as S3 finds it; one parent for a signature, two for a merge whose
+  second is on the default by local checks, an owner's resolved
+  conflict the owner's own content; `ssh-keygen` always `<k>`, git and gh by
+  `Get-Command` ending in `.exe`; every call whose failure is read
+  through `Process`; a private working directory and `pwsh` by its
+  absolute path; `check-novalidate` 255 passed over, others refused,
+  the residual named; vectors and the runbook.
+- An eighty-eighth critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
