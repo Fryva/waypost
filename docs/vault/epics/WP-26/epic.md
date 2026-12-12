@@ -103,8 +103,9 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       finished from the VM, `IsInputRedirected` refusing a piped `y`, a `git.exe` in the
       launch directory never run, `pwsh` launched by its absolute path
       from outside every checkout, `gh api …/protection` answering 404
-      read without an exception, `<k>` removed after setup leaving the
-      hold kept, `merge-base` exiting 1 and
+      read without an exception and gh's exact stderr line recorded,
+      `<k>` removed after setup leaving the hold kept, S9 built with the
+      private working directory, `merge-base` exiting 1 and
       `verify-commit` exiting 1 read as a no, a fork head with a bad
       signature passed over by setup's scan,
       `user.signingKey` as `C:/…`, `\\server\share\…` and `~/…` taken and

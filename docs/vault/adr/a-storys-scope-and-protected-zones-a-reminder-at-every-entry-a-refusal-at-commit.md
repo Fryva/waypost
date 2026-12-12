@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised eighty-seven times (2026-11-07 … 2026-12-12) after fresh-context critic passes |
+| **Status** | proposed — revised eighty-eight times (2026-11-07 … 2026-12-12) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1282,8 +1282,9 @@ zones of `B`.
     run on the Windows VM, marked on Windows; `updated_at` taken as text
     through `--jq`, since `ConvertFrom-Json` makes it a date — run
     as `pwsh -NoProfile -NonInteractive`, `pwsh` named by its absolute
-    path from a directory outside every checkout, since a shell looks
-    for `pwsh` in the current directory first, with `$ErrorActionPreference =
+    path from a directory outside every checkout, since cmd.exe looks
+    for `pwsh` in the current directory first and Windows looks there
+    for a library a program loads, with `$ErrorActionPreference =
     'Stop'`, `$PSNativeCommandUseErrorActionPreference = $true` and
     `$PSNativeCommandArgumentPassing = 'Standard'`; every comparison of
     strings ordinal — `Equals`, `[string]::Compare`, `StartsWith`,
@@ -1362,10 +1363,17 @@ zones of `B`.
     same paths through `&` (`& $git`), the parser test refusing a bare
     name after `&` and `Get-Command` other than so. The entry point,
     before starting anything, sets `[Environment]::CurrentDirectory`
-    and `Set-Location -LiteralPath` to its private `mktemp` directory,
+    and `Set-Location -LiteralPath` to its private directory, made by
+    `[System.IO.Directory]::CreateTempSubdirectory()`, a member of the
+    list,
     and every `Process` gets that `WorkingDirectory`, so no child loads
-    a library or reads a repository from where the owner stood; the sh
-    recipe `cd`s there too. Every call whose non-zero exit the recipe
+    a library or reads a repository from where the owner stood — but
+    for S9's `hash-object`, which resolves its paths against its
+    working directory and runs from the owner's directory (S9); the sh
+    recipe `cd`s there too, and in both every path the owner gives (a
+    `--from` clone, S9's directory) is made absolute before the change
+    of directory, so none resolves into a temporary directory any
+    process of the user may write. Every call whose non-zero exit the recipe
     reads or names in its own words goes through `Process`, with or
     without stdin, since under `$PSNativeCommandUseErrorActionPreference`
     a call through `&` throws on it: `merge-base --is-ancestor`,
@@ -1373,7 +1381,11 @@ zones of `B`.
     any other a refusal in fixed words, git's message after them as
     `--retire`'s check quotes it; `gh api
     repos/<origin>/branches/<default>/protection`, whose expected 404
-    exits 1 and is read from its body without `--jq`; `gh pr create`,
+    exits 1 with the body on stdout and `--jq` not applied, read in both
+    recipes by `cmp` of its stderr, written to a file, with the fixed
+    line `gh: Branch not protected (HTTP 404)` and LF, the live runbook
+    recording gh's exact form, so no JSON is parsed and a changed
+    `documentation_url` changes nothing; `gh pr create`,
     any failure read again (S8); `ssh-keygen -Y sign` in the probe; and
     `ssh-keygen -Y check-novalidate`, 0 its line read, 255 passed over —
     OpenSSH's answer to a bad signature, which an agent can push — and
@@ -1408,7 +1420,11 @@ zones of `B`.
     beyond it a drive letter or a `\\server\share` prefix alone, so
     `C:\…`, `C:/…` and `\\server\share\…` pass and `/…`, `\…`, `C:x`,
     `/c/…`, `\\?\…`, `\\.\…` and `//server/…` are refused, naming the
-    form `C:/…`, or `\\server\share\…` for `//server/…`); then the key
+    form `C:/…`, or `\\server\share\…` for `//server/…`); `gpg.ssh.program`
+    read the same way and held to the same rule — set, absolute, `~`
+    expanded, refused otherwise naming the form — since it is `<k>`,
+    the one `ssh-keygen` every form starts, and a bare name would bring
+    back the search of the current directory; then the key
     read as `ssh-keygen` reads it, from the file's bytes undecoded —
     split at LF, a last line without one read too, and every key file
     it opens, the one named and the `.pub` beside a private key, first
@@ -1576,13 +1592,17 @@ zones of `B`.
       and one under a certificate of each, the `sk-` ones made once with
       a security key: the same command
       must print exactly each vector's key or certificate line, and over a different message
-      nothing, with a non-zero exit, so a build that cannot verify a
+      nothing, with exit 255 exactly, the code the scan passes over, so
+      a `<k>` answering a bad signature otherwise is refused here rather
+      than letting one fork commit block setup, and a build that cannot verify a
       type (one without OpenSSL: RSA and ECDSA) and an `ssh-keygen`
       before OpenSSH 8.7, which ignores `-O print-pubkey` — some Windows
       releases ship one; the runbook records the VM's — are refused
       rather than rotating no key; on Windows `gpg.ssh.program` names the
       `ssh-keygen` the owner chose, and the proof, not its version,
-      decides. The reading costs one `ssh-keygen` per commit with a
+      decides. A 255 on a commit with a recipe subject is tried once
+      more before it is passed over, since a scanner holding the fresh
+      `.sig` answers so too. The reading costs one `ssh-keygen` per commit with a
       recipe subject and a signature, a number the agent can raise — a
       slower setup, never a pass. A recipe commit signed in another
       repository names that repository's id, can never bind here (§3),
@@ -2070,11 +2090,17 @@ zones of `B`.
     `print-pubkey` on its fixed vectors, S6), its exit 0 a verifying
     signature, 1 none and any other a refusal in both recipes — and,
     since git exits 1 too when `<k>` is missing, broken or exits 0
-    silently, before any reading where none permits (`hold scan`, `hold
-    release`, `hold abandon`) the same call, with the same `<k>`, over
-    a fixed signed commit S1's copy carries beside the proof's vectors
-    and over its forgery, under that vector's own allowed-signers line,
-    must give 0 and 1, else the form cannot answer and the hold stays
+    silently, or fails for one type alone, before every reading where
+    none permits — `hold scan`, `hold release`, `hold abandon` and the
+    merge form's check for the audit removed whole — the same call,
+    with the same `<k>`, over a fixed signed commit S1's copy carries
+    for each type of the closed list that the keys read hold (the `sk-`
+    ones signed once with a security key, as the proof's vectors are)
+    and over its forgery, the same signature header over a changed
+    message, each written by `hash-object -t commit -w --stdin` into a
+    bare repository in the run's own directory, never the signing
+    clone, and read under that vector's own allowed-signers line, must
+    give 0 and 1, else the form cannot answer and the hold stays
     active —
     `<absent>` an
     absolute path inside the run's own `mktemp -d` directory that holds
@@ -3575,7 +3601,8 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   form named again, and the same past the artifact's retention, after
   a fence, a run and an approval squashed together, and with the pull
   request beyond the endpoint's first 30; a `waypost-approval/` branch
-  whose first-parent walk meets a commit adding content, or one from a
+  whose first-parent walk meets a one-parent commit changing the
+  tree, or one from a
   fork — no early end; an "update branch" whose conflict the owner
   resolved on GitHub — its merge walked, on the default;
   `merge-base` exiting 128 in S3 — refused; a retired clone — refused
@@ -3593,7 +3620,16 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   on the default — no early end; `<k>` broken or removed after setup —
   `hold scan`, `hold release` and `hold abandon` cannot answer, the
   hold kept, the fixed vector's `verify-commit` not 0 and 1; under
-  PowerShell `gh api …/protection` answering 404 — read, no exception;
+  PowerShell `gh api …/protection` answering 404 — read, no exception,
+  and in both recipes its stderr compared, a body with another
+  `documentation_url` still read; a `<k>` that fails for ECDSA alone
+  after setup, with an ECDSA key in the set — every form where none
+  permits cannot answer, the merge form's removal of the audit
+  included; `gpg.ssh.program` unset, a bare name or relative —
+  refused, naming the form; a `<k>` answering 1 to a bad signature —
+  refused by the proof; S9 run from a private working directory —
+  `hash-object` still resolving against the owner's directory; a
+  relative `--from` — made absolute first;
   `ssh-keygen` on `PATH` other than `<k>` — never started; a `git.cmd`
   earlier on `PATH` — refused; `check-novalidate` exiting other than 0
   or 255 — refused; a pull
@@ -5975,7 +6011,7 @@ runbook.
   `&`; `pwsh` and the children's working directory came from where the
   owner stood; `check-novalidate`'s other exits and `PATHEXT` were
   open. Folded in: a positive control on a fixed signed commit and its
-  forgery before every hold form, else no answer and the hold kept;
+  forgery before the three hold forms, else no answer and the hold kept;
   S8 as S3 finds it; one parent for a signature, two for a merge whose
   second is on the default by local checks, an owner's resolved
   conflict the owner's own content; `ssh-keygen` always `<k>`, git and gh by
@@ -5983,7 +6019,22 @@ runbook.
   through `Process`; a private working directory and `pwsh` by its
   absolute path; `check-novalidate` 255 passed over, others refused,
   the residual named; vectors and the runbook.
-- An eighty-eighth critic pass on these changes, and then on the
+- Pass eighty-eight (revision 87): no blocker, the control catching a
+  missing, silent or always-good `<k>` live; but one vector caught no
+  signer broken for one type, and the merge form's removal check went
+  unlisted; the private working directory broke S9's `hash-object` and
+  left the owner's relative paths in a temporary directory;
+  `gpg.ssh.program` was never required set and absolute; the proof took
+  any non-zero exit where the scan passes over 255 alone; the 404 body
+  had no reader in sh. Folded in: a vector commit per type the keys
+  read hold, in a bare repository of the run, its forgery a changed
+  message under the same header, before every reading where none
+  permits; S9's `hash-object` from the owner's directory, the owner's
+  paths absolute first, the PowerShell directory by
+  `CreateTempSubdirectory`; `gpg.ssh.program` under `user.signingKey`'s
+  rule; the proof pinning 255, a 255 tried once more; the 404 read by
+  its stderr line; the launch's reason; vectors.
+- An eighty-ninth critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
