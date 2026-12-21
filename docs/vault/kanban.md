@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-11-27T20:42:19.193Z
+generated_at: 2026-12-21T22:14:10.565Z
 
 ---
 
@@ -237,6 +237,7 @@ generated_at: 2026-11-27T20:42:19.193Z
 - [x] [[epics/WP-21/stories/story-skip-code-stripping-phases-without-their-current-delimiters|WP-21: Skip code stripping phases without their current delimiters]] #p2 #done
 - [x] [[epics/WP-21/stories/story-skip-link-family-scans-without-their-prose-delimiters|WP-21: Skip link-family scans without their prose delimiters]] #p2 #done
 - [x] [[epics/WP-22/stories/story-doctor-memory-the-memory-directory-claude-code-loads-its-state-and-size|WP-22: doctor --memory: the Memory directory Claude Code loads, its state and size]] #p2 #done
+- [x] [[epics/WP-22/stories/story-doctor-sees-a-lost-memory-index-and-reaches-parts-through-their-parent|WP-22: Doctor sees a lost Memory index and reaches parts through their parent]] #p2 #done
 - [x] [[epics/WP-23/stories/story-a-vault-turns-briefs-self-install-off-for-every-clone|WP-23: A vault turns brief's self-install off for every clone]] #p2 #done
 - [x] [[epics/WP-23/stories/story-commit-carries-an-external-task-id-in-a-waypost-task-trailer|WP-23: Commit carries an external task id in a Waypost-Task trailer]] #p2 #done
 - [x] [[epics/WP-23/stories/story-doctor-vault-path-checks-a-vault-on-a-fresh-clone-without-a-binding|WP-23: doctor --vault <path> checks a vault on a fresh clone without a binding]] #p2 #done

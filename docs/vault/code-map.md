@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-11-27T19:08:42.272Z
+generated_at: 2026-12-21T22:14:10.664Z
 
 ---
 
@@ -23,6 +23,7 @@ Regenerate via `waypost codemap`; edit refs via `waypost codemap set`.
 | [[epics/WP-22/epic\|WP-22]] | The owner's global rules on every machine and harness | planned | `scripts/memory.mjs`, `scripts/doctor.mjs`, `scripts/tokens.mjs`, `harnesses/claude.json`, `bin/cli/help.mjs`, `tests/memory.test.mjs`, `tests/tokens.test.mjs`, `tests/harness.test.mjs`, `tests/env.mjs`, `docs/cli-reference.md`, `docs/harnesses.md` |
 | [[epics/WP-23/epic\|WP-23]] | Solo entry: one person, one harness | done | `scripts/commit.mjs`, `scripts/doctor.mjs`, `scripts/lib.mjs`, `bin/waypost.mjs`, `tests/commits.test.mjs`, `tests/scripts.test.mjs`, `tests/harness.test.mjs`, `AGENTS.md`, `CHANGELOG.md`, `docs/how-it-works.md`, `docs/harnesses.md`, `README.md`, `tests/readme-solo.test.mjs` |
 | [[epics/WP-24/epic\|WP-24]] | Portable task handoffs with verifiable evidence | planned | `bin/cli/handoff-capture.mjs`, `bin/cli/handoff-delivery.mjs`, `bin/cli/handoff-prepare.mjs`, `bin/cli/handoff-process.mjs`, `bin/cli/handoff-retrieval.mjs`, `bin/cli/handoff-transfer.mjs`, `bin/cli/handoff.mjs`, `bin/cli/help.mjs`, `bin/waypost.mjs`, `docs/cli-reference.md`, `docs/handoff-experiment-2026-11-02.md`, `docs/handoff-experiment-2026-11-04.md`, `docs/handoffs.md`, `scripts/evaluation-source.mjs`, `scripts/handoff-benchmark-runtime.cjs`, `scripts/handoff-benchmark.mjs`, `scripts/handoff-capture.mjs`, `scripts/handoff-delivery.mjs`, `scripts/handoff-prepare.mjs`, `scripts/handoff-retrieval.mjs`, `scripts/handoff-transfer.mjs`, `scripts/handoff.mjs`, `scripts/native-usage.mjs`, `scripts/run-budget.mjs`, `scripts/team-cli.mjs`, `scripts/team-host.mjs`, `scripts/team-native-action.mjs`, `scripts/team-role-calibration.mjs`, `scripts/team-store.mjs`, `scripts/team-subscription.mjs`, `scripts/team-transport.mjs`, `tests/handoff-benchmark.test.mjs`, `tests/handoff-capture.test.mjs`, `tests/handoff-delivery.test.mjs`, `tests/handoff-prepare.test.mjs`, `tests/handoff-recovery.test.mjs`, `tests/handoff-retrieval.test.mjs`, `tests/handoff-transfer.test.mjs`, `tests/handoff.test.mjs`, `tests/harness.test.mjs`, `tests/helpers/handoff-interruption.mjs`, `tests/native-protocol-delivery-host.test.mjs`, `tests/native-usage.test.mjs`, `tests/state-migrate.test.mjs`, `tests/team-cli.test.mjs`, `tests/team-host.test.mjs`, `tests/team-store.test.mjs` |
+| [[epics/WP-26/epic\|WP-26]] | Scope and protected zones | planned | — |
 
 ## Story-level refs (files each story touched)
 
@@ -219,6 +220,7 @@ Regenerate via `waypost codemap`; edit refs via `waypost codemap set`.
 | WP-21 | Validate sealed-source collisions before filesystem reads | `scripts/evaluation-source.mjs`, `tests/evaluation-source.test.mjs` |
 | WP-21 | Wait for bounded resource admission in CI | `.github/workflows/ci.yml`, `README.md`, `scripts/test.mjs`, `tests/test-runner.test.mjs` |
 | WP-22 | doctor --memory: the Memory directory Claude Code loads, its state and size | `scripts/memory.mjs`, `scripts/doctor.mjs`, `scripts/tokens.mjs`, `harnesses/claude.json`, `bin/cli/help.mjs`, `tests/memory.test.mjs`, `tests/tokens.test.mjs`, `tests/harness.test.mjs`, `tests/env.mjs`, `docs/cli-reference.md`, `docs/harnesses.md` |
+| WP-22 | Doctor sees a lost Memory index and reaches parts through their parent | `scripts/memory.mjs`, `tests/memory.test.mjs`, `tests/harness.test.mjs`, `docs/cli-reference.md` |
 | WP-23 | A vault turns brief's self-install off for every clone | `bin/waypost.mjs`, `scripts/lib.mjs`, `scripts/doctor.mjs`, `tests/harness.test.mjs`, `AGENTS.md`, `CHANGELOG.md`, `docs/how-it-works.md`, `docs/harnesses.md` |
 | WP-23 | Commit carries an external task id in a Waypost-Task trailer | `scripts/commit.mjs`, `bin/waypost.mjs`, `tests/commits.test.mjs`, `AGENTS.md`, `CHANGELOG.md` |
 | WP-23 | doctor --vault <path> checks a vault on a fresh clone without a binding | `scripts/doctor.mjs`, `scripts/lib.mjs`, `bin/waypost.mjs`, `tests/scripts.test.mjs`, `AGENTS.md`, `CHANGELOG.md` |

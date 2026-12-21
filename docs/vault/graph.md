@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-11-27T20:42:19.738Z
+generated_at: 2026-12-21T22:14:10.812Z
 
 ---
 
@@ -48,8 +48,10 @@ full typed neighborhood, both directions, in one call.
 | adr/owner-assigned-team-roles-by-default-with-calibration-as-an-optional-check.md | Owner-assigned team roles by default with calibration as an optional check | adr | accepted |
 | adr/owners-global-rules-one-harness-neutral-source-reaching-every-installed-harness-on-every-machine.md | Owner's global rules: one harness-neutral source, reaching every installed harness on every machine | adr | accepted |
 | adr/portable-handoff-packets-as-explicit-file-snapshots-not-model-memory.md | Portable handoff packets as explicit file snapshots, not model memory | adr | proposed |
+| adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md | Project Memory at scale: pointers grouped in one index, volume reduced by the owner | adr | accepted |
 | adr/project-memory-one-directory-for-every-harness-measured-on-request.md | Project Memory: one directory for every harness, measured on request | adr | accepted |
 | adr/record-the-operating-system-of-a-commit-in-a-waypost-os-trailer.md | Record the operating system of a commit in a Waypost-OS trailer | adr | accepted |
+| adr/scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks.md | Scope audit recovery: break-glass, and re-adoption when the hold's record breaks | adr | proposed |
 | adr/session-and-tree-identity-the-harnesss-own-session-id-and-a-tree-id-in-the-git-dir.md | Session and tree identity: the harness's own session id and a tree id in the git dir | adr | proposed |
 | adr/setup-asks-the-running-harness-not-only-the-projects-files.md | setup asks the running harness, not only the project's files | adr | proposed |
 | adr/solo-entry-without-a-profile-an-external-task-trailer-doctor-on-a-vault-path-a-vault-level-opt-out-from-self-install.md | Solo entry without a profile: an external task trailer, doctor on a vault path, a vault-level opt-out from self-install | adr | accepted |
@@ -278,6 +280,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-22/epic.md | The owner's global rules on every machine and harness | epic | planned |
 | epics/WP-22/stories/story-a-source-on-another-machine-reaches-each-vm-through-a-local-cache.md | A source on another machine reaches each VM through a local cache | story | planned |
 | epics/WP-22/stories/story-doctor-memory-the-memory-directory-claude-code-loads-its-state-and-size.md | doctor --memory: the Memory directory Claude Code loads, its state and size | story | done |
+| epics/WP-22/stories/story-doctor-sees-a-lost-memory-index-and-reaches-parts-through-their-parent.md | Doctor sees a lost Memory index and reaches parts through their parent | story | done |
 | epics/WP-22/stories/story-each-machine-replies-in-its-own-users-language.md | Each machine replies in its own user's language | story | planned |
 | epics/WP-22/stories/story-global-rules-reach-every-installed-harness-and-doctor-refuses-a-machine-where-they-do-not.md | Global rules reach every installed harness, and doctor refuses a machine where they do not | story | planned |
 | epics/WP-22/stories/story-the-owners-global-files-on-every-machine-migrate-into-the-one-source.md | The owner's global files on every machine migrate into the one source | story | planned |
@@ -302,6 +305,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-24/stories/story-serialize-each-handoff-round-payload-once-for-size-and-identity.md | Serialize each handoff round payload once for size and identity | story | done |
 | epics/WP-24/stories/story-serve-bounded-handoff-document-requests-through-the-existing-host.md | Serve bounded handoff document requests through the existing host | story | done |
 | epics/WP-24/stories/story-transfer-content-addressed-handoff-deltas-with-confirmed-receiver-baselines.md | Transfer content-addressed handoff deltas with confirmed receiver baselines | story | done |
+| epics/WP-26/epic.md | Scope and protected zones | epic | planned |
 | ops/measure-the-boot-identity-on-macos-kernboottime-uptime-and-a-sleep.md | Measure the boot identity on macOS: kern.boottime, uptime and a sleep | runbook | draft |
 | ops/measure-the-git-common-dir-across-checkout-layouts.md | Measure the git common dir across checkout layouts | runbook | active |
 | ops/paired-token-economy-experiment-revision-2-over-a-sealed-read-only-source.md | Paired token economy experiment revision 2 over a sealed read-only source | runbook | draft |
@@ -329,6 +333,7 @@ full typed neighborhood, both directions, in one call.
 | adr/0006-commit-protocol.md | wikilink | adr/record-the-operating-system-of-a-commit-in-a-waypost-os-trailer.md |
 | adr/0006-commit-protocol.md | wikilink | adr/the-merge-driver-keeps-our-side-of-a-derived-view-regeneration-happens-after-the-merge.md |
 | adr/a-heavy-job-that-stops-using-cpu-is-killed-with-its-diagnostics-and-the-agent-is-told.md | out-of-scope | ../../../bin/cli/run.mjs |
+| adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md | mdlink | adr/scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks.md |
 | adr/automatic-model-strength-discovery-with-expiring-evidence-and-periodic-revalidation.md | wikilink | adr/model-aware-teams-across-harness-sessions-with-one-authority-and-independent-review.md |
 | adr/automatic-model-strength-discovery-with-expiring-evidence-and-periodic-revalidation.md | wikilink | adr/native-configuration-profiles-ranked-by-fresh-role-specific-calibration.md |
 | adr/automatic-model-strength-discovery-with-expiring-evidence-and-periodic-revalidation.md | wikilink | adr/owner-assigned-team-roles-by-default-with-calibration-as-an-optional-check.md |
@@ -365,14 +370,21 @@ full typed neighborhood, both directions, in one call.
 | adr/owner-assigned-team-roles-by-default-with-calibration-as-an-optional-check.md | wikilink | adr/automatic-model-strength-discovery-with-expiring-evidence-and-periodic-revalidation.md |
 | adr/owner-assigned-team-roles-by-default-with-calibration-as-an-optional-check.md | wikilink | adr/model-aware-teams-across-harness-sessions-with-one-authority-and-independent-review.md |
 | adr/owner-assigned-team-roles-by-default-with-calibration-as-an-optional-check.md | wikilink | adr/native-configuration-profiles-ranked-by-fresh-role-specific-calibration.md |
+| adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md | dead | ./rule-compliance-is-enforced-where-waypost-has-a-control-point-not-requested-of-the-model.md |
+| adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md | mdlink | adr/0005-harness-registry.md |
+| adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md | mdlink | adr/0008-token-budget.md |
+| adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md | mdlink | adr/project-memory-one-directory-for-every-harness-measured-on-request.md |
+| adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md | out-of-scope | ../../benchmarks/2026-12-04-memory-live-run/README.md |
 | adr/project-memory-one-directory-for-every-harness-measured-on-request.md | mdlink | adr/0001-harness-agnostic-core.md |
 | adr/project-memory-one-directory-for-every-harness-measured-on-request.md | mdlink | adr/0008-token-budget.md |
 | adr/project-memory-one-directory-for-every-harness-measured-on-request.md | mdlink | adr/0011-decisions-that-check-themselves.md |
 | adr/project-memory-one-directory-for-every-harness-measured-on-request.md | mdlink | adr/owners-global-rules-one-harness-neutral-source-reaching-every-installed-harness-on-every-machine.md |
+| adr/project-memory-one-directory-for-every-harness-measured-on-request.md | mdlink | adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md |
 | adr/record-the-operating-system-of-a-commit-in-a-waypost-os-trailer.md | wikilink | adr/0001-harness-agnostic-core.md |
 | adr/record-the-operating-system-of-a-commit-in-a-waypost-os-trailer.md | wikilink | adr/0006-commit-protocol.md |
 | adr/record-the-operating-system-of-a-commit-in-a-waypost-os-trailer.md | wikilink | adr/0010-coordination-follows-the-repository.md |
 | adr/record-the-operating-system-of-a-commit-in-a-waypost-os-trailer.md | wikilink | adr/record-the-operating-system-of-a-commit-in-a-waypost-os-trailer.md |
+| adr/scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks.md | mdlink | adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md |
 | adr/setup-asks-the-running-harness-not-only-the-projects-files.md | mdlink | epics/WP-19/stories/story-codex-keeps-one-session-and-direct-installers-see-the-running-harness.md |
 | adr/subscription-cli-token-accounting-with-separate-strict-billing-enforcement.md | wikilink | adr/automatic-model-strength-discovery-with-expiring-evidence-and-periodic-revalidation.md |
 | adr/subscription-cli-token-accounting-with-separate-strict-billing-enforcement.md | wikilink | adr/automatic-role-redistribution-on-verified-model-quota-exhaustion.md |
@@ -862,6 +874,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-21/stories/story-wait-for-bounded-resource-admission-in-ci.md | mdlink | epics/WP-21/epic.md |
 | epics/WP-22/epic.md | epic-contains | epics/WP-22/stories/story-a-source-on-another-machine-reaches-each-vm-through-a-local-cache.md |
 | epics/WP-22/epic.md | epic-contains | epics/WP-22/stories/story-doctor-memory-the-memory-directory-claude-code-loads-its-state-and-size.md |
+| epics/WP-22/epic.md | epic-contains | epics/WP-22/stories/story-doctor-sees-a-lost-memory-index-and-reaches-parts-through-their-parent.md |
 | epics/WP-22/epic.md | epic-contains | epics/WP-22/stories/story-each-machine-replies-in-its-own-users-language.md |
 | epics/WP-22/epic.md | epic-contains | epics/WP-22/stories/story-global-rules-reach-every-installed-harness-and-doctor-refuses-a-machine-where-they-do-not.md |
 | epics/WP-22/epic.md | epic-contains | epics/WP-22/stories/story-the-owners-global-files-on-every-machine-migrate-into-the-one-source.md |
@@ -870,6 +883,8 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-22/stories/story-a-source-on-another-machine-reaches-each-vm-through-a-local-cache.md | mdlink | epics/WP-22/epic.md |
 | epics/WP-22/stories/story-doctor-memory-the-memory-directory-claude-code-loads-its-state-and-size.md | mdlink | adr/project-memory-one-directory-for-every-harness-measured-on-request.md |
 | epics/WP-22/stories/story-doctor-memory-the-memory-directory-claude-code-loads-its-state-and-size.md | mdlink | epics/WP-22/epic.md |
+| epics/WP-22/stories/story-doctor-sees-a-lost-memory-index-and-reaches-parts-through-their-parent.md | mdlink | adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md |
+| epics/WP-22/stories/story-doctor-sees-a-lost-memory-index-and-reaches-parts-through-their-parent.md | mdlink | epics/WP-22/epic.md |
 | epics/WP-22/stories/story-each-machine-replies-in-its-own-users-language.md | mdlink | adr/owners-global-rules-one-harness-neutral-source-reaching-every-installed-harness-on-every-machine.md |
 | epics/WP-22/stories/story-each-machine-replies-in-its-own-users-language.md | mdlink | epics/WP-22/epic.md |
 | epics/WP-22/stories/story-global-rules-reach-every-installed-harness-and-doctor-refuses-a-machine-where-they-do-not.md | mdlink | adr/owners-global-rules-one-harness-neutral-source-reaching-every-installed-harness-on-every-machine.md |
@@ -918,6 +933,8 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-24/stories/story-persist-handoff-state-compactly-so-the-worst-allowed-case-fits-the-state-cap.md | mdlink | epics/WP-24/epic.md |
 | epics/WP-24/stories/story-preserve-lazy-capture-dependencies-under-the-cli-namespace-guard.md | mdlink | epics/WP-24/epic.md |
 | epics/WP-24/stories/story-serialize-each-handoff-round-payload-once-for-size-and-identity.md | mdlink | epics/WP-24/epic.md |
+| epics/WP-26/epic.md | mdlink | adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md |
+| epics/WP-26/epic.md | mdlink | adr/scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks.md |
 | ops/measure-the-boot-identity-on-macos-kernboottime-uptime-and-a-sleep.md | mdlink | adr/heavy-work-sized-to-the-machine-waypost-capacity-a-machine-wide-slot-and-a-rule-to-check-first.md |
 | ops/paired-token-economy-experiment-revision-2-over-a-sealed-read-only-source.md | wikilink | adr/budgeted-read-only-role-evaluation-over-a-sealed-source-snapshot.md |
 | ops/paired-token-economy-experiment-revision-2-over-a-sealed-read-only-source.md | wikilink | adr/enforce-the-owners-token-budget-for-live-runs-across-teams.md |
