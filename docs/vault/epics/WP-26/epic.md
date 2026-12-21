@@ -112,9 +112,12 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
       and a valid commit's `verify-commit` ever an exit 1 under Defender
       recorded, the copy into the run's repository keeping every id
       through PowerShell's byte path, a message not in UTF-8 included,
-      `git config --list --null` of a fresh S7 clone recorded on the VM
+      `git config --file <git-dir>/config --list --null` of a fresh S7
+      clone recorded on the VM
       and on Linux against the recipe's list, a commit with `gpgsig`
-      before `tree` pushed to a scratch repository and GitHub's answer
+      before `tree`, one between `tree` and `parent` and one with a NUL
+      in a header pushed to a scratch repository and GitHub's answers
+      recorded, the VM's `check-novalidate` on a key outside the set
       recorded,
       a taken `CreateNew` name retried (the `HResult` PowerShell's
       `catch` sees), an empty `GIT_CONFIG_GLOBAL` under an elevated

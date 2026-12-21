@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised ninety-three times (2026-11-07 … 2026-12-13) after fresh-context critic passes |
+| **Status** | proposed — revised ninety-four times (2026-11-07 … 2026-12-13) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -1533,11 +1533,17 @@ zones of `B`.
     form and version as S8 writes the window's, one
     `<field> <value>` line per field in a fixed order, and the snapshot
     last, as `git config --file <git-dir>/config --list --null` prints
-    it, read and judged before setup writes anything: first a
-    `core.repositoryformatversion` other than 0 or any `extensions.`
-    key, a clone of another format, refused in fixed words — make a new
-    clone by `setup --from <it>` — and never with an `--unset-all`,
-    which would hide every ref the clone holds; then any key twice, and
+    it, read and judged before setup's first write to the clone's
+    config, and where a repository already stands, before `git init`
+    touches it: first a `core.repositoryformatversion` other than 0 or
+    an `extensions.objectformat`, `extensions.compatobjectformat` or
+    `extensions.refstorage`, a clone of another format, refused in fixed
+    words and never with an `--unset-all`, which would hide every ref
+    the clone holds — for reftable, `git -C <it> refs migrate
+    --ref-format=files` (git 2.46 or later) and then Again; for another
+    object format, New in a fresh directory, since no release record
+    can live there and a fetch between formats fails; in Moved, naming
+    the new clone, not the source — then any key twice, and
     every key outside a fixed list, a refusal — the ones `git init
     --bare --template= --object-format=sha1 --ref-format=files` writes
     on some platform (`core.repositoryformatversion`, `core.filemode`,
@@ -1547,7 +1553,9 @@ zones of `B`.
     Again's diff is shown, `git -C <clone> config --unset-all`, and
     that a key git itself wrote means the recipe's list is behind that
     git, in
-    New, Moved and Again alike, never a `[y/N]`; so are an existing
+    New, Moved and Again alike, never a `[y/N]`, any other
+    `extensions.` key among them; so are, in words naming the file to
+    remove, an existing
     `<git-dir>/config.worktree` or `<git-dir>/commondir`, files git
     reads that the snapshot never does, and a `hooks/` holding any
     entry, since a hook or a configured program run on a write or a
@@ -2130,7 +2138,15 @@ zones of `B`.
     first blank line) hold exactly one header whose name begins with
     `gpgsig`, and that one is the object format's — `gpgsig` in a SHA-1
     repository, `gpgsig-sha256` in a SHA-256 one — and begins with
-    `-----BEGIN SSH SIGNATURE-----`; then by the exit code of `git -c
+    `-----BEGIN SSH SIGNATURE-----`, its headers hold no NUL, and the
+    commit is in git's own form: its bytes equal, by `cmp`, the payload
+    split out with that header put back as git puts it — the header's
+    name, SP and the first line, every further line after exactly one
+    SP, every line ending in LF alone, as the last header before the
+    first blank line — any other form a none, since git parses a
+    signature before `tree`, after a TAB continuation or around a NUL
+    otherwise than a split would, and a parent seen by the recipe but
+    not by git would rest on it; then by the exit code of `git -c
     gpg.format=ssh -c gpg.openpgp.program=<absent> -c
     gpg.x509.program=<absent> -c gpg.ssh.allowedSignersFile=<file>
     verify-commit` (git 2.34 and OpenSSH 8.2 or later; for a new clone's
@@ -2161,16 +2177,16 @@ zones of `B`.
     and over its forgery, the same signature header over a changed
     message, each written the same way into that repository and read
     under that vector's own allowed-signers line, must give 0 and 1, a
-    1 on the vector read once more, else the form cannot answer and the
-    hold stays active; in those readings an exit 1 on a commit with one
+    1 on the vector read once more, and setup's proof of `print-pubkey`
+    on its fixed vectors run with the same `<k>` — exactly the key's
+    line on a vector, nothing and exit 255 on another message — else
+    the form cannot answer, naming OpenSSH 8.7 or later where the proof
+    failed, and the hold stays active; in those readings an exit 1 on a commit with one
     SSH `gpgsig` header and a recipe subject is read once more, as
     setup's scan reads a 255 again, and a second 1 there, on a commit
-    whose first line is its `tree` line and whose signature header is
-    its last header, as git writes them — any other order a none, since
-    git refuses to parse a signature moved before `tree` that
-    `check-novalidate` still accepts — whose signature, split out and
-    given as setup's scan gives it, `ssh-keygen -Y check-novalidate -q
-    -n git -O print-pubkey` accepts, exiting 0 and printing exactly one
+    in git's own form (above), whose signature, split out and given as
+    setup's scan gives it, `<k> -Y check-novalidate -q -n git -O
+    print-pubkey` accepts, exiting 0 and printing exactly one
     line, the bare key line of a key of the set — a `*-cert-v01@openssh.com` line never counts, since the
     closed allowed-signers form verifies no certificate and an agent
     can rewrap an owner's public signature in one of its own CA — is
@@ -2179,7 +2195,9 @@ zones of `B`.
     reads it, stays a none, since an agent can push bad signatures, so
     two failures of `verify-commit` and two of `check-novalidate` on
     one valid commit between two passing controls still read as none,
-    a residual the runbook's reading under Defender bounds; and the
+    a residual the runbook's reading under Defender bounds, as does a
+    commit not in git's own form failing twice, which is read as none
+    without `check-novalidate`; and the
     control runs again after the last reading and before the answer or
     the words that permit anything are printed or any record written,
     else no answer —
@@ -3641,8 +3659,10 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   by CI; in a SHA-256 repository an SSH signature in `gpgsig-sha256` —
   accepted, and an SSH `gpgsig` beside a PGP `gpgsig-sha256`, or two
   signature headers in either format — refused, by CI, the recipe's
-  clone being SHA-1 alone; a SHA-256 or reftable clone — refused in its
-  fixed words, `setup --from` named, never `--unset-all`; `release` with the audit's ruleset disabled — refused; S9
+  clone being SHA-1 alone; a reftable clone — refused in its fixed
+  words, `refs migrate --ref-format=files` and Again named, a SHA-256
+  one — refused, New in a fresh directory named, in Moved the new
+  clone named, never `--unset-all`; `release` with the audit's ruleset disabled — refused; S9
   content as an adoption window's first merge — refused for want of
   the mark, and an older adoption root on the same parent — refused as
   not the window's, an older root of the same window included; a
@@ -3716,16 +3736,23 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   fixed words; an `[include]` in the recipe's own file — refused,
   naming it, an `[includeIf]` printed in lower case among them; a
   `gpg.ssh.program`, `gpg.minTrustLevel`, `user.signingKey`,
-  `hook.<name>.command`, `core.sshCommand` or a key repeated twice in
-  the clone's own `config`, an `extensions.worktreeConfig`, an
-  existing `config.worktree` or `commondir`, or an entry in `hooks/` —
-  refused by the snapshot in New, Moved and Again, `--unset-all`
-  named, and no signature ever starting a program other than `<k>`;
+  `hook.<name>.command`, `core.sshCommand`, an
+  `extensions.worktreeConfig` or a key repeated twice in the clone's
+  own `config` — refused by the snapshot in New, Moved and Again,
+  `--unset-all` named, and an existing `config.worktree` or
+  `commondir`, or an entry in `hooks/` — refused, the file named, and
+  no signature ever starting a program other than `<k>`; a `core.bare`
+  twice in an existing directory — refused before `git init` runs;
   an `init.templateDir` in the recipe's own file — setup's scan
   unchanged; an owner's content rewrapped in a certificate of an
   agent's CA and approved as an agent's head — a none, the forms
   answering; an owner's content with its `gpgsig` header moved before
-  `tree` — a none; `check-novalidate` printing a bare key outside the
+  `tree`, after a TAB continuation or with a NUL in its armour — a
+  none; a signature between `tree` and `parent` — not owner content;
+  a `<k>` from OpenSSH 8.6 with an agent's commit signed by its own
+  key — the control refusing, OpenSSH 8.7 named, never a lasting no
+  answer; `check-novalidate` printing two lines or exiting 2 — no
+  answer; `check-novalidate` printing a bare key outside the
   set — a none, printing nothing — no answer; `verify-commit` 1 twice
   and `check-novalidate` 255 twice on a valid commit — a none, the
   named residual; `remote.origin.url` twice in the clone's `config` —
@@ -6229,7 +6256,22 @@ runbook.
   `-c user.signingKey=<absolute path>`; the reading's exits; the
   throwaway's `--ref-format`; vectors, the fsck assumption and the
   runbook.
-- A ninety-fourth critic pass on these changes, and then on the
+- Pass ninety-four (revision 93): a blocker — on a `<k>` before
+  OpenSSH 8.7, which ignores `-O print-pubkey`, any agent's commit
+  signed by its own key gave "no answer" for good, the control proving
+  `verify-commit` alone; a vector still advised `--unset-all` for
+  `extensions.worktreeConfig`; "git's order" left the split's
+  continuation, line ending and NUL open (a TAB continuation and a NUL
+  reproduced); "before setup writes anything" and "`setup --from`" did
+  not fit every way. Folded in: setup's `print-pubkey` proof in every
+  control, OpenSSH 8.7 named; the format rule narrowed to the object
+  and ref formats with their own words, reftable by `refs migrate`,
+  another object format by New; git's own form a `cmp` of the commit
+  with its signature put back as git puts it, required of every
+  judged signature, no NUL; the snapshot judged before the first
+  config write and before `init` in a standing repository; vectors,
+  item 12 and the runbook.
+- A ninety-fifth critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 

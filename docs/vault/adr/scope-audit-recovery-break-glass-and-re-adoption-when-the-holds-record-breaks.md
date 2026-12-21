@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 93; not yet decided |
+| **Status** | proposed — split from the scope ADR at its revision 51 (2026-12-04), revised after critic passes 52 to 94; not yet decided |
 | **Date** | 2026-12-04 |
 | **Authors** | Ivan Morozov |
 | **Related** | A story's scope and protected zones: a reminder at every entry, a refusal at commit (proposed) |
@@ -223,7 +223,7 @@ is adopted in Waypost's own repository (epic WP-26).
    this ADR must say which and how it is recorded.
 11. **Tags and approval branches** created while their rulesets were
    off, and what the owner deletes and checks before any window closes.
-12. **What the scope ADR now settles itself** (its revision 93), which
+12. **What the scope ADR now settles itself** (its revision 94), which
    this ADR must keep: the freshness check — every commit on
    `--ancestry-path X..b` holding `p` as the canonical `X` does,
    strictly stronger than `b:p == X:p`, run from the top level without
@@ -271,12 +271,17 @@ is adopted in Waypost's own repository (epic WP-26).
    raw and absolute as written, no `include.` in the recipe's own file,
    no key in the clone's own configuration outside `init`'s and
    setup's, nor a key twice, nor `config.worktree`, `commondir` or a
-   hook, a clone of another format refused in its own words, every
+   hook, judged before setup's first config write, a clone of another
+   format refused in its own words, every signature judged only in
+   git's own form by `cmp`, every
    `commit-tree -S` naming `<k>` and the key's absolute path by `-c`, every `verify-commit` run with `<k>` in a bare
    repository of the run's own on the commit copied there by
    `--literally`, its id compared, under an empty `GIT_CONFIG_GLOBAL`,
    a valid signature on a bare key of the set failing it twice no
-   answer only in git's header order, a certificate never counting, proved on a fixed signed
+   answer only on `check-novalidate` exiting 0 with exactly one bare
+   key line of the set, 0 with no line or more and any exit but 0 and
+   255 no answer too, a certificate never counting, proved, with
+   setup's `print-pubkey` proof, on a fixed signed
    commit of each type in use and its forgery before any form trusts
    its "none" and again after the last reading and before anything it
    permits, an exit 1 there and a 255 in setup's scan read once more, a
@@ -419,7 +424,7 @@ against in the live run.
 - [A story's scope and protected zones: a reminder at every entry, a
   refusal at commit](./a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md)
   — revision 50 (`a41dd44`) for the starting point, critic passes 51
-  to 93 for the open items.
+  to 94 for the open items.
 
 ---
 
