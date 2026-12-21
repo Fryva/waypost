@@ -10,7 +10,7 @@ created: 2026-12-21
 updated: 2026-12-21
 external_refs: {}
 tags: []
-code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs (planned)", "tests/scope-oracle.test.mjs (planned)", "tests/scope-history.test.mjs (planned)", "tests/helpers/scope-repo.mjs (planned)", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs"]
+code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs", "tests/scope-oracle.test.mjs (planned)", "tests/scope-history.test.mjs (planned)", "tests/helpers/scope-repo.mjs (planned)", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs", "tests/helpers/scope-memory.mjs"]
 specs: []
 started_at: "2026-12-21T22:59:29.268Z"
 closed_at: null
@@ -46,7 +46,7 @@ workflow and the signing recipes as code, with a test per invariant".
 - [x] `text.mjs` and `fold.mjs`, with the closure lint from the first file.
 - [x] `frontmatter.mjs` and `reader.mjs`: the scalar step with the
       bracket-aware cut, the strict reader, tightening or crossing.
-- [ ] `zones.mjs` and `rule.mjs`, on in-memory histories.
+- [x] `forms.mjs`, `zones.mjs` and `rule.mjs`, on in-memory histories.
 - [ ] The oracle, with deliberately broken rules it must catch.
 - [ ] `git.mjs`, `trailers.mjs` and `history.mjs`: the same histories
       through real git.
@@ -66,10 +66,11 @@ from outside `scripts/audit/`:
 | `fold.mjs` | the fold, a path's text, the prefix match and shape | text |
 | `frontmatter.mjs` | the scalar step with the bracket-aware cut, the frontmatter region | - |
 | `reader.mjs` | the strict reader, tightening or crossing | text, fold, frontmatter |
-| `zones.mjs` | candidates, zones, the audit's own zone, exempt paths, stories | fold, reader |
-| `rule.mjs` | the rule over a history object, with a seam for signatures | zones, reader, fold |
+| `forms.mjs` | the story a commit names, the forms of the owner's trailers | - |
+| `zones.mjs` | candidates, zones, the audit's own zone, exempt paths, stories | fold, frontmatter, reader |
+| `rule.mjs` | the rule over a history object, with a seam for signatures | forms, reader, zones |
 | `git.mjs` | the one `child_process` module | - |
-| `trailers.mjs` | the isolated parser in batches, the forms of the scope trailers | git |
+| `trailers.mjs` | the isolated parser in batches | git |
 | `history.mjs` | the history object read from git | git, trailers |
 
 `rule.mjs` never imports git: the oracle judges thousands of in-memory
@@ -82,8 +83,9 @@ Steps, one commit each:
    `tests/scope-closure.test.mjs` with the lint in
    `tests/helpers/closure-lint.mjs`.
 2. `frontmatter.mjs`, `reader.mjs`; `tests/scope-reader.test.mjs`.
-3. `zones.mjs`, `rule.mjs`; `tests/scope-rule.test.mjs`, the ADR's named
-   cases on in-memory histories.
+3. `forms.mjs`, `zones.mjs`, `rule.mjs`; `tests/scope-rule.test.mjs`, the
+   ADR's named cases on the in-memory histories of
+   `tests/helpers/scope-memory.mjs`.
 4. `tests/scope-oracle.test.mjs`: the brute-force reference, fixed seeds,
    broken rules it must catch, a floor on histories that pass.
 5. `git.mjs`, `trailers.mjs`, `history.mjs`; `tests/helpers/scope-repo.mjs`,
