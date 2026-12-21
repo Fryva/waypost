@@ -49,16 +49,22 @@ export function isUnder(path, prefix) {
   return path === prefix || path.startsWith(`${prefix}/`);
 }
 
-// Why a string cannot be a literal path prefix, or null when it can. Zone
-// `paths` and a story's `touches` share this shape.
+// Why a string cannot name a path or a story, or null when it can.
+export function nameProblem(name) {
+  if (typeof name !== "string") return "not a string";
+  if (!isSingleLine(name)) return "a character outside the single-line set";
+  if (name.split("/").some((s) => s.startsWith(" ") || s.endsWith(" "))) return "a segment with a leading or trailing space";
+  return null;
+}
+
+// The same for a literal path prefix. Zone `paths` and a story's `touches`
+// share this shape.
 export function prefixProblem(prefix) {
-  if (typeof prefix !== "string") return "not a string";
-  if (!isSingleLine(prefix)) return "a character outside the single-line set";
+  const problem = nameProblem(prefix);
+  if (problem) return problem;
   if (/[*?[]/.test(prefix)) return "a glob character: a path prefix is literal";
-  for (const segment of prefix.split("/")) {
-    if (segment === "") return "an empty segment (a leading, trailing or doubled /)";
-    if (segment === "." || segment === "..") return "a . or .. segment";
-    if (segment.startsWith(" ") || segment.endsWith(" ")) return "a segment with a leading or trailing space";
-  }
+  const segments = prefix.split("/");
+  if (segments.includes("")) return "an empty segment (a leading, trailing or doubled /)";
+  if (segments.includes(".") || segments.includes("..")) return "a . or .. segment";
   return null;
 }

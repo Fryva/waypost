@@ -10,7 +10,7 @@ created: 2026-12-21
 updated: 2026-12-21
 external_refs: {}
 tags: []
-code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs (planned)", "tests/scope-rule.test.mjs (planned)", "tests/scope-oracle.test.mjs (planned)", "tests/scope-history.test.mjs (planned)", "tests/helpers/scope-repo.mjs (planned)", "tests/helpers/closure-lint.mjs"]
+code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs (planned)", "tests/scope-oracle.test.mjs (planned)", "tests/scope-history.test.mjs (planned)", "tests/helpers/scope-repo.mjs (planned)", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs"]
 specs: []
 started_at: "2026-12-21T22:59:29.268Z"
 closed_at: null
@@ -43,8 +43,8 @@ workflow and the signing recipes as code, with a test per invariant".
 
 ## Decomposition
 
-- [ ] `text.mjs` and `fold.mjs`, with the closure lint from the first file.
-- [ ] `frontmatter.mjs` and `reader.mjs`: the scalar step with the
+- [x] `text.mjs` and `fold.mjs`, with the closure lint from the first file.
+- [x] `frontmatter.mjs` and `reader.mjs`: the scalar step with the
       bracket-aware cut, the strict reader, tightening or crossing.
 - [ ] `zones.mjs` and `rule.mjs`, on in-memory histories.
 - [ ] The oracle, with deliberately broken rules it must catch.
@@ -136,6 +136,11 @@ story.
   and 24 while passing on 25: run them on 22 or 24. The "waypost who names
   who holds a path…" story edits the first too, so that step waits for its
   commit or goes through a worktree.
+- The strict reader also fails on three shapes the ADR's list (§2) does
+  not name, each a way for `protect` to vanish or change in silence: bytes
+  that are not UTF-8 in the frontmatter, a CR, U+2028 or U+2029 inside a
+  line of it, and an empty frontmatter before another `---`. Add them to
+  that list at the ADR's next edit.
 - Never commit an `adr/*.md` fixture that holds `protect`: it is a live
   candidate in this repository. Tests build theirs in a temporary one.
 

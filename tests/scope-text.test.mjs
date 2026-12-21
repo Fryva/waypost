@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { escapeBytes, escapeText, isSingleLine } from "../scripts/audit/text.mjs";
 import { fold, foldPath, isUnder, prefixProblem } from "../scripts/audit/fold.mjs";
+import { randomFrom } from "./helpers/random.mjs";
 
 const CODE_POINTS = 0x110000;
 const isSurrogate = (cp) => cp >= 0xd800 && cp <= 0xdfff;
@@ -75,8 +76,7 @@ test("the fold is idempotent and neither makes nor removes a slash", () => {
     assert.equal(slashes(once), slashes(s), escapeText(s));
   };
   for (let cp = 0; cp < CODE_POINTS; cp++) if (!isSurrogate(cp)) check(String.fromCodePoint(cp));
-  let seed = 26;
-  const next = (n) => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return (seed >>> 8) % n; };
+  const next = randomFrom(26);
   // Blocks where case, composition or an ignored code point is at work.
   const blocks = [0x40, 0xc0, 0x130, 0x1f0, 0x300, 0x340, 0x390, 0x3c0, 0x10a0, 0x10c0, 0x1c90, 0x1e90, 0x1f80, 0x1fb0, 0x2000, 0x2d00, 0xac00, 0xfb00];
   for (let i = 0; i < 20000; i++) {
