@@ -54,10 +54,10 @@ rule-compliance work, which waits for this ADR.
 
 | Story | Status | Description |
 |-------|--------|-------------|
-<!-- Rows: | `story-slug` | planned | … | — one per story, in the ADR's
-open question 1 order: first the rule, the closure, `commit` and
-`scope check`, then the audit workflow and signing recipes (R1–R6,
-S1–S12), drafted when the invariants pass a critic; then the recovery
+| `story-the-scope-rule-its-closure-waypost-commit-and-scope-check` | planned | the rule in the audit closure, `commit`, `merge`, `scope check`, `doctor`, `story scope add` |
+| `story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant` | planned | `scope-audit.yml` (R1–R6), `pin.mjs`, the review, the signing recipes (S1–S12), the live runbook |
+
+<!-- Still to draft, in the ADR's open question 1 order: the recovery
 ADR's live run on a throwaway repository and, if it is accepted, its
 implementation in the recipes of the `W` this repository adopts, since
 recovery code reaches a frozen repository only through that pin; the hook is its own
