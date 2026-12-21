@@ -8,7 +8,7 @@ created: 2026-12-01
 updated: 2026-12-11
 external_refs: {}
 tags: []
-code_refs: []
+code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs (planned)", "tests/scope-rule.test.mjs (planned)", "tests/scope-oracle.test.mjs (planned)", "tests/scope-history.test.mjs (planned)", "tests/helpers/scope-repo.mjs (planned)", "tests/helpers/closure-lint.mjs", "scripts/doctor-scope.mjs (planned)", "scripts/story-scope.mjs (planned)", "scripts/doctor.mjs", "scripts/story-section.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "tests/doctor-scope.test.mjs (planned)", "tests/story-scope.test.mjs (planned)", "scripts/scope.mjs (planned)", "scripts/scope-local.mjs (planned)", "scripts/commit-scope.mjs (planned)", "scripts/commit.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "tests/scope-cli.test.mjs (planned)", "tests/scope-commit.test.mjs (planned)", "tests/scope-merge.test.mjs (planned)"]
 review_status: pending
 reviewed_at: null
 ---
@@ -54,7 +54,9 @@ rule-compliance work, which waits for this ADR.
 
 | Story | Status | Description |
 |-------|--------|-------------|
-| `story-the-scope-rule-its-closure-waypost-commit-and-scope-check` | planned | the rule in the audit closure, `commit`, `merge`, `scope check`, `doctor`, `story scope add` |
+| `story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories` | in-progress | the rule, the fold, the reader, the trailer parser and the plumbing in `scripts/audit/`, and the oracle |
+| `story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one` | planned | `doctor`'s zone and scope checks, `story scope add` |
+| `story-the-scope-rule-its-closure-waypost-commit-and-scope-check` | planned | `commit`, `merge`, `scope check`, `scope audit` |
 | `story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant` | planned | `scope-audit.yml` (R1–R6), `pin.mjs`, the review, the signing recipes (S1–S12), the live runbook |
 
 <!-- Still to draft, in the ADR's open question 1 order: the recovery

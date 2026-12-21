@@ -1,0 +1,156 @@
+---
+type: story
+id: "story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories"
+epic: "WP-26"
+title: "The scope rule in its audit closure, checked by an oracle over random histories"
+status: in-progress
+priority: p2
+assignee: "Ivan Morozov"
+created: 2026-12-21
+updated: 2026-12-21
+external_refs: {}
+tags: []
+code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs (planned)", "tests/scope-rule.test.mjs (planned)", "tests/scope-oracle.test.mjs (planned)", "tests/scope-history.test.mjs (planned)", "tests/helpers/scope-repo.mjs (planned)", "tests/helpers/closure-lint.mjs"]
+specs: []
+started_at: "2026-12-21T22:59:29.268Z"
+closed_at: null
+plan_updated_at: "2026-12-21T22:59:29.268Z"
+---
+
+# The scope rule in its audit closure, checked by an oracle over random histories
+
+| Field | Value |
+|---|---|
+| **Epic** | [WP-26](../epic.md) |
+| **Status** | in-progress |
+| **Priority** | p2 |
+| **Assignee** | Ivan Morozov |
+
+---
+
+## Description
+
+The scope rule as one function in the audit closure `scripts/audit/`,
+with everything it reads by: the fold, the strict reader of `protect`,
+the candidates and zones of a revision, the isolated trailer parser and
+the git plumbing (scope ADR §2, §3 and the parser of §4). An oracle — a
+brute-force reference stated as intent — judges random small histories
+beside it before any command uses the rule.
+
+No command changes here. "Doctor checks zones and story scopes, and waypost story scope add writes one" and "waypost commit, merge and scope check refuse on the scope rule"
+build on it; signatures, `pin.mjs` and the review belong to "The audit
+workflow and the signing recipes as code, with a test per invariant".
+
+## Decomposition
+
+- [ ] `text.mjs` and `fold.mjs`, with the closure lint from the first file.
+- [ ] `frontmatter.mjs` and `reader.mjs`: the scalar step with the
+      bracket-aware cut, the strict reader, tightening or crossing.
+- [ ] `zones.mjs` and `rule.mjs`, on in-memory histories.
+- [ ] The oracle, with deliberately broken rules it must catch.
+- [ ] `git.mjs`, `trailers.mjs` and `history.mjs`: the same histories
+      through real git.
+- [ ] `scripts/lib-frontmatter.mjs` imports the scalar step; the test that
+      no copy of the rule exists outside the closure.
+
+## Implementation Plan
+
+Contracts: the scope ADR's §2, §3 ("The rule", "The freshness check", "the
+audit closure") and §4 ("One trailer parser", "The single-line set",
+"Escaping of diff lines"). Imports run one way, and nothing here imports
+from outside `scripts/audit/`:
+
+| `scripts/audit/` | Holds | Imports |
+|---|---|---|
+| `text.mjs` | the single-line set, the escaper | - |
+| `fold.mjs` | the fold, a path's text, the prefix match and shape | text |
+| `frontmatter.mjs` | the scalar step with the bracket-aware cut, the frontmatter region | - |
+| `reader.mjs` | the strict reader, tightening or crossing | text, fold, frontmatter |
+| `zones.mjs` | candidates, zones, the audit's own zone, exempt paths, stories | fold, reader |
+| `rule.mjs` | the rule over a history object, with a seam for signatures | zones, reader, fold |
+| `git.mjs` | the one `child_process` module | - |
+| `trailers.mjs` | the isolated parser in batches, the forms of the scope trailers | git |
+| `history.mjs` | the history object read from git | git, trailers |
+
+`rule.mjs` never imports git: the oracle judges thousands of in-memory
+histories, and a sample of about 100-150 goes through real git (about
+0.15 s each). A path is carried as its bytes, one character per byte.
+
+Steps, one commit each:
+
+1. `text.mjs`, `fold.mjs`; `tests/scope-text.test.mjs`,
+   `tests/scope-closure.test.mjs` with the lint in
+   `tests/helpers/closure-lint.mjs`.
+2. `frontmatter.mjs`, `reader.mjs`; `tests/scope-reader.test.mjs`.
+3. `zones.mjs`, `rule.mjs`; `tests/scope-rule.test.mjs`, the ADR's named
+   cases on in-memory histories.
+4. `tests/scope-oracle.test.mjs`: the brute-force reference, fixed seeds,
+   broken rules it must catch, a floor on histories that pass.
+5. `git.mjs`, `trailers.mjs`, `history.mjs`; `tests/helpers/scope-repo.mjs`,
+   `tests/scope-history.test.mjs`: Plumbing, byte paths, the parser's
+   isolation, Scale, the oracle's histories through git.
+6. `scripts/lib-frontmatter.mjs` imports the scalar step; the three purity
+   allowlists and the test against a second copy.
+
+A module stays under 16 KB, 24 KB at most (the source-size rule of WP-21).
+
+## Acceptance Criteria
+
+Each names items of the ADR's Acceptance, which stays the contract. What
+needs a signature or the rendered review belongs to the audit workflow's
+story.
+
+- [ ] **Reader** (both items), **Fold**, **Classification** and **Parser**
+      hold.
+- [ ] **Rule (i)**, **Rule against merges**, **Fences**, **After a fence
+      commit**, **Decisions over several candidates**, **Fence commits and
+      (i)**, **Signers `C(q)`**, **Decisions whole** and **Plumbing** hold,
+      on the forms of the trailers alone.
+- [ ] **Approvals** hold except where a signature or `--repository`
+      decides, and the freshness check agrees with the step-by-step check
+      on random histories.
+- [ ] The rule's half of **Zones**, **Story**, **Trailer keys**, **The
+      audit's own zone** and **Scale** holds.
+- [ ] **Invariant oracle**: no random history passes the rule against the
+      brute-force reference, and each deliberately broken rule is caught.
+- [ ] The closure lint passes on every file of `scripts/audit/` and fails
+      on each seeded violation; a test fails on a second copy of the rule.
+- [ ] `npm test` passes on Node 20, 22 and 24.
+- [ ] A critic pass on the code.
+
+## Final Summary
+
+<!-- Written at the done gate (waypost story close): what changed, why,
+     tests executed, risks and follow-ups. -->
+
+## Technical Notes
+
+- The CLI will import `rule.mjs`, never the entry `scope-audit.mjs`: with
+  `import.meta` forbidden the entry has no main guard, so importing it
+  would run it.
+- No JSON import attributes in what the CLI imports: `engines` is
+  `>=20`, and Node 20.9 reads them as a syntax error.
+- The last step touches three purity allowlists
+  (`tests/lib-frontmatter.test.mjs`, `tests/lib-node-index.test.mjs`,
+  `tests/lib-vault-facts.test.mjs`). The planner saw them fail on Node 22
+  and 24 while passing on 25: run them on 22 or 24. The "waypost who names
+  who holds a path…" story edits the first too, so that step waits for its
+  commit or goes through a worktree.
+- Never commit an `adr/*.md` fixture that holds `protect`: it is a live
+  candidate in this repository. Tests build theirs in a temporary one.
+
+## Dependencies
+
+- [A story's scope and protected zones: a reminder at every entry, a
+  refusal at commit](../../../adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md) (ADR, proposed). It stays
+  `proposed` until this epic's stories are done, so this story names no
+  spec.
+- Nothing blocks it.
+
+## Attachments
+
+- None.
+
+---
+
+*Last updated: 2026-12-21*

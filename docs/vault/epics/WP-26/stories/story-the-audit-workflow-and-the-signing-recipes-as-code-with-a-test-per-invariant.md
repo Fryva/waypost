@@ -120,7 +120,7 @@ From critic pass 96, which found no blocker and left these to the code:
 
 ## Dependencies
 
-- Blocked by "The scope rule, its closure, waypost commit and scope check".
+- Blocked by "waypost commit, merge and scope check refuse on the scope rule".
 - The hold forms, the merge form and adoption's window wait for the ADR's
   open question 2, answered by the owner, as administrator, on a throwaway
   GitHub repository. Everything else can be written before that.

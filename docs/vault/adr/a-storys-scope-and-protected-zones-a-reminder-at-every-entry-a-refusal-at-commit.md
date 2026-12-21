@@ -12,7 +12,7 @@ superseded_by: null
 review_status: pending
 reviewed_at: null
 drafted_by: {"harness":"claude","provider":null,"date":"2026-11-07"}
-code_refs: ["scripts/commit.mjs", "package.json", "scripts/doctor.mjs", "scripts/lib-frontmatter.mjs", "scripts/lib.mjs", "scripts/story-section.mjs", "scripts/team-integration.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "agents/reviewer.md", "docs/cli-reference.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/waypost/allowed_signers (planned)", "scripts/scope.mjs (planned)", "scripts/lib-controls.mjs (planned)", "scripts/hooks.mjs (planned)", "tests/scope.test.mjs (planned)", ".github/workflows/scope-audit.yml (planned)", ".github/waypost/pin (planned)", ".github/waypost/pin.mjs (planned)", "scripts/audit (planned)"]
+code_refs: ["scripts/commit.mjs", "package.json", "scripts/doctor.mjs", "scripts/lib-frontmatter.mjs", "scripts/lib.mjs", "scripts/story-section.mjs", "scripts/team-integration.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "agents/reviewer.md", "docs/cli-reference.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/waypost/allowed_signers (planned)", "scripts/scope.mjs (planned)", "scripts/lib-controls.mjs (planned)", "scripts/hooks.mjs (planned)", "tests/scope-rule.test.mjs (planned)", ".github/workflows/scope-audit.yml (planned)", ".github/waypost/pin (planned)", ".github/waypost/pin.mjs (planned)", "scripts/audit (planned)"]
 related: "ADR-0001 (harness-agnostic core), ADR-0006 (commit protocol; amended here), ADR-0007 (presence and leases), ADR-0008 (token budget), ADR-0009 (artifact integrity), ADR-0010 (coordination follows the repository), ADR-0011 (guards), solo-entry ADR (task trailer), rule-compliance ADR (proposed; shared hook host), scope audit recovery ADR (proposed; break-glass and re-adoption, split out at revision 51)"
 protect: [{"paths": ["scripts/audit"], "allow": [], "why": "the code the CI audit runs changes only with the owner's approval"}]
 guards: []
@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised ninety-five times (2026-11-07 … 2026-12-22) after fresh-context critic passes |
+| **Status** | proposed — revised ninety-six times (2026-11-07 … 2026-12-22) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -837,13 +837,21 @@ zones of `B`.
     import specifier matches `^\.{1,2}/[A-Za-z0-9._@+/-]+\.(mjs|json)$`
     and resolves inside `scripts/audit/` by `new URL`, or is `node:` plus
     a name from a fixed list (`fs`, `path`, `crypto`, `os`, `url`,
-    `child_process` — the last in one module only), JSON only through
-    import attributes; no `%` or `\` in a specifier; no dynamic
+    `buffer`, `child_process` — the last in one module only), JSON only
+    through import attributes, and only in a module the CLI does not
+    import (Node 20.9, which `engines` admits, reads them as a syntax
+    error); no `%` or `\` in a specifier; no dynamic
     `import()`, `require`, `createRequire`, `process.getBuiltinModule`,
     `module.register`, `Worker`, `vm`, `inspector`, `eval`, `new Function`,
     `.constructor`, `globalThis`, `Reflect`, `process.binding`,
     `process.dlopen`, `\u` escapes in identifiers or `import.meta`; git is
-    spawned with `-c` pairs and an environment built from constants only.
+    spawned with `-c` pairs and an environment built from constants and,
+    passed through by name from one fixed list, `PATH`, `HOME`,
+    `XDG_CONFIG_HOME`, `USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`,
+    `SystemRoot`, `TMPDIR`, `TEMP`, `TMP`, `GIT_CONFIG_NOSYSTEM` and
+    `GIT_CONFIG_GLOBAL` — on the runner the constants above; locally,
+    without them git would not see the user's `safe.directory` and would
+    refuse a repository on a shared folder.
     The inventory lists, per file, its builtins, spawns, environment reads
     and git keys and values, and its diff against the old closure's;
   - **the zone over `scripts/audit` in Waypost's own repository** (this
@@ -1059,7 +1067,11 @@ zones of `B`.
   `Waypost-Story`. `waypost log` keeps `git log`, with `--no-show-signature`.
 - **With zones**, `waypost commit` parses the **assembled** message with that
   parser and refuses it unless its `Waypost-*` trailers are exactly the ones
-  Waypost composed. Every value Waypost writes is reduced to one line first.
+  Waypost composed. It also refuses an author's line that, after any
+  leading spaces and TABs, begins with `Waypost-Scope-` in any case, a
+  name and a `:`, wherever it stands: the parser does not see one in a
+  paragraph it does not read as trailers, and a later rewrap could make
+  it one. Every value Waypost writes is reduced to one line first.
   `composeMessage` appends its block to the author's last paragraph only if
   that parser already reads that paragraph as trailers; otherwise it starts a
   new paragraph.
@@ -2845,7 +2857,7 @@ zones of `B`.
 | Repositories without zones | When neither the base nor the commit holds a candidate or `.github/waypost/pin`, `waypost commit` and `waypost merge` behave as today: no story from the claim, no trailer refusal, no evaluation. The cost is finding that out: computing the bases and one cached `ls-tree` per base tree. `doctor`'s existing collision check is unchanged; the fold is used only by the zone checks. A candidate blob missing locally (a partial clone offline) is a warning; CI decides |
 | Local base | For an evaluated commit `c`: the remote default refs are, for every remote, each existing `refs/remotes/<r>/<n>` with `<n>` the target of `refs/remotes/<r>/HEAD`, `main` or `master`. The bases are the maximal ones (`git merge-base --independent`) among `merge-base --all c R`. Zones are the union of the zones of every base. The rule passes if it passes against any base under those zones. Without such a ref or base (no remote, a shallow clone), `b = c^1` with the zones of `c^1`. A refusal names the base |
 | Local verdict | `waypost commit` refuses every zone path in `diff(c^1, c)` without a basis in `c`; zone paths without a basis that `c` does not touch are printed as warnings. CI judges the whole range |
-| `waypost commit` with zones | As today, staging happens in the scratch copy of the index. The rule runs on the tree the commit will have, by mode: with `-- <paths>` (`git commit --only`), a temporary index from `read-tree HEAD` plus `update-index --add --remove -- <paths>` from the working tree, as `--only` itself takes them — others' staged paths are not judged; in every other mode (a bare commit, `--all`, `--tracked`, a merge, a cherry-pick, revert or rebase in progress), `write-tree` of the index that will be committed, others' staged paths included; an index with unmerged entries is left to git's own refusal. It uses the pending trailers and `MERGE_HEAD` (through `git rev-parse --git-path`). A refusal exits 4 before `git commit`, leaving the real index as it was. Then the usual `git commit` — every hook, `commit.gpgSign`, merge state and reflog behave as in git; the team gate wraps it as today. Afterwards the commit git reports — the abbreviated id in its summary line, matched as `[<label>`, then any text without `]` (git translates ` (root-commit)`, in zh_CN as `（根提交）` with no ASCII space), then ` <hex>]`, with `<label>` the branch name from `symbolic-ref -q HEAD` read before the commit, `refs/heads/` stripped (never `--short` or `--abbrev-ref`, which print `heads/main` beside a tag `main`), or on a detached `HEAD` any text without `]` (git translates `detached HEAD`), and resolved with `rev-parse --verify <hex>^{commit}`; a summary that does not match exits 4 — must have the expected first parent; its tree and parsed `Waypost-*` trailers are compared with what was evaluated, and `HEAD` with that id: if `HEAD` does not contain it (a post-commit hook amended it) and the expected parent is an ancestor of `HEAD`, the rule runs on `<expected parent>..HEAD`; if the expected parent is not an ancestor (the branch was switched under it), exit 4 naming both ids; if `HEAD` contains it, a commit on top is someone else's and left alone. If anything differs, the rule runs again, and a refusal then exits 4 with the commit's id and leaves the commit in place (locally nothing is trusted; CI refuses it). `--dry-run` evaluates and prints. The refusal names the ADR, its quoted `why`, its `allow` (or "the audit's own zone"), the commits without a basis, the base, and the ways out: restore `p` to the base's content, rebase the commits away, or ask the owner to approve — for a fence crossing, a signed fence commit instead |
+| `waypost commit` with zones | As today, staging happens in the scratch copy of the index. The rule runs on the tree the commit will have, by mode: with `-- <paths>` (`git commit --only`), a temporary index from `read-tree HEAD` plus `update-index --add --remove --replace -- <paths>` from the working tree, as `--only` itself takes them — others' staged paths are not judged; in every other mode (a bare commit, `--all`, `--tracked`, a merge, a cherry-pick, revert or rebase in progress), `write-tree` of the index that will be committed, others' staged paths included; an index with unmerged entries is left to git's own refusal. It uses the pending trailers and `MERGE_HEAD` (through `git rev-parse --git-path`). A refusal exits 4 before `git commit`, leaving the real index as it was. Then the usual `git commit` — every hook, `commit.gpgSign`, merge state and reflog behave as in git; the team gate wraps it as today. Afterwards the commit git reports — the abbreviated id in its summary line, matched as `[<label>`, then any text without `]` (git translates ` (root-commit)`, in zh_CN as `（根提交）` with no ASCII space), then ` <hex>]`, with `<label>` the branch name from `symbolic-ref -q HEAD` read before the commit, `refs/heads/` stripped (never `--short` or `--abbrev-ref`, which print `heads/main` beside a tag `main`), or on a detached `HEAD` any text without `]` (git translates `detached HEAD`), and resolved with `rev-parse --verify <hex>^{commit}`; a summary that does not match exits 4 — must have the expected first parent; its tree and parsed `Waypost-*` trailers are compared with what was evaluated, and `HEAD` with that id: if `HEAD` does not contain it (a post-commit hook amended it) and the expected parent is an ancestor of `HEAD`, the rule runs on `<expected parent>..HEAD`; if the expected parent is not an ancestor (the branch was switched under it), exit 4 naming both ids; if `HEAD` contains it, a commit on top is someone else's and left alone. If anything differs, the rule runs again, and a refusal then exits 4 with the commit's id and leaves the commit in place (locally nothing is trusted; CI refuses it). `--dry-run` evaluates and prints. The refusal names the ADR, its quoted `why`, its `allow` (or "the audit's own zone"), the commits without a basis, the base, and the ways out: restore `p` to the base's content, rebase the commits away, or ask the owner to approve — for a fence crossing, a signed fence commit instead |
 | `waypost merge` with zones | `git merge --no-commit` brings the merged artifacts onto disk first; then as `waypost commit`. A refusal leaves the merge in progress, names the zone paths and the ways out — `git -C "$(git rev-parse --show-toplevel)" --literal-pathspecs restore --source=<full id of b> --staged --worktree --pathspec-from-file="$(git rev-parse --path-format=absolute --git-path waypost/restore-paths-<full id of b>)" --pathspec-file-nul`, with that file of NUL-separated zone paths, relative to the top level, written by Waypost at that same `--git-path` (per worktree, so not ADR-0010's common coordination directory) and named by the base so an older refusal's command never restores newer paths to an older base, `-C` and the absolute file path so it restores the same paths from any subdirectory (pathspecs are read relative to the cwd), and `--literal-pathspecs` so `src/auth/x*` or `src/app/[id]/page.tsx` restores only itself, never a sibling's uncommitted work (which also removes a path the merged branch added, and drops this side's own change of `p` too — the refusal says so) then `waypost commit`, or ask the owner (for a fence commit's paths: commit the merge with plain git, then the owner re-signs it with an empty fence commit) — and never suggests `git merge --abort`, which also unstages and resets what other sessions staged (`scripts/commit.mjs`). Forwards `--story` and `--task` |
 | `waypost scope check [--story <s>] <path…>` | Before editing: per path `ok`, `allowed`, `outside (story scope)`, `protected (ADR id, why)` for a zone path, `protected (the audit's own zone)` for a path in it, `protected (candidate, ADR id)` for a candidate whose change would be a fence crossing. Exit 0 all ok/allowed, 3 some outside and none protected, 4 some protected, 2 usage error |
 | `waypost scope audit --range <b>..<h> [--keys <file> --repository <id>]` | The rule as the required check runs it. Exit 4 on a missing basis, an unmet crossing or pin, or a candidate unreadable in `h`; 2 on an unknown range, a base that is not an ancestor of the head, missing keys in CI, or `--keys` without a `--repository` of §3's form. An ordinary command for the agent and anyone; CI runs the closure's `scope-audit.mjs`, which always requires `--keys` and `--repository` |
@@ -3379,7 +3391,7 @@ revisions.
    that ADR's to decide before either is accepted.
 ## Acceptance
 
-Automated, in `tests/scope.test.mjs`, each with its expected outcome
+Automated, in `tests/scope-*.test.mjs`, each with its expected outcome
 (items marked "on Windows" are skipped elsewhere and run on the Windows VM
 from the live runbook, since CI runs only `ubuntu-latest`):
 
@@ -6312,9 +6324,18 @@ runbook.
   words, the commands by `--file`, since `git -C` dies on an extension
   it does not know (reproduced); the same form for CI; every fresh
   signature judged before a push; positive vectors of the form.
-- A ninety-sixth critic pass on these changes, and then on the
-  implementation story's code and its runbook results, is due before
-  acceptance.
+- Pass ninety-six (revision 95): *accept*, no blockers. Its five findings
+  are left to the code, as acceptance criteria of the story "The audit
+  workflow and the signing recipes as code, with a test per invariant".
+- Planning the first story (2026-12-22) found four passages the code could
+  not follow as written, corrected in revision 96 with no decision
+  changed: `update-index` without `--replace` fails when a directory
+  became a file (reproduced); a `Waypost-Scope-Approval` line in an
+  indented paragraph passed the check its own test wanted it to fail
+  (reproduced); `isUtf8` is exported by `node:buffer`, which the closure's
+  list lacked; git without `HOME` does not see `safe.directory`.
+- Critic passes on the implementation stories' code and on the runbook
+  results are due before acceptance.
 
 ---
 
