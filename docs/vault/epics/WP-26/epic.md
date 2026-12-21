@@ -193,4 +193,4 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 
 ---
 
-*Last updated: 2026-12-13*
+*Last updated: 2026-12-22*

@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised ninety-four times (2026-11-07 … 2026-12-13) after fresh-context critic passes |
+| **Status** | proposed — revised ninety-five times (2026-11-07 … 2026-12-22) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -883,7 +883,9 @@ zones of `B`.
   - signatures are judged by S8's rule for owner content, in CI's own
     repository rather than a copy of the run's: the
     commit's one signature header for the object format, SSH-armoured,
-    and the exit code of `git -c gpg.format=ssh -c
+    no NUL in the headers, the commit in git's own form by the same
+    byte comparison (S8), any other form no signature, a failure of
+    the comparison itself exit 2, and the exit code of `git -c gpg.format=ssh -c
     gpg.openpgp.program=<absent> -c gpg.x509.program=<absent> -c
     gpg.ssh.allowedSignersFile=<keys> -c gpg.ssh.program=ssh-keygen
     verify-commit`; git picks the program by the signature's armour, not
@@ -1535,14 +1537,14 @@ zones of `B`.
     last, as `git config --file <git-dir>/config --list --null` prints
     it, read and judged before setup's first write to the clone's
     config, and where a repository already stands, before `git init`
-    touches it: first a `core.repositoryformatversion` other than 0 or
-    an `extensions.objectformat`, `extensions.compatobjectformat` or
+    touches it: first an `extensions.objectformat`, then an
     `extensions.refstorage`, a clone of another format, refused in fixed
     words and never with an `--unset-all`, which would hide every ref
-    the clone holds — for reftable, `git -C <it> refs migrate
-    --ref-format=files` (git 2.46 or later) and then Again; for another
-    object format, New in a fresh directory, since no release record
-    can live there and a fetch between formats fails; in Moved, naming
+    the clone holds — for another object format, New in a fresh
+    directory, since no release record can live there and a fetch
+    between formats fails; for reftable, `git -C <it> refs migrate
+    --ref-format=files` (git 2.46 or later) and then setup the same way
+    again; in Moved, naming
     the new clone, not the source — then any key twice, and
     every key outside a fixed list, a refusal — the ones `git init
     --bare --template= --object-format=sha1 --ref-format=files` writes
@@ -1550,9 +1552,14 @@ zones of `B`.
     `core.bare`, `core.ignorecase`, `core.precomposeunicode`,
     `core.symlinks`) and setup's own (`remote.origin.url`, `gc.auto`,
     `maintenance.auto`) — the refusal naming the key through `tr`, as
-    Again's diff is shown, `git -C <clone> config --unset-all`, and
+    Again's diff is shown, `git config --file <git-dir>/config
+    --unset-all`, which works where `git -C <clone>` dies on an
+    extension that git does not know, and
     that a key git itself wrote means the recipe's list is behind that
-    git, in
+    git, and last a `core.repositoryformatversion` other than 0, which
+    git writes with an extension or a partial fetch and leaves behind,
+    a refusal naming `git config --file <git-dir>/config
+    core.repositoryformatversion 0`, safe once no extension is left, in
     New, Moved and Again alike, never a `[y/N]`, any other
     `extensions.` key among them; so are, in words naming the file to
     remove, an existing
@@ -1999,7 +2006,12 @@ zones of `B`.
     `commit-tree <t> -p <h> -S` with the fixed subject `waypost: owner
     approval of <h>` or `waypost: signed fence commit on <h>` and the
     trailers `Waypost-Scope-Approval: <h>` or `Waypost-Scope-Fence: <h>`,
-    `Waypost-Scope-Base: <b>` and `Waypost-Scope-Repository: <id>`,
+    `Waypost-Scope-Base: <b>` and `Waypost-Scope-Repository: <id>` —
+    every commit any form signs, S9's among them, judged at once by the
+    rule below under the one line of the key this run signed with, and
+    anything but a verifying signature a refusal before any push, naming
+    the identity in the recipe's own file, since git 2.45 and later sign
+    before they re-encode a name not in UTF-8 —
     `<id>` the repository's numeric id the release record holds (S8),
     which each signature, like every form that reads the rulesets (S6),
     reads again through `gh api repos/<origin> --jq .id`; a difference
@@ -2142,16 +2154,21 @@ zones of `B`.
     commit is in git's own form: its bytes equal, by `cmp`, the payload
     split out with that header put back as git puts it — the header's
     name, SP and the first line, every further line after exactly one
-    SP, every line ending in LF alone, as the last header before the
-    first blank line — any other form a none, since git parses a
+    SP, every line ending in LF alone, a CR in the header another
+    form too, looked for by itself since the comparison would keep it,
+    as the last header before the
+    first blank line — `cmp` 0 that form, 1 any other form and a none,
+    and any other exit, or any step of the split or the rebuilding that
+    fails, a refusal, never a none — since git parses a
     signature before `tree`, after a TAB continuation or around a NUL
     otherwise than a split would, and a parent seen by the recipe but
     not by git would rest on it; then by the exit code of `git -c
     gpg.format=ssh -c gpg.openpgp.program=<absent> -c
     gpg.x509.program=<absent> -c gpg.ssh.allowedSignersFile=<file>
     verify-commit` (git 2.34 and OpenSSH 8.2 or later; for a new clone's
-    reading of old keys, an `ssh-keygen` that passes setup's proof of
-    `print-pubkey` on its fixed vectors, S6), its exit 0 a verifying
+    reading of old keys and for every reading where none permits, an
+    `ssh-keygen` that passes the proof of `print-pubkey`, S6 and below,
+    so 8.7 or later), its exit 0 a verifying
     signature, 1 none and any other a refusal in both recipes, the
     call run with `-c gpg.ssh.program=<k>` in a bare repository of the
     run's own — `git init --bare --template= --object-format=sha1`,
@@ -2166,20 +2183,23 @@ zones of `B`.
     `GIT_CONFIG_GLOBAL` naming an empty file of the run, so neither the
     clone's configuration nor the recipe's own file nor a template
     reaches them and the list of `-c` alone sets the call, and the
-    control below is the same call in the same repository — and,
+    control below is the same judgment in the same repository — and,
     since git exits 1 too when `<k>` is missing, broken or exits 0
-    silently, or fails for one type alone, before every reading where
+    silently, or fails for one type alone, and a broken tool of the
+    form's own could read as another form, before every reading where
     none permits — `hold scan`, `hold release`, `hold abandon` and the
-    merge form's check for the audit removed whole — the same call,
-    with the same `<k>`, over a fixed signed commit S1's copy carries
+    merge form's check for the audit removed whole — the whole
+    judgment, by the same code and with the same `<k>`: the split, the
+    rebuilding, `cmp`, the copy and `verify-commit`, over a fixed signed commit S1's copy carries
     for each type of the closed list that the keys read hold (the `sk-`
     ones signed once with a security key, as the proof's vectors are)
     and over its forgery, the same signature header over a changed
-    message, each written the same way into that repository and read
-    under that vector's own allowed-signers line, must give 0 and 1, a
+    message, each read under that vector's own allowed-signers line,
+    must both be in git's own form and give 0 and 1, a
     1 on the vector read once more, and setup's proof of `print-pubkey`
-    on its fixed vectors run with the same `<k>` — exactly the key's
-    line on a vector, nothing and exit 255 on another message — else
+    run with the same `<k>` over the fixed vectors of those types alone
+    and of their certificates — exactly the vector's line on a vector,
+    a 255 there read once more, nothing and exit 255 on another message — else
     the form cannot answer, naming OpenSSH 8.7 or later where the proof
     failed, and the hold stays active; in those readings an exit 1 on a commit with one
     SSH `gpgsig` header and a recipe subject is read once more, as
@@ -2195,9 +2215,7 @@ zones of `B`.
     reads it, stays a none, since an agent can push bad signatures, so
     two failures of `verify-commit` and two of `check-novalidate` on
     one valid commit between two passing controls still read as none,
-    a residual the runbook's reading under Defender bounds, as does a
-    commit not in git's own form failing twice, which is read as none
-    without `check-novalidate`; and the
+    a residual the runbook's reading under Defender bounds; and the
     control runs again after the last reading and before the answer or
     the words that permit anything are printed or any record written,
     else no answer —
@@ -3338,8 +3356,7 @@ revisions.
    counts against a private repository's quota, and that GitHub's
    receive-side fsck keeps out objects a `fetch.fsckObjects` would then
    refuse, a commit with its `gpgsig` header before `tree` among them,
-   though the recipe's "no answer" rests on its own header order
-   check, not on it; that a `git fetch --depth=1` by a full commit
+   though the recipe rests on its own form check (S8), not on it; that a `git fetch --depth=1` by a full commit
    id of Waypost's repository succeeds from a runner, and whether
    `Fryva/waypost` stays public (otherwise anonymous fetches from other
    projects fail, and Waypost's own audit needs a token bound to that
@@ -3660,7 +3677,11 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   accepted, and an SSH `gpgsig` beside a PGP `gpgsig-sha256`, or two
   signature headers in either format — refused, by CI, the recipe's
   clone being SHA-1 alone; a reftable clone — refused in its fixed
-  words, `refs migrate --ref-format=files` and Again named, a SHA-256
+  words, `refs migrate --ref-format=files` and the same way again
+  named, a clone left at `core.repositoryformatversion` 1 with no
+  extension, as a partial fetch leaves it — refused, setting it to 0
+  named, and accepted after it; an extension git does not know —
+  refused, the `--file` command named and working, a SHA-256
   one — refused, New in a fresh directory named, in Moved the new
   clone named, never `--unset-all`; `release` with the audit's ruleset disabled — refused; S9
   content as an adoption window's first merge — refused for want of
@@ -3748,7 +3769,14 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   agent's CA and approved as an agent's head — a none, the forms
   answering; an owner's content with its `gpgsig` header moved before
   `tree`, after a TAB continuation or with a NUL in its armour — a
-  none; a signature between `tree` and `parent` — not owner content;
+  none; a signature between `tree` and `parent` — not owner content,
+  by the recipe and by CI alike, as with every form above; a CR LF
+  armour — a none, never a refusal an agent could push; an owner's commit with an `encoding` header, an
+  empty message, a CR LF message, one not in UTF-8 or a name outside
+  ASCII — in git's own form and verifying; `cmp` missing or exiting 2,
+  or the rebuilding failing, before or during the readings — the form
+  not answering, never a none; an identity not in UTF-8 in the
+  recipe's own file — the fresh signature refused before any push;
   a `<k>` from OpenSSH 8.6 with an agent's commit signed by its own
   key — the control refusing, OpenSSH 8.7 named, never a lasting no
   answer; `check-novalidate` printing two lines or exiting 2 — no
@@ -6271,10 +6299,23 @@ runbook.
   judged signature, no NUL; the snapshot judged before the first
   config write and before `init` in a standing repository; vectors,
   item 12 and the runbook.
-- A ninety-fifth critic pass on these changes, and then on the
+- Pass ninety-five (revision 94): a narrow blocker — the form check ran
+  before `verify-commit` but outside the control, so a missing or
+  failing `cmp` read an owner's binding chain as none between two
+  passing controls (reproduced); the control's proof over every type
+  contradicted the vector of a `<k>` broken for a type no key holds; a
+  format version 1 without the three keys, as a partial fetch leaves
+  it, had no words and no way out; §3's rule for CI lacked git's own
+  form. Folded in: the control over the whole judgment, `cmp`'s exits
+  named; the proof on the types the keys read hold; the format judged
+  by the object and ref format keys, the version last with its own
+  words, the commands by `--file`, since `git -C` dies on an extension
+  it does not know (reproduced); the same form for CI; every fresh
+  signature judged before a push; positive vectors of the form.
+- A ninety-sixth critic pass on these changes, and then on the
   implementation story's code and its runbook results, is due before
   acceptance.
 
 ---
 
-*Last updated: 2026-12-13*
+*Last updated: 2026-12-22*
