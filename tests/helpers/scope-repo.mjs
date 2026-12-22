@@ -1,0 +1,71 @@
+// A real repository whose objects are written here, byte for byte: git's own
+// commands would refuse, normalise or recompose the paths these tests need, and
+// a commit's id must be known before the next one names it.
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { deflateSync } from "node:zlib";
+import { ambientEnv } from "../env.mjs";
+
+const latin1 = (text) => Buffer.from(text, "latin1");
+
+export function scopeRepo(t) {
+  const dir = mkdtempSync(join(tmpdir(), "waypost-scope-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) => {
+    const r = spawnSync("git", args, { cwd: dir, encoding: "utf8", env: ambientEnv() });
+    if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+  git("init", "-q", "-b", "main", "--object-format=sha1", "--ref-format=files");
+
+  function write(type, body) {
+    const bytes = Buffer.concat([latin1(`${type} ${body.length}\0`), body]);
+    const id = createHash("sha1").update(bytes).digest("hex");
+    const folder = join(dir, ".git", "objects", id.slice(0, 2)), file = join(folder, id.slice(2));
+    if (!existsSync(file)) { mkdirSync(folder, { recursive: true }); writeFileSync(file, deflateSync(bytes, { level: 1 })); }
+    return id;
+  }
+
+  // files: Map of path (one character per byte) -> { mode, content } or, for a
+  // gitlink, { mode: "160000", id }.
+  function tree(files) {
+    const entries = new Map(), folders = new Map();
+    for (const [path, file] of files) {
+      const slash = path.indexOf("/");
+      if (slash === -1) entries.set(path, { mode: file.mode, id: file.id ?? write("blob", Buffer.from(file.content)) });
+      else {
+        const name = path.slice(0, slash);
+        if (!folders.has(name)) folders.set(name, new Map());
+        folders.get(name).set(path.slice(slash + 1), file);
+      }
+    }
+    for (const [name, inside] of folders) entries.set(name, { mode: "40000", id: tree(inside) });
+    const key = ([name, { mode }]) => latin1(mode === "40000" ? `${name}/` : name);
+    const sorted = [...entries].sort((a, b) => Buffer.compare(key(a), key(b)));
+    return write("tree", Buffer.concat(sorted.flatMap(([name, { mode, id }]) => [latin1(`${mode} ${name}\0`), Buffer.from(id, "hex")])));
+  }
+
+  let clock = 1700000000;
+  function commit(parents, files, message) {
+    const who = `A <a@example.com> ${clock++} +0000`;
+    const head = [`tree ${tree(files)}`, ...parents.map((p) => `parent ${p}`), `author ${who}`, `committer ${who}`, "", ""].join("\n");
+    return write("commit", Buffer.concat([latin1(head), Buffer.from(message)]));
+  }
+
+  // A copy of commits of an in-memory history, oldest first -> Map of old id -> new.
+  function copy(memory, order) {
+    const ids = new Map();
+    for (const old of order) {
+      const { parents, files, trailers } = memory.raw(old);
+      const said = trailers.map(([key, value]) => `${key}: ${ids.get(value) ?? value}\n`).join("");
+      ids.set(old, commit(parents.map((p) => ids.get(p)), files, `a change\n\n${said}`));
+    }
+    return ids;
+  }
+  return { dir, git, write, tree, commit, copy };
+}
+
+export const file = (content, mode = "100644") => ({ mode, content });

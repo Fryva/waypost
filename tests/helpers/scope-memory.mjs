@@ -53,5 +53,10 @@ export function memoryHistory() {
     changedSince: (x, b, paths) => new Set(paths.filter((path) => [...commits.values()]
       .some(({ id, tree }) => id !== x && has(id, x) && has(b, id) && tree.get(path) !== treeOf(x).get(path)))),
   };
-  return { commit, merge, history, signed: (id) => commits.get(id).signed };
+  // The commit as made, for a copy in a real repository.
+  const raw = (id) => ({ ...commits.get(id), files: new Map([...treeOf(id)].map(([path, entry]) => {
+    const [mode, object] = entry.split(" ");
+    return [path, { mode, content: objects.get(object) }];
+  })) });
+  return { commit, merge, history, raw, signed: (id) => commits.get(id).signed };
 }

@@ -10,7 +10,7 @@ created: 2026-12-21
 updated: 2026-12-21
 external_refs: {}
 tags: []
-code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs", "tests/scope-oracle.test.mjs (planned)", "tests/scope-history.test.mjs (planned)", "tests/helpers/scope-repo.mjs (planned)", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs", "tests/helpers/scope-memory.mjs"]
+code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs", "tests/scope-oracle.test.mjs", "tests/scope-history.test.mjs", "tests/scope-history-oracle.test.mjs", "tests/helpers/scope-repo.mjs", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs"]
 specs: []
 started_at: "2026-12-21T22:59:29.268Z"
 closed_at: null
@@ -47,8 +47,8 @@ workflow and the signing recipes as code, with a test per invariant".
 - [x] `frontmatter.mjs` and `reader.mjs`: the scalar step with the
       bracket-aware cut, the strict reader, tightening or crossing.
 - [x] `forms.mjs`, `zones.mjs` and `rule.mjs`, on in-memory histories.
-- [ ] The oracle, with deliberately broken rules it must catch.
-- [ ] `git.mjs`, `trailers.mjs` and `history.mjs`: the same histories
+- [x] The oracle, with deliberately broken rules it must catch.
+- [x] `git.mjs`, `trailers.mjs` and `history.mjs`: the same histories
       through real git.
 - [ ] `scripts/lib-frontmatter.mjs` imports the scalar step; the test that
       no copy of the rule exists outside the closure.
@@ -69,9 +69,9 @@ from outside `scripts/audit/`:
 | `forms.mjs` | the story a commit names, the forms of the owner's trailers | - |
 | `zones.mjs` | candidates, zones, the audit's own zone, exempt paths, stories | fold, frontmatter, reader |
 | `rule.mjs` | the rule over a history object, with a seam for signatures | forms, reader, zones |
-| `git.mjs` | the one `child_process` module | - |
+| `git.mjs` | the one `child_process` module | text |
 | `trailers.mjs` | the isolated parser in batches | git |
-| `history.mjs` | the history object read from git | git, trailers |
+| `history.mjs` | the history object read from git | trailers |
 
 `rule.mjs` never imports git: the oracle judges thousands of in-memory
 histories, and a sample of about 100-150 goes through real git (about
@@ -90,7 +90,8 @@ Steps, one commit each:
    broken rules it must catch, a floor on histories that pass.
 5. `git.mjs`, `trailers.mjs`, `history.mjs`; `tests/helpers/scope-repo.mjs`,
    `tests/scope-history.test.mjs`: Plumbing, byte paths, the parser's
-   isolation, Scale, the oracle's histories through git.
+   isolation, Scale; `tests/scope-history-oracle.test.mjs`, a file of its
+   own because it is slow: 100 of the oracle's histories through git.
 6. `scripts/lib-frontmatter.mjs` imports the scalar step; the three purity
    allowlists and the test against a second copy.
 
@@ -143,6 +144,12 @@ story.
   that are not UTF-8 in the frontmatter, a CR, U+2028 or U+2029 inside a
   line of it, and an empty frontmatter before another `---`. Add them to
   that list at the ADR's next edit.
+- 2026-12-22, the oracle's first finding: a signature whose base was older
+  than a zone's acceptance could lift that zone, because the rule never
+  asked for the freshness of a file the signature does not carry and read
+  the silence as fresh. Now a signature settles only what it carries, and
+  what was not asked is stale. §3's "Crossings" says "valid for `F`" and
+  leaves the carrying implied: say it there at the ADR's next edit.
 - Never commit an `adr/*.md` fixture that holds `protect`: it is a live
   candidate in this repository. Tests build theirs in a temporary one.
 

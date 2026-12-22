@@ -465,3 +465,11 @@ test("the forms of the owner's trailers are exact", () => {
   assert.equal(storyOf([["Waypost-Story", "a"], ["Other", "b"]]), "a");
   assert.equal(storyOf([]), null);
 });
+
+test("a signature from before a zone was accepted does not lift it", () => {
+  const draft = adr("proposed", zone("lib"));
+  const { root, on, fence, refuse } = repository({ [NEXT]: draft });
+  const main = on(root, { [NEXT]: adr("accepted", zone("lib")) });
+  refuse(main, fence(main, root, { set: { [NEXT]: draft } }), `crossing ${NEXT}`);
+  refuse(main, fence(on(main, { [NEXT]: draft }), root), `crossing ${NEXT}`);
+});

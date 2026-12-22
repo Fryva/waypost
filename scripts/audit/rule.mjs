@@ -82,7 +82,8 @@ export function judge({ history, base, head, signed = null, repository = null })
   for (const approval of approvals) ask(approval.base, zoned.map((p) => p.path));
   for (const fence of fences.values()) ask(fence.base, union([fence.net, pinned]));
   const moved = new Map([...asked].map(([x, paths]) => [x, history.changedSince(x, base, [...paths])]));
-  const isFresh = (signer, path) => !moved.get(signer.base).has(path);
+  // A path nobody asked about is not fresh.
+  const isFresh = (signer, path) => asked.get(signer.base).has(path) && !moved.get(signer.base).has(path);
   const isWhole = (fence) => [...fence.carries].every((q) => isFresh(fence, q));
   const isValid = (fence, q) => isFresh(fence, q) && isWhole(fence);
   const holds = (id, path) => at(id).tree.get(path) === h.tree.get(path);
@@ -92,9 +93,13 @@ export function judge({ history, base, head, signed = null, repository = null })
     const before = b.candidates.get(path) ?? null, after = h.candidates.get(path) ?? null;
     const change = classifyChange(before, after);
     if (change === "unreadable") refusals.push({ kind: "unreadable", path, error: after.error });
-    else if (change === "crossing" && ![...fences.values()].some((fence) => holds(fence.id, path) && isValid(fence, path))) {
-      refusals.push({ kind: "crossing", path });
-    }
+    else if (change === "crossing" && ![...fences.values()].some((fence) => settles(fence, path))) refusals.push({ kind: "crossing", path });
+  }
+
+  // A signature speaks only of what it carries: one whose review showed no change
+  // of the file says nothing about it, though the file is as it left it.
+  function settles(fence, path) {
+    return fence.carries.has(path) && holds(fence.id, path) && isValid(fence, path);
   }
 
   const ancestors = fencesBelow(commits, fences);
