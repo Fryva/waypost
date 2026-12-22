@@ -120,5 +120,15 @@
     "confidence": "verified",
     "docs": "https://github.com/anthropics/claude-agent-sdk-python/blob/main/src/claude_agent_sdk/_internal/query.py",
     "notes": "Owned initialize/models control request only, no user turn. Exercised on macOS with Claude Code 2.1.286: 12 advertised selectors. Selectors and advertised effort levels are advisory; effective model, author, price, quota, isolation and strength require separate evidence. Runtime version remains unknown when initialize omits it."
+  },
+  "projects": {
+    "paths": [
+      "$CLAUDE_CONFIG_DIR/.claude.json",
+      "~/.claude.json"
+    ],
+    "format": "json-keys",
+    "key": "projects",
+    "confidence": "inferred",
+    "notes": "Read 2026-12-22 on macOS; an internal file, not a documented interface. Keys of `projects` are the directories Claude Code was opened in, worktrees included."
   }
 }

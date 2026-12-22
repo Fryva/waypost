@@ -10,12 +10,16 @@ export const ambientEnv = () => ({
   // Claude session's value would work in — and beat into — that checkout.
   ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("WAYPOST_") && k !== "CLAUDE_PROJECT_DIR")),
   WAYPOST_NO_STATE_MIGRATION: "1",
+  // Otherwise the output of `waypost` and `brief` depends on which projects the
+  // developer's own harnesses know.
+  WAYPOST_NO_OFFER: "1",
 });
 
 // Importing this module is enough for children spawned from `process.env` too:
 // none of them moves a developer's real machine state (bin/waypost
 // migrateStateIfNeeded). A test of the move itself sets it back to "".
 process.env.WAYPOST_NO_STATE_MIGRATION = "1";
+process.env.WAYPOST_NO_OFFER = "1";
 
 // ambientEnv() minus every CLAUDE_* variable, for tests of what Claude Code
 // would do: a Claude desktop child inherits CLAUDE_CODE_* and CLAUDE_CONFIG_DIR,

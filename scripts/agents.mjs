@@ -139,12 +139,20 @@ export function instructionTargets(proj = projectRoot()) {
 // an existing block is replaced in place (never duplicated), which is also how
 // a version bump propagates.
 export function register({ proj = projectRoot(), cfg = readConfig(), files = null } = {}) {
-  const block = renderBlock(cfg);
+  const plain = renderBlock(cfg);
+  // What the file says itself: our block and an import of AGENTS.md are not rules.
+  const own = (f) => { try { return readFileSync(join(proj, f), "utf8").replace(BLOCK_RE, "").replace(/^@(\.\/)?AGENTS\.md\s*$/gm, "").trim(); } catch { return ""; } };
+  // An AGENTS.md holding nothing but our block hides the project's CLAUDE.md
+  // from a harness that reads the first of the two it finds (OpenCode), so the
+  // block says where the rules are. Inside the markers: outside them the line
+  // would read as the user's own content (E-1).
+  const pointer = own("CLAUDE.md") && !own("AGENTS.md") ? "This project's rules are in `CLAUDE.md`: read it first.\n\n" : "";
   const targets = files || instructionTargets(proj);
   const out = [];
   for (const f of (targets.length ? targets : ["AGENTS.md"])) {
     const p = join(proj, f);
     const before = existsSync(p) ? readFileSync(p, "utf8") : "";
+    const block = f === "AGENTS.md" ? plain.replace(/^(<!--[^\n]*\n)/, (m) => m + pointer) : plain;
     // A file we are creating gets the block and nothing else; appending to an
     // empty string left two blank lines at the top of every new instruction file.
     const next = BLOCK_RE.test(before)
@@ -161,7 +169,8 @@ export function register({ proj = projectRoot(), cfg = readConfig(), files = nul
 
 export function unregister({ proj = projectRoot(), dryRun = false } = {}) {
   const out = [];
-  for (const f of new Set([...instructionTargets(proj), "AGENTS.md", "CLAUDE.md"])) {
+  // .codex/AGENTS.md: where Waypost up to 0.17 put Codex's block; Codex never read it.
+  for (const f of new Set([...instructionTargets(proj), "AGENTS.md", "CLAUDE.md", ".codex/AGENTS.md"])) {
     const p = join(proj, f);
     if (!existsSync(p)) continue;
     const before = readFileSync(p, "utf8");

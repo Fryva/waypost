@@ -43,7 +43,7 @@ test("doctor install module: all eleven public exports retain identical bindings
 
 test("doctor install module: config and vault path keep complete early findings and immutable inputs", t => {
   const { root, put, cfg } = fixture(t);
-  assert.deepEqual(focused.checkConfig(null), [{ group: "install", level: "issue", check: "config", message: "No waypost config (.waypost/projectstore.json). Run `waypost bind <vault-path>`." }]);
+  assert.deepEqual(inProject(root, () => focused.checkConfig(null)), [{ group: "install", level: "issue", check: "config", message: "No waypost config (.waypost/projectstore.json). Run `waypost bind <vault-path>`." }]);
   assert.deepEqual(focused.checkConfig(Object.freeze({})), [{ group: "install", level: "issue", check: "config", message: "Config has no vault_path." }]);
   assert.deepEqual(focused.checkConfig(cfg), []);
   assert.deepEqual(focused.checkVaultPath(cfg), []);

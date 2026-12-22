@@ -39,6 +39,10 @@ START HERE
                            install the roles for the harnesses this project
                            uses, register them, repair the mechanical findings
                            [--vault <path>] [--harness <id>] [--dry-run]
+  setup --projects         after install: list this computer's projects that do not
+                           use Waypost and connect the ones the owner picks
+                           [all|none [<path>…]|<path>…] [--dry-run]; an agent
+                           passes the owner's yes: --yes --reason "<who, when>"
   next                     what this project needs right now, ranked, with the
                            command for each
 

@@ -8,7 +8,7 @@ created: 2026-09-30
 updated: 2026-09-30
 external_refs: {}
 tags: []
-code_refs: ["scripts/presence.mjs", "scripts/agents.mjs", "scripts/skills.mjs", "scripts/lib.mjs", "tests/commits.test.mjs", "tests/predicates.test.mjs", "scripts/doctor.mjs", "harnesses/codex.json", "harnesses/claude.json", "harnesses/gemini.json", "bin/waypost", "tests/presence.test.mjs", "tests/harness.test.mjs", "tests/limit.test.mjs", "docs/vault/ops/verify-a-harness-live-the-whole-waypost-loop-in-one-session.md", "scripts/presence-host.mjs", "scripts/presence-process.mjs", "scripts/presence-lease-groups.mjs", "tests/host-identity.test.mjs", "tests/host-home.mjs", "tests/presence-storage.test.mjs", "tests/handoff-capture.test.mjs", "bin/cli/deleter.mjs", "bin/cli/slots.mjs", "scripts/presence-liveness.mjs", "scripts/presence-checkout.mjs", "scripts/brief.mjs", "scripts/sessions.mjs"]
+code_refs: ["scripts/presence.mjs", "scripts/agents.mjs", "scripts/skills.mjs", "scripts/lib.mjs", "tests/commits.test.mjs", "tests/predicates.test.mjs", "scripts/doctor.mjs", "harnesses/codex.json", "harnesses/claude.json", "harnesses/gemini.json", "bin/waypost", "tests/presence.test.mjs", "tests/harness.test.mjs", "tests/limit.test.mjs", "docs/vault/ops/verify-a-harness-live-the-whole-waypost-loop-in-one-session.md", "scripts/presence-host.mjs", "scripts/presence-process.mjs", "scripts/presence-lease-groups.mjs", "tests/host-identity.test.mjs", "tests/host-home.mjs", "tests/presence-storage.test.mjs", "tests/handoff-capture.test.mjs", "bin/cli/deleter.mjs", "bin/cli/slots.mjs", "scripts/presence-liveness.mjs", "scripts/presence-checkout.mjs", "scripts/brief.mjs", "scripts/sessions.mjs", "scripts/projects.mjs", "bin/cli/setup-projects.mjs", "tests/projects.test.mjs", "scripts/no-vault.mjs", "bin/cli/setup.mjs", "bin/cli/status.mjs", "bin/cli/brief.mjs", "harnesses/opencode.json", "tests/env.mjs"]
 review_status: pending
 reviewed_at: null
 ---
@@ -106,6 +106,7 @@ OpenCode is only the harness whose live run happened to surface them.
 | [setup asked the filesystem alone about which harnesses a project uses](stories/story-agentsmd-is-not-evidence-that-codex-is-used-here.md) | in-progress | union project markers and the running harness in setup |
 | [Codex keeps one session and direct installers see the running harness](stories/story-codex-keeps-one-session-and-direct-installers-see-the-running-harness.md) | in-progress | direct installers, thread identity and brief self-install |
 | [Project rules reach Claude sessions on a VM whose checkout is on a network share](stories/story-project-rules-reach-claude-sessions-on-a-vm-whose-checkout-is-on-a-network-share.md) | planned | Claude imports resolve against the importing file; this repo's import fixed |
+| [After install Waypost offers itself to every existing project, whichever harness knows it](stories/story-after-install-waypost-offers-itself-to-every-existing-project-whichever-harness-knows-it.md) | done | `setup --projects`: list unbound projects from every harness, connect only what the owner picks |
 
 ## Expected Results
 

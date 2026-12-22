@@ -172,19 +172,20 @@ async function handleStatus() {
 // Bare `waypost` is the most likely first thing anyone types. Answer the two
 // questions they actually have — is this set up, and what do I do — rather than
 // printing a manual.
-function handleDefault() {
+async function handleDefault() {
+  const { otherProjects } = await import("./setup.mjs");
   const cfg = readConfig();
   if (!cfg || !cfg.vault_path) {
     process.stdout.write(`waypost ${VERSION} — ` + noVault(`not set up in ${projectRoot()}\n\n`
       + "  waypost setup         bind a vault, install the roles for this project's harnesses,\n"
       + "                    register them, and repair anything mechanical\n"
       + "  waypost setup --dry-run   see what that would do first\n"
-      + "  waypost help          every command") + "\n");
+      + "  waypost help          every command") + "\n" + await otherProjects());
     return;
   }
   process.stdout.write(`waypost ${VERSION} · vault ${cfg.vault_path}\n\n`);
   handleNext([]);
-  process.stdout.write("\nwaypost brief (orientation) · waypost help (every command)\n");
+  process.stdout.write("\nwaypost brief (orientation) · waypost help (every command)\n" + await otherProjects());
 }
 
 export { leadClause, handleNext, repairFor, cleanupStatusLine, handleStatus, handleDefault };

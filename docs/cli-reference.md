@@ -6,6 +6,7 @@ Use `waypost help` for the installed CLI. Required project procedures remain in
 | Command | What it does |
 |---------|--------------|
 | `waypost setup` | the whole install in one command (`--dry-run` to look first) |
+| `waypost setup --projects [all\|none [<path>…]\|<path>…]` | list the git projects on this computer that do not use Waypost and connect the picked ones. A terminal asks; a harness or a pipe only prints the list, and connecting then takes the owner's answer as `--yes --reason "<who agreed, when>"`. `none` stops the offer for the named projects, or all; the rest stay on offer (`--dry-run` to look first) |
 | `waypost next` | what needs doing now, ranked; adjacent actions sharing a command show it once beneath a counted group |
 | `waypost brief` | orientation packet at the start of work (compact cleanup status; `--full` for the tutorial and expanded cleanup labels); adjacent foreign editing leases share owners only when shorter; `--full` keeps expanded rows |
 | `waypost draft <kind> "<title>" [--write]` | draft an artifact; `--write` creates it and reconciles |

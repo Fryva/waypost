@@ -9,8 +9,8 @@ import { harnessProcess, processTable } from "./presence.mjs";
 // Which harnesses this project already uses. Detection is by directory or by a
 // file the harness itself owns, never by env: a Codex user must not have
 // .claude/ conjured for them, and a shared project may carry several.
-export function detectHarnesses(proj = projectRoot()) {
-  return harnessIds().filter((id) => (harness(id).detect || []).some((p) => markerCounts(join(proj, p))));
+export function detectHarnesses(proj = projectRoot(), entries = harnessIds().map(harness)) {
+  return entries.filter((h) => (h.detect || []).some((p) => markerCounts(join(proj, p)))).map((h) => h.id);
 }
 
 // A detection marker is evidence the USER uses a harness. A file whose entire

@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-22T09:46:34.628Z
+generated_at: 2026-12-22T20:17:00.751Z
 
 ---
 
@@ -38,6 +38,7 @@ full typed neighborhood, both directions, in one call.
 | adr/disk-hygiene-by-discovery-a-toolchain-registry-a-machine-and-project-profile-and-cleanup-only-after-a-yes.md | Disk hygiene by discovery: a toolchain registry, a machine and project profile, and cleanup only after a yes | adr | accepted |
 | adr/disk-space-for-heavy-work-a-free-space-floor-at-admission-idle-linked-worktrees-on-the-automatic-path.md | Disk space for heavy work: a free-space floor at admission, idle linked worktrees on the automatic path | adr | proposed |
 | adr/enforce-the-owners-token-budget-for-live-runs-across-teams.md | Enforce the owner's token budget for live runs across teams | adr | accepted |
+| adr/existing-projects-are-offered-waypost-after-install-never-connected-without-the-owners-yes.md | Existing projects are offered Waypost after install, never connected without the owner's yes | adr | accepted |
 | adr/find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step.md | Find and ask: waypost who, a peer inbox, and refusals that name the holder and the next step | adr | accepted |
 | adr/harness-tool-surfaces-bound-by-evidence-instead-of-an-empty-tool-list.md | Harness tool surfaces bound by evidence instead of an empty tool list | adr | accepted |
 | adr/heavy-work-sized-to-the-machine-waypost-capacity-a-machine-wide-slot-and-a-rule-to-check-first.md | Heavy work sized to the machine: waypost capacity, a machine-wide slot, and a rule to check first | adr | accepted |
@@ -115,6 +116,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-18/stories/story-waypost-capacity-the-machines-real-free-resources-measured-by-each-os.md | waypost capacity: the machine's real free resources, measured by each OS | story | done |
 | epics/WP-18/stories/story-waypost-run-heavy-a-machine-wide-slot-for-heavy-work.md | waypost run --heavy: a machine-wide slot for heavy work | story | done |
 | epics/WP-19/epic.md | The process layer on any host, and honest harness detection | epic | planned |
+| epics/WP-19/stories/story-after-install-waypost-offers-itself-to-every-existing-project-whichever-harness-knows-it.md | After install Waypost offers itself to every existing project, whichever harness knows it | story | done |
 | epics/WP-19/stories/story-agentsmd-is-not-evidence-that-codex-is-used-here.md | setup asked the filesystem alone about which harnesses a project uses | story | in-progress |
 | epics/WP-19/stories/story-an-empty-team-authority-on-a-network-share-does-not-block-commits-from-another-machine.md | An empty team authority on a network share does not block commits from another machine | story | done |
 | epics/WP-19/stories/story-codex-keeps-one-session-and-direct-installers-see-the-running-harness.md | Codex keeps one session and direct installers see the running harness | story | in-progress |
@@ -361,6 +363,9 @@ full typed neighborhood, both directions, in one call.
 | adr/budgeted-read-only-role-evaluation-over-a-sealed-source-snapshot.md | wikilink | ops/paired-token-economy-experiment-with-blind-acceptance.md |
 | adr/enforce-the-owners-token-budget-for-live-runs-across-teams.md | wikilink | adr/owner-assigned-team-roles-by-default-with-calibration-as-an-optional-check.md |
 | adr/enforce-the-owners-token-budget-for-live-runs-across-teams.md | wikilink | adr/subscription-cli-token-accounting-with-separate-strict-billing-enforcement.md |
+| adr/existing-projects-are-offered-waypost-after-install-never-connected-without-the-owners-yes.md | mdlink | adr/disk-hygiene-by-discovery-a-toolchain-registry-a-machine-and-project-profile-and-cleanup-only-after-a-yes.md |
+| adr/existing-projects-are-offered-waypost-after-install-never-connected-without-the-owners-yes.md | mdlink | adr/owners-global-rules-one-harness-neutral-source-reaching-every-installed-harness-on-every-machine.md |
+| adr/existing-projects-are-offered-waypost-after-install-never-connected-without-the-owners-yes.md | mdlink | adr/setup-asks-the-running-harness-not-only-the-projects-files.md |
 | adr/find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step.md | mdlink | epics/WP-15/stories/story-an-exported-waypostsessionid-is-sanitised-once-at-entry-so-presence-leases-sessions-and-commit-agree-on-one-id.md |
 | adr/find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step.md | mdlink | epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives.md |
 | adr/heavy-work-sized-to-the-machine-waypost-capacity-a-machine-wide-slot-and-a-rule-to-check-first.md | mdlink | epics/WP-18/stories/story-a-heavy-job-started-while-waypost-team-peers-run-sees-them-and-does-not-start-beside-them.md |
@@ -536,6 +541,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-18/stories/story-waypost-capacity-the-machines-real-free-resources-measured-by-each-os.md | mdlink | epics/WP-18/epic.md |
 | epics/WP-18/stories/story-waypost-run-heavy-a-machine-wide-slot-for-heavy-work.md | mdlink | adr/heavy-work-sized-to-the-machine-waypost-capacity-a-machine-wide-slot-and-a-rule-to-check-first.md |
 | epics/WP-18/stories/story-waypost-run-heavy-a-machine-wide-slot-for-heavy-work.md | mdlink | epics/WP-18/epic.md |
+| epics/WP-19/epic.md | epic-contains | epics/WP-19/stories/story-after-install-waypost-offers-itself-to-every-existing-project-whichever-harness-knows-it.md |
 | epics/WP-19/epic.md | epic-contains | epics/WP-19/stories/story-agentsmd-is-not-evidence-that-codex-is-used-here.md |
 | epics/WP-19/epic.md | epic-contains | epics/WP-19/stories/story-an-empty-team-authority-on-a-network-share-does-not-block-commits-from-another-machine.md |
 | epics/WP-19/epic.md | epic-contains | epics/WP-19/stories/story-codex-keeps-one-session-and-direct-installers-see-the-running-harness.md |
@@ -543,6 +549,8 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-19/epic.md | epic-contains | epics/WP-19/stories/story-ps-in-the-c-locale-so-the-process-table-exists-on-any-host.md |
 | epics/WP-19/epic.md | epic-contains | epics/WP-19/stories/story-same-named-machines-keep-each-others-live-records.md |
 | epics/WP-19/epic.md | epic-contains | epics/WP-19/stories/story-the-presence-and-capture-suites-pass-on-windows.md |
+| epics/WP-19/stories/story-after-install-waypost-offers-itself-to-every-existing-project-whichever-harness-knows-it.md | mdlink | adr/existing-projects-are-offered-waypost-after-install-never-connected-without-the-owners-yes.md |
+| epics/WP-19/stories/story-after-install-waypost-offers-itself-to-every-existing-project-whichever-harness-knows-it.md | mdlink | epics/WP-19/epic.md |
 | epics/WP-19/stories/story-agentsmd-is-not-evidence-that-codex-is-used-here.md | mdlink | epics/WP-19/epic.md |
 | epics/WP-19/stories/story-an-empty-team-authority-on-a-network-share-does-not-block-commits-from-another-machine.md | mdlink | epics/WP-19/epic.md |
 | epics/WP-19/stories/story-codex-keeps-one-session-and-direct-installers-see-the-running-harness.md | mdlink | epics/WP-19/epic.md |

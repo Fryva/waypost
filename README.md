@@ -90,6 +90,21 @@ waypost launcher --write
 node <checkout>/scripts/launcher.mjs --write
 ```
 
+### Projects you already have
+
+Installing changes no project. To see which of the ones on this computer do not
+use Waypost yet, and connect all or some of them:
+
+```bash
+waypost setup --projects
+```
+
+The list comes from the agent tools you have (Claude Code, Codex, OpenCode — any
+of them, none required) and the folders beside those projects. Until you answer,
+`waypost` and `waypost brief` keep a one-line reminder (`none`, or `none <path>…`,
+turns it off for those projects). An agent has to pass on your yes with
+`--yes --reason "<who agreed, when>"`; without it nothing is connected.
+
 ## Quick start
 
 From inside your project:

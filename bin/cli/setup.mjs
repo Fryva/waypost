@@ -2,7 +2,7 @@
 import { handleBind, handleScaffold } from "./bind.mjs";
 import { applyClean } from "./clean-apply.mjs";
 import { gatherCleanContext, isHarnessDetected, planFromContext, printAuditSummary } from "./clean-plan.mjs";
-import { ROOT, SCRIPT, SCRIPT_URL, cleanNow, detectedHarnesses, flag, opt, passThrough, projectRoot, readConfig, run, runningHarness } from "./core.mjs";
+import { ROOT, SCRIPT, SCRIPT_URL, cleanNow, detectedHarnesses, fail, flag, opt, passThrough, projectRoot, readConfig, run, runningHarness } from "./core.mjs";
 import { refreshProfiles } from "./profile.mjs";
 import { claimSlot, recordAuthority, slotWhere, slotsDir } from "./slots.mjs";
 import { spawnSync } from "node:child_process";
@@ -17,7 +17,18 @@ import { join, resolve } from "node:path";
 // project uses, which repairs are mechanical. So derive it, do it, and print
 // what happened — with --dry-run for anyone who wants to look first.
 async function handleSetup(args) {
+  args = args.flatMap((a) => (a.startsWith("--projects=") ? ["--projects", a.slice("--projects=".length)] : [a]));
+  const many = flag(args, "--projects");
+  refuseUnknown(args, many
+    ? { bare: ["--projects", "--dry-run", "--yes"], valued: ["--reason", "--id"], words: true }
+    : { bare: ["--dry-run", "--no-audit"], valued: ["--vault", "--layout", "--lang", "--harness", "--id"] });
+  if (many) return (await import("./setup-projects.mjs")).handleSetupProjects(args);
+  // Set by the bulk run above: N projects must not mean N build scans.
+  const bulk = flag(args, "--no-audit");
   const dry = flag(args, "--dry-run");
+  if (!dry && await isHarnessDetected() && ((await import(SCRIPT_URL("projects"))).standing() || {}).state === "declined") {
+    fail('setup: the owner declined Waypost for this project — nothing was changed. If they changed their mind: waypost setup --projects . --yes --reason "<who agreed, when>"');
+  }
   const say = (l) => process.stdout.write(l + "\n");
   const step = (label, fn) => { if (dry) { say(`would ${label}`); return null; } say(label); return fn(); };
 
@@ -72,6 +83,9 @@ async function handleSetup(args) {
   } else {
     say("no harness detected — run `waypost agents install --harness <id>` once you pick one");
     say("  (`waypost harnesses --all` lists what is supported)");
+    // Picked from the offer: the yes is given, and with no instruction file at
+    // all nothing in the project would ever mention Waypost.
+    if (bulk) step("register the routing block", () => run("agents", ["register"]));
   }
 
   // WP-17, the discovery story: the machine and project profiles, under the
@@ -152,7 +166,7 @@ async function handleSetup(args) {
   // Never takes setup down with it — a slot refusal or any other failure is
   // reported and setup still exits 0; setup itself removes nothing without
   // the same yes `waypost clean --apply` needs, asked at most once here.
-  await step("audit build output (project, and the machine if its profile was just refreshed)", async () => {
+  if (!bulk) await step("audit build output (project, and the machine if its profile was just refreshed)", async () => {
     try {
       const capacity = await import(SCRIPT_URL("capacity"));
       const presence = await import(SCRIPT_URL("presence"));
@@ -204,7 +218,26 @@ async function handleSetup(args) {
     process.stdout.write("  waypost next                      what this project needs right now\n");
     process.stdout.write("  waypost brief                     orientation at the start of a session\n");
     process.stdout.write('  waypost draft adr "<decision>" --write\n');
+    (await import(SCRIPT_URL("projects"))).settled(projectRoot());
+    if (!bulk) process.stdout.write(await otherProjects());
   }
+}
+
+// Setup writes into the project, so a word it does not know stops it first:
+// ignoring one made `setup none`, an owner's no, connect the current project.
+function refuseUnknown(args, { bare, valued, words = false }) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (valued.includes(a)) { i++; continue; }
+    if (bare.includes(a) || valued.some((v) => a.startsWith(`${v}=`)) || (words && a.trim() && !a.startsWith("-"))) continue;
+    fail(`setup: ${a.trim() || "an empty argument"} is not something it knows — nothing was changed. Other projects: waypost setup --projects all|none|<path>…; options: waypost help`);
+  }
+}
+
+// The standing offer for the computer's other projects, or "".
+async function otherProjects() {
+  const line = (await import(SCRIPT_URL("projects"))).offerLine();
+  return line && `\n${line}`;
 }
 
 // A vault the project already has, or a conventional place for a new one. Never
@@ -218,4 +251,4 @@ function guessVault() {
   return join(root, existsSync(join(root, "docs")) ? "docs/vault" : "vault");
 }
 
-export { handleSetup, guessVault };
+export { handleSetup, guessVault, otherProjects };

@@ -494,6 +494,8 @@ decisions get accepted.
   the tree it belongs to and sets this for its own children.
 - `WAYPOST_SESSION_ID`, `WAYPOST_HARNESS`, `WAYPOST_PROVIDER` — session identity and labels.
 - `WAYPOST_NO_BEAT=1` — disable the automatic presence heartbeat.
+- `WAYPOST_NO_OFFER=1` — never show the one-line offer to connect other projects
+  (`waypost setup --projects`).
 - Bind config: `.waypost/projectstore.json` (legacy `.claude/projectstore.json`);
   `vault_path` is relative to the project root when the vault is inside it.
 

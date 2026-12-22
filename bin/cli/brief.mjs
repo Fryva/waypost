@@ -18,6 +18,8 @@ import { join } from "node:path";
 // nothing is missing; `--no-install` (or WAYPOST_NO_INSTALL=1) reads only, and
 // `"self_install": "off"` in the vault policy does the same for every clone.
 async function selfInstall(rest) {
+  // Stderr: stdout is the packet, or JSON.
+  process.stderr.write((await import(SCRIPT_URL("projects"))).offerLine());
   if (rest.includes("--no-install") || process.env.WAYPOST_NO_INSTALL) return;
   const cfg = readConfig();
   if (!cfg || !cfg.vault_path || !existsSync(cfg.vault_path)) return;

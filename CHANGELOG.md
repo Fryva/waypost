@@ -9,11 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `waypost setup --projects` (ADR "Existing projects are offered Waypost after install, never connected without the owner's yes", accepted): lists the git projects on this computer that do not use Waypost — from Claude Code's, Codex's and OpenCode's own project lists, whichever exist, and the folders beside them — and connects all, none or the ones the owner picks; under a harness only with `--yes --reason "<who agreed, when>"`. Bare `waypost`, `brief` and the end of `setup` remind in one line until it is answered (`WAYPOST_NO_OFFER=1` hides it). Every command that finds no vault now says how the project stands: not connected yet and the owner has to agree, declined (a plain `waypost setup` by an agent is then refused), or a fresh clone that only lacks its binding.
+
 - `waypost who <path…>` (ADR "Find and ask", stage 1): who holds a path — exact, directory and nested leases, across the vault boundary — with the holder's liveness, the lease's age and the working tree it is in (`this tree`, `this tree (via <host>)`, a sibling or removed worktree), and who else worked here in the last 24 h. It does not beat. Presence records and leases now carry `git_dir`. The refusals of `waypost lease` and `waypost commit`, and `waypost brief`, name the next command (WP-15).
 
 - `waypost doctor --memory` reports a lost Memory index (ADR "Project Memory at scale: pointers grouped in one index, volume reduced by the owner", accepted): `memory-index-lost`, an `issue` (exit 1), for `MEMORY.md` absent beside at least 10 topics, fewer than 10 % of at least 10 topics pointed, or — when the Memory directory is itself a git work tree — at least 5 fewer pointers than `MEMORY.md` at its `HEAD` or `HEAD`'s `Format:` line gone. `HEAD` is only read (`git --no-optional-locks show`); any git failure is silent. In a live run an OpenCode session had replaced a 294-pointer index with a 321-byte one and doctor exited 0. More than half of the topics with no pointer is now a `warn`; a part `<name>--NN-*.md` counts as pointed when `<name>.md` is pointed and links it within its first 20 000 characters; both size findings end with a sentence for the owner.
 
 ### Fixed
+
+- In a project with no `AGENTS.md`, the routing block for Codex went into `.codex/AGENTS.md`, which Codex does not read (its source collects `AGENTS.md` from the project root down); it now creates `AGENTS.md`. `brief` under Codex, `setup` and `agents register` write it in a project set up earlier; `agents unregister` removes the block from the old file. An `AGENTS.md` that holds only Waypost's block now points at the project's `CLAUDE.md`, which OpenCode skips once an `AGENTS.md` exists.
+
+- `waypost setup` ignored words it did not know and connected the current project; it now refuses them before writing anything.
 
 - In a worktree git refuses over its owner (`dubious ownership`, as on Windows for a repository on a network share) every command that said `no bound vault — run waypost bind`, or `waypost setup`, now gives git's reason and the `safe.directory` command git suggests. The binding was there all along; only git could name the main worktree that holds it.
 

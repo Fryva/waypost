@@ -101,5 +101,16 @@
     "confidence": "documented",
     "docs": "https://opencode.ai/docs/server/",
     "notes": "Metadata-only advertised configurations; no role strength or quota permission."
+  },
+  "projects": {
+    "paths": [
+      "$XDG_DATA_HOME/opencode/opencode.db",
+      "~/.local/share/opencode/opencode.db"
+    ],
+    "format": "sqlite-column",
+    "table": "project",
+    "column": "worktree",
+    "confidence": "inferred",
+    "notes": "Read 2026-12-22 on macOS; an internal file, not a documented interface. Needs node:sqlite (Node 22.13+)."
   }
 }

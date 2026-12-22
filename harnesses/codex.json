@@ -14,8 +14,7 @@
     "CODEX_SANDBOX_NETWORK_DISABLED"
   ],
   "instructions": [
-    "AGENTS.md",
-    ".codex/AGENTS.md"
+    "AGENTS.md"
   ],
   "invoke": "spawn the `waypost-<role>` agent, or `codex exec \"$(waypost agents show <role>) <target>\"`",
   "roles": {
@@ -109,5 +108,15 @@
     "confidence": "documented",
     "docs": "https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/json/v2/ModelListResponse.json",
     "notes": "Metadata-only advertised configurations; no role strength or quota permission."
+  },
+  "projects": {
+    "paths": [
+      "$CODEX_HOME/config.toml",
+      "~/.codex/config.toml"
+    ],
+    "format": "toml-tables",
+    "key": "projects",
+    "confidence": "inferred",
+    "notes": "Read 2026-12-22 on macOS; an internal file, not a documented interface. One `[projects.\"<path>\"]` table per directory whose trust was decided."
   }
 }

@@ -1443,6 +1443,18 @@ test("brief keeps folder descriptions behind full mode without reducing JSON fac
   assert.deepEqual(facts([]), facts(["--full"]), "detail selection affects text only");
 });
 
+test("an AGENTS.md of ours points at CLAUDE.md only when that has rules of its own", () => {
+  const { proj } = bound();
+  const registered = (claudeMd) => {
+    writeFileSync(join(proj, "CLAUDE.md"), claudeMd, "utf8");
+    waypost(proj, ["agents", "register"]);
+    return readFileSync(join(proj, "AGENTS.md"), "utf8");
+  };
+  writeFileSync(join(proj, "AGENTS.md"), "<!-- waypost:agents v1 -->\nold\n<!-- /waypost:agents -->\n", "utf8");
+  assert.match(registered("# house rules\n"), /read it first/);
+  assert.doesNotMatch(registered("@AGENTS.md\n"), /read it first/, "the two would point at each other");
+});
+
 test("a harness that opens the project for the first time gets its roles from its own first brief", () => {
   const { proj } = bound();
   writeFileSync(join(proj, "CLAUDE.md"), "# house rules\n", "utf8"); // a Claude-only project so far
@@ -1451,11 +1463,12 @@ test("a harness that opens the project for the first time gets its roles from it
   const first = codex(["brief"]).stdout;
   assert.match(first, /This session runs in codex/);
   assert.match(first, /installed \d+ role file\(s\) into \.codex\/agents\//);
-  assert.match(first, /created the routing block in \.codex\/AGENTS\.md/,
-    "no shared AGENTS.md exists, so the block goes to codex's own file rather than creating one on its behalf");
+  assert.match(first, /created the routing block in AGENTS\.md/,
+    "AGENTS.md is the only project file Codex reads, so the block goes there even when it has to be created");
   assert.ok(existsSync(join(proj, ".codex", "agents", `${PREFIX}critic.toml`)));
-  assert.match(readFileSync(join(proj, ".codex", "AGENTS.md"), "utf8"), /<!-- waypost:agents/);
-  assert.ok(!existsSync(join(proj, "AGENTS.md")), "the project's shared files are left as the user had them");
+  assert.match(readFileSync(join(proj, "AGENTS.md"), "utf8"), /^<!-- waypost:agents[^\n]*\nThis project's rules are in `CLAUDE\.md`: read it first\./,
+    "OpenCode reads AGENTS.md instead of CLAUDE.md, so a new one must not hide the house rules");
+  assert.ok(!existsSync(join(proj, ".codex", "AGENTS.md")), "a block there would never be read");
   assert.equal(readFileSync(join(proj, "CLAUDE.md"), "utf8"), "# house rules\n",
     "only the running harness's own instruction file is touched");
   assert.match(first, /## Where things live/, "and the brief itself still follows");
@@ -1612,7 +1625,7 @@ test("project standing context keeps the CLI reference within a character budget
 
 test("CLI migration stage f keeps fixed entry and module byte ceilings", () => {
   const files = collectNamespaceFiles(REPO);
-  assert.deepEqual(files.map(f => f.path), ["bin/waypost.mjs", "bin/cli/artifacts.mjs", "bin/cli/auto-clean.mjs", "bin/cli/bind.mjs", "bin/cli/brief.mjs", "bin/cli/capacity.mjs", "bin/cli/clean-apply.mjs", "bin/cli/clean-plan.mjs", "bin/cli/clean.mjs", "bin/cli/core.mjs", "bin/cli/deleter.mjs", "bin/cli/handoff-capture.mjs", "bin/cli/handoff-delivery.mjs", "bin/cli/handoff-prepare.mjs", "bin/cli/handoff-process.mjs", "bin/cli/handoff-retrieval.mjs", "bin/cli/handoff-transfer.mjs", "bin/cli/handoff.mjs", "bin/cli/help.mjs", "bin/cli/mcp-config.mjs", "bin/cli/profile.mjs", "bin/cli/remove.mjs", "bin/cli/run.mjs", "bin/cli/setup.mjs", "bin/cli/size.mjs", "bin/cli/slots.mjs", "bin/cli/status.mjs", "bin/cli/views.mjs", "bin/cli/who.mjs"],
+  assert.deepEqual(files.map(f => f.path), ["bin/waypost.mjs", "bin/cli/artifacts.mjs", "bin/cli/auto-clean.mjs", "bin/cli/bind.mjs", "bin/cli/brief.mjs", "bin/cli/capacity.mjs", "bin/cli/clean-apply.mjs", "bin/cli/clean-plan.mjs", "bin/cli/clean.mjs", "bin/cli/core.mjs", "bin/cli/deleter.mjs", "bin/cli/handoff-capture.mjs", "bin/cli/handoff-delivery.mjs", "bin/cli/handoff-prepare.mjs", "bin/cli/handoff-process.mjs", "bin/cli/handoff-retrieval.mjs", "bin/cli/handoff-transfer.mjs", "bin/cli/handoff.mjs", "bin/cli/help.mjs", "bin/cli/mcp-config.mjs", "bin/cli/profile.mjs", "bin/cli/remove.mjs", "bin/cli/run.mjs", "bin/cli/setup-projects.mjs", "bin/cli/setup.mjs", "bin/cli/size.mjs", "bin/cli/slots.mjs", "bin/cli/status.mjs", "bin/cli/views.mjs", "bin/cli/who.mjs"],
     "advance the explicit stage inventory only after the previous revision passes CI");
   for (const file of files) {
     const ceiling = file.path === "bin/waypost.mjs" ? 14000 : 24000;
@@ -2582,7 +2595,7 @@ test("register: a harness that already has an instruction file gets no second on
   });
   assert.match(readFileSync(join(proj, "AGENTS.md"), "utf8"), /waypost:agents/);
   assert.ok(!existsSync(join(proj, ".codex", "AGENTS.md")),
-    "codex declares AGENTS.md and .codex/AGENTS.md; writing both made it read its own routing twice");
+    "Codex reads AGENTS.md from the project root down, never .codex/AGENTS.md");
 });
 
 test("doctor: one block per instruction file is correct, two in one file is not", () => {

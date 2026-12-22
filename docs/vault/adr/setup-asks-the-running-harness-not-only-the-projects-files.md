@@ -262,6 +262,10 @@ the over-count is one extra `agents install` in a project that keeps a file all
   reset. `doctor` flags none of it, because waypost cannot tell an unjustified
   install from a justified one. Making `uninstall` leave no evidence is the
   better fix and is left to the story that owns it.
+  *Note 2026-12-22:* Codex never reads a project's `.codex/AGENTS.md`, so the
+  marker-less case now creates the root `AGENTS.md` instead and recovers like
+  the shared one: `uninstall`, then `agents unregister`. The measurements above
+  and below describe the earlier behaviour.
 
 **What changes in code / process**:
 - `bin/cli/setup.mjs`: the harness union in `handleSetup`; detection delegates to

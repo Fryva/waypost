@@ -164,7 +164,7 @@ async function main() {
   if (cmd !== "run") for (const s of [process.stdout, process.stderr]) s.on("error", (e) => { if (e?.code === "EPIPE") process.exit(0); throw e; });
 
   switch (cmd) {
-    case "": (0,(await import("./cli/status.mjs").catch(onFail("status")))["handleDefault"])(); break;
+    case "": await (0,(await import("./cli/status.mjs").catch(onFail("status")))["handleDefault"])(); break;
     case "setup": await (0,(await import("./cli/setup.mjs").catch(onFail("setup")))["handleSetup"])(rest); break;
     case "next": (0,(await import("./cli/status.mjs").catch(onFail("status")))["handleNext"])(rest); break;
     case "bind": case "init": (0,(await import("./cli/bind.mjs").catch(onFail("bind")))["handleBind"])(rest); break;

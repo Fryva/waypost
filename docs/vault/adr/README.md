@@ -61,6 +61,7 @@ Waypost's own decisions, as vault artifacts checked by `waypost doctor`
 | [a-heavy-job-that-stops-using-cpu-is-killed-with-its-diagnostics-and-the-agent-is-told](./a-heavy-job-that-stops-using-cpu-is-killed-with-its-diagnostics-and-the-agent-is-told.md) | A heavy job that stops using CPU is killed with its diagnostics, and the agent is told | accepted | 2026-11-24 |
 | [project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner](./project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md) | Project Memory at scale: pointers grouped in one index, volume reduced by the owner | accepted | 2026-12-04 |
 | [scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks](./scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks.md) | Scope audit recovery: break-glass, and re-adoption when the hold's record breaks | proposed | 2026-12-04 |
+| [existing-projects-are-offered-waypost-after-install-never-connected-without-the-owners-yes](./existing-projects-are-offered-waypost-after-install-never-connected-without-the-owners-yes.md) | Existing projects are offered Waypost after install, never connected without the owner's yes | accepted | 2026-12-22 |
 
 ---
 
