@@ -172,7 +172,8 @@ export function gitHistory(git) {
   // have lost its parents; not one that descends from b.
   function requireWhole(b, listed) {
     const above = new Set([b]);
-    let rest = listed, before;
+    // Git lists the newest first; from the oldest, one pass settles a line of any length.
+    let rest = [...listed].reverse(), before;
     do {
       before = rest.length;
       rest = rest.filter(([id, ...parents]) => !(parents.some((p) => above.has(p)) && above.add(id)));

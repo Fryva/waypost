@@ -163,6 +163,7 @@ test("a signature header is no part of the message, and no temporary file stays"
   const body = `tree ${repo.tree(files({ a: "1" }))}\nparent ${root}\nauthor A <a@example.com> 1 +0000\ncommitter A <a@example.com> 1 +0000\n`
     + "gpgsig -----BEGIN SSH SIGNATURE-----\n \n Waypost-Story: WP-1/a\n -----END SSH SIGNATURE-----\n\nsubject\n\nWaypost-Story: WP-2/b\n";
   const signed = repo.write("commit", Buffer.from(body));
+  hostile(repo);
   const temporary = join(repo.dir, "tmp");
   mkdirSync(temporary);
   withEnv({ TMPDIR: temporary, TEMP: temporary, TMP: temporary }, () =>
@@ -257,4 +258,27 @@ test("many large files are read by batches", (t) => {
 test("every message is parsed when there are more than one batch of them", () => {
   const read = readTrailers(Array.from({ length: 2003 }, (_, i) => Buffer.from(`s\n\nWaypost-Story: WP-1/${i}\n`)));
   assert.deepEqual(read.map(([[, value]]) => value), read.map((_, i) => `WP-1/${i}`));
+});
+
+test("a freshness check's output grows with the commits, not with what they changed", (t) => {
+  const repo = scopeRepo(t), COMMITS = 40, dos = "src\\auth.js", all = { "src/x": "0", "src/\u00e9": "0", [dos]: "0" };
+  const x = repo.commit([], files(all), "x\n");
+  let head = x;
+  for (let i = 0; i < COMMITS; i++) head = repo.commit([head], files(Object.assign(all, { [`gen/file-${i}`]: "1" })), "more\n");
+  const git = openRepository(repo.dir);
+  const output = (path) => {
+    let bytes = 0;
+    const history = gitHistory((args, options) => {
+      const out = git(args, options);
+      if (args[0] === "diff-tree") bytes += out.length;
+      return out;
+    });
+    assert.deepEqual([...history.changedSince(x, head, [path])], []);
+    return bytes;
+  };
+  for (const path of ["src/x", "src/\u00e9"]) assert.ok(output(path) <= COMMITS * 60, path);
+  assert.ok(output(dos) > COMMITS * 60, "no pathspec carries its first segment");
+  // An empty root as the first parent of a merge: its step is no change of the path.
+  const flat = repo.commit([repo.commit([], files({}), "empty\n"), x], files({ "src/x": "0" }), "flat\n");
+  assert.deepEqual([...gitHistory(git).changedSince(x, flat, ["src/x"])], []);
 });

@@ -79,7 +79,8 @@ Each names items of the ADR's Acceptance, which stays the contract.
       files and pushes**, **Pin and closure**, **Fetch**, **Audit**,
       **Key lines** and the printed half of **Text** hold, and the parts of
       **Approvals** and **The audit's own zone** that a signature,
-      `--repository` or a pull request decides.
+      `--repository` or a pull request decides, and of **Scale** the
+      review's line for a path that is not valid UTF-8.
 - [ ] The live runbook passes on macOS, Linux and the Windows VM with every
       item of the epic's Expected Results, its results recorded.
 - [ ] A critic pass on the code and the runbook results.

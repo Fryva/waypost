@@ -55,7 +55,8 @@ refuses on it.
 Each names items of the ADR's Acceptance, which stays the contract.
 
 - [ ] The `doctor` half of **Zones**, **Reader** and **The audit's own
-      zone** holds.
+      zone** holds, and of **Scale**: a tracked path that is not valid
+      UTF-8 is a warning.
 - [ ] **Text**: a `why` with control, bidi, tag or variation characters is a
       `doctor` issue; what `doctor` prints is escaped.
 - [ ] **CLI**: `--touches a b` reports `b` as an error; `story scope add`

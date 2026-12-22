@@ -91,6 +91,9 @@ test("the story must be one, open and on the base", () => {
   const closed = on(root, { "docs/epics/WP-1/stories/a.md": story("done") });
   const branch = on(root, { [X]: "x1" }, A);
   refuse(closed, merge(branch, closed), `zone ${X}`);
+  // A path is git's bytes, a story's name is text.
+  const accented = repository({ [NEXT]: adr("accepted", zone("lib", ["caf\u00e9"])), "docs/epics/caf\u00c3\u00a9/stories/x.md": story() });
+  accented.pass(accented.root, accented.on(accented.root, { "lib/a.js": "a1" }, "caf\u00e9/x"));
 });
 
 test("every ordinary commit that touches the path counts", () => {
@@ -105,6 +108,7 @@ test("every ordinary commit that touches the path counts", () => {
   refuse(root, merge(allowed, other), `zone ${X}`, "a commit discarded by -s ours");
   const orphan = commit({ set: { [Y]: "y1" }, trailers: [["Waypost-Story", "WP-2/b"]] });
   refuse(root, merge(root, orphan, { take: { [Y]: orphan } }), `zone ${Y}`, "a root commit in the range");
+  refuse(root, merge(on(root, { [Y]: "y1" }, A), orphan, { take: { [Y]: orphan } }), `zone ${Y}`, "beside an allowed one");
 });
 
 test("a merge adds no basis of its own", () => {
@@ -138,6 +142,10 @@ test("the audit's own zone holds without an ADR, and no ADR opens it", () => {
   pass(root, approve(removed, root));
   const adopted = repository();
   adopted.pass(adopted.root, adopted.on(adopted.root, pin), "the first pin is not yet judged by itself");
+  const bare = repository({ ...pin, [AUTH]: "# no zone\n" });
+  for (const path of [".github/workflows/ci.yml", ".github/waypost/allowed_signers"]) {
+    bare.refuse(bare.root, bare.on(bare.root, { [path]: "1" }, A), `zone ${path}`, "with no ADR zone at all");
+  }
 });
 
 test("a fence crossing needs a fence commit, a tightening and a draft need nothing", () => {
@@ -182,6 +190,11 @@ test("a path that is not valid UTF-8 lies in every zone, and only where there is
   refuse(root, on(root, { [oddAdr]: adr("proposed") }), [`unreadable ${oddAdr}`, `zone ${oddAdr}`]);
   const free = repository({ [AUTH]: "# no zone\n" });
   free.pass(free.root, free.on(free.root, { [odd]: "1", [oddAdr]: "# no zone\n" }));
+  // A candidate already in the base: an owner may repair it, an approval may not.
+  const planted = repository({ [oddAdr]: adr("proposed", zone("lib")) }), repaired = planted.on(planted.root, { [oddAdr]: null });
+  planted.refuse(planted.root, planted.on(planted.root, { "bin/a": "1" }, A), "zone bin/a");
+  planted.refuse(planted.root, planted.approve(repaired, planted.root), `crossing ${oddAdr}`);
+  planted.pass(planted.root, planted.fence(repaired, planted.root));
 });
 
 test("a fence commit supersedes in one decision, the index and the views with it", () => {
@@ -221,6 +234,9 @@ test("the index may follow a fence commit where its zone allows the story", () =
 
 test("a fence commit goes stale with a candidate it carries, not with the views", () => {
   const { root, on, fence, merge, pass, refuse } = repository();
+
+  const whole = fence(root, root, { set: { [AUTH]: adr("superseded", zone("src/auth", ["WP-1"])), "docs/graph.md": "graph 1", [INDEX]: "index 1" } });
+  pass(root, on(whole, { "docs/graph.md": "graph 2", [INDEX]: "index 2" }), "the views reconciled after it");
   const signed = fence(root, root, { set: { [AUTH]: adr("accepted", zone("src/auth", ["WP-1", "WP-2"])) } });
   const views = on(root, { "docs/graph.md": "graph 9" });
   pass(views, merge(signed, views));
@@ -257,6 +273,8 @@ test("a decision over several candidates is kept whole", () => {
   refuse(root, on(signed, { [NEXT]: G }), `pin ${NEXT}`);
   refuse(root, on(signed, { [AUTH]: F }), `pin ${AUTH}`);
   pass(root, on(signed, { [AUTH]: F, [NEXT]: G }), "dropped whole");
+  const quiet = on(root, { "bin/q": "1" });
+  refuse(quiet, merge(signed, quiet, { take: { [NEXT]: quiet } }), `pin ${NEXT}`, "half of it dropped by the merge itself");
   const tight = on(root, { [NEXT]: adr("accepted", zone("lib"), zone("bin")) });
   const updated = on(merge(signed, tight), { [NEXT]: adr("accepted", zone("lib"), zone("bin")) });
   refuse(tight, updated, [`crossing ${AUTH}`, `pin ${AUTH}`, `pin ${NEXT}`]);
@@ -339,6 +357,7 @@ test("an approval holds for the path as approved", () => {
   const approved = approve(edit, root);
   pass(root, approved);
   refuse(root, on(approved, { [X]: "x2" }, A), `zone ${X}`);
+  refuse(root, on(approved, { [X]: { mode: "100755", content: "x1" } }, A), `zone ${X}`, "its mode alone");
   pass(root, approve(on(approved, { [X]: "x2" }, A), root));
   pass(root, on(approved, { [Y]: "y0" }), "approvals are per path");
   refuse(root, approve(edit, root, { signed: false }), [`zone ${X}`, `zone ${Y}`]);

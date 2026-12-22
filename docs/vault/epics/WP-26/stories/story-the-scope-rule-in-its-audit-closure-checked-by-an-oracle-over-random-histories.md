@@ -7,10 +7,10 @@ status: in-progress
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-23
 external_refs: {}
 tags: []
-code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs", "tests/scope-oracle.test.mjs", "tests/scope-history.test.mjs", "tests/scope-history-trees.test.mjs", "tests/scope-history-oracle.test.mjs", "tests/helpers/scope-repo.mjs", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs"]
+code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs", "tests/scope-oracle.test.mjs", "tests/scope-history.test.mjs", "tests/scope-history-trees.test.mjs", "tests/scope-history-oracle.test.mjs", "tests/lib-frontmatter.test.mjs", "tests/lib-node-index.test.mjs", "tests/lib-vault-facts.test.mjs", "tests/helpers/scope-repo.mjs", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs"]
 specs: []
 started_at: "2026-12-21T22:59:29.268Z"
 closed_at: null
@@ -103,23 +103,23 @@ Each names items of the ADR's Acceptance, which stays the contract. What
 needs a signature or the rendered review belongs to the audit workflow's
 story.
 
-- [ ] **Reader** (both items), **Fold**, **Classification** and **Parser**
-      hold.
-- [ ] **Rule (i)**, **Rule against merges**, **Fences**, **After a fence
+- [x] **Reader** (both items), **Fold**, **Classification** and **Parser**
+      hold. — evidence: tests/scope-reader.test.mjs#"the reader and doctor's parser read one status"
+- [x] **Rule (i)**, **Rule against merges**, **Fences**, **After a fence
       commit**, **Decisions over several candidates**, **Fence commits and
       (i)**, **Signers `C(q)`**, **Decisions whole** and **Plumbing** hold,
-      on the forms of the trailers alone.
-- [ ] **Approvals** hold except where a signature or `--repository`
+      on the forms of the trailers alone. — evidence: tests/scope-rule.test.mjs#"a decision over several candidates is kept whole"
+- [x] **Approvals** hold except where a signature or `--repository`
       decides, and the freshness check agrees with the step-by-step check
-      on random histories.
-- [ ] The rule's half of **Zones**, **Story**, **Trailer keys**, **The
-      audit's own zone** and **Scale** holds.
-- [ ] **Invariant oracle**: no random history passes the rule against the
-      brute-force reference, and each deliberately broken rule is caught.
-- [ ] The closure lint passes on every file of `scripts/audit/` and fails
-      on each seeded violation; a test fails on a second copy of the rule.
+      on random histories. — evidence: tests/scope-history-trees.test.mjs#"freshness through git is freshness step by step"
+- [x] The rule's half of **Zones**, **Story**, **Trailer keys**, **The
+      audit's own zone** and **Scale** holds. — evidence: tests/scope-rule.test.mjs#"the audit's own zone holds without an ADR, and no ADR opens it"
+- [x] **Invariant oracle**: no random history passes the rule against the
+      brute-force reference, and each deliberately broken rule is caught. — evidence: tests/scope-oracle.test.mjs#"whenever the rule passes, the owner's intent holds"
+- [x] The closure lint passes on every file of `scripts/audit/` and fails
+      on each seeded violation; a test fails on a second copy of the rule. — evidence: tests/scope-closure.test.mjs#"the closure lint catches each seeded violation"
 - [ ] `npm test` passes on Node 20, 22 and 24.
-- [ ] A critic pass on the code.
+- [x] A critic pass on the code. — evidence: four, in the Technical Notes
 
 ## Final Summary
 
@@ -148,10 +148,16 @@ story.
   *accept with fixes*, all taken, with a test each; the ADR's revision 97
   holds what changed in it. Left as they are: the time of a freshness
   check grows with commits times judged paths (8 s for 200 commits and
-  1,900 paths). A run holds the
-  trees of the base and the head, so a pull request adding hundreds of
-  thousands of paths from a few shared subtrees may exhaust a later run's
-  memory; the pull request that removes them still passes.
+  1,900 paths). A run holds the trees of the base and the head, so a pull
+  request adding hundreds of thousands of paths from a few shared subtrees
+  may exhaust a later run's memory; the pull request that removes them
+  still passes. The walk over a range's trees holds one level at a time:
+  505 MB for a flat folder of 2,000 files changed by 1,000 commits.
+- 2026-12-23, a reviewer pass against the criteria at 828f348: no wrong
+  verdict in the code. Eight sentences of the Acceptance were held by no
+  test; each has one now, seen to fail on its broken rule. The check that
+  a clone is complete took time quadratic in the range (2 s for 10,000
+  commits), now linear. Open: `npm test` on Node 20, 22 and 24.
 - For the next stories: `recipes/` and a `pin.mjs` that starts git itself
   need words of their own in the closure lint, which today takes modules
   alone and one spawner; `judge` trusts its caller that `base` is an
@@ -174,4 +180,4 @@ story.
 
 ---
 
-*Last updated: 2026-12-21*
+*Last updated: 2026-12-23*

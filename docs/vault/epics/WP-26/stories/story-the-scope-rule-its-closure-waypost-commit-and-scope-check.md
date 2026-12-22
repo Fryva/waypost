@@ -84,7 +84,8 @@ and is not repeated here.
 - [ ] **CLI**: `scope check` exits 0, 2, 3 and 4 as the ADR says;
       `scope audit --keys` never passes while signatures are not verified.
 - [ ] **Scale**: the number of git processes a command starts does not grow
-      with the number of zone paths.
+      with the number of zone paths; a path that is not valid UTF-8 is
+      named in a refusal and in `scope check` once, as "lies in every zone".
 - [ ] `npm test` passes on Node 20, 22 and 24.
 - [ ] A critic pass on the code.
 
