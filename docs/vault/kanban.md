@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-22T00:37:21.100Z
+generated_at: 2026-12-22T03:26:54.296Z
 
 ---
 
@@ -41,7 +41,6 @@ generated_at: 2026-12-22T00:37:21.100Z
 - [ ] [[epics/WP-14/stories/story-live-verification-codex-and-opencode-run-the-whole-loop|WP-14: Live verification: Codex and OpenCode run the whole loop]] #p1
 - [ ] [[epics/WP-15/stories/story-measure-the-git-common-dir-and-worktree-binding-on-macos-windows-and-a-cloud-drive|WP-15: Measure the git common dir and worktree binding on macOS, Windows and a cloud drive]] #p1
 - [ ] [[epics/WP-15/stories/story-waypost-commit-refuses-paths-given-without-the-double-dash-separator-so-a-shell-that-drops-it-cannot-commit-the-whole-shared-index|WP-15: waypost commit refuses paths given without the double-dash separator, so a shell that drops it cannot commit the whole shared index]] #p2
-- [ ] [[epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it|WP-15: waypost who names who holds a path and in which tree, and refusals point to it]] #p2
 - [ ] [[epics/WP-18/stories/story-capacity-verified-on-linux-and-windows-virtual-machines|WP-18: Capacity verified on Linux and Windows virtual machines]] #p1
 - [ ] [[epics/WP-19/stories/story-agentsmd-is-not-evidence-that-codex-is-used-here|WP-19: setup asked the filesystem alone about which harnesses a project uses]] #p1
 - [ ] [[epics/WP-19/stories/story-codex-keeps-one-session-and-direct-installers-see-the-running-harness|WP-19: Codex keeps one session and direct installers see the running harness]] #p2
@@ -74,6 +73,7 @@ generated_at: 2026-12-22T00:37:21.100Z
 - [x] [[epics/WP-15/stories/story-a-lease-names-its-base-so-a-vault-file-and-a-root-file-of-the-same-name-never-collide|WP-15: A lease names its base, so a vault file and a root file of the same name never collide]] #p2 #done
 - [x] [[epics/WP-15/stories/story-a-refused-waypost-commit-leaves-the-shared-index-as-it-found-it|WP-15: A refused waypost commit leaves the shared index as it found it]] #p2 #done
 - [x] [[epics/WP-15/stories/story-the-test-suite-never-writes-into-the-repositorys-own-coordination-directory|WP-15: The test suite never writes into the repository's own coordination directory]] #p2 #done
+- [x] [[epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it|WP-15: waypost who names who holds a path and in which tree, and refusals point to it]] #p2 #done
 - [x] [[epics/WP-16/stories/story-adr-0011-accepted-guards-and-draftedby-in-adr-frontmatter|WP-16: ADR-0011 accepted: guards and drafted_by in ADR frontmatter]] #p1 #done
 - [x] [[epics/WP-16/stories/story-command-guards-opt-in-behind-vault-config-never-run-by-fix|WP-16: check guards name the project's own fitness command; doctor prints it and never runs it]] #p2 #done
 - [x] [[epics/WP-16/stories/story-doctor-evaluates-regex-guards-of-accepted-adrs|WP-16: doctor evaluates regex guards of accepted ADRs]] #p1 #done

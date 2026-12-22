@@ -3,17 +3,17 @@ type: story
 id: "story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it"
 epic: "WP-15"
 title: "waypost who names who holds a path and in which tree, and refusals point to it"
-status: in-progress
+status: done
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-22
 external_refs: {}
 tags: []
 code_refs: ["scripts/presence-places.mjs", "bin/cli/who.mjs", "bin/waypost.mjs", "scripts/lib.mjs", "scripts/presence.mjs", "scripts/commit.mjs", "scripts/brief.mjs", "tests/who.test.mjs", "bin/cli/help.mjs", "docs/cli-reference.md", "skills/waypost-commit/SKILL.md", "tests/harness.test.mjs"]
 specs: []
 started_at: "2026-12-21T22:18:03.730Z"
-closed_at: null
+closed_at: "2026-12-22T03:26:52.505Z"
 plan_updated_at: "2026-12-21T22:18:03.730Z"
 ---
 
@@ -22,7 +22,7 @@ plan_updated_at: "2026-12-21T22:18:03.730Z"
 | Field | Value |
 |---|---|
 | **Epic** | [WP-15](../epic.md) |
-| **Status** | in-progress |
+| **Status** | done |
 | **Priority** | p2 |
 | **Assignee** | Ivan Morozov |
 
@@ -67,8 +67,22 @@ no `ask` line is printed.
 
 ## Final Summary
 
-<!-- Written at the done gate (waypost story close): what changed, why,
-     tests executed, risks and follow-ups. -->
+A blocked session can now ask who holds a path: `waypost who <path…>` names the
+holder, its working tree and how recently it was seen, and who else worked here
+in the last day. The `lease`, `commit`, claim and merge refusals and `brief`
+name the next command. Presence and lease records carry `git_dir`, which is
+what tells the main checkout from a worktree on any host.
+
+Tests: a fresh-context review, its findings fixed; the full suite in a clean
+worktree at 896bf16 gave 2774 passed, 10 skipped, 2 failed. The two (`AC12` in
+`tests/limit.test.mjs`) inherited a `WAYPOST_PROJECT_DIR` set for that run and
+pass without it. In a rerun of that file one other test hit its own 20 s
+timeout under load; it passed in the full run and twice alone. Checked by hand
+from the Mac against Debian and Windows 11 (Technical Notes).
+
+Left open: the `no bound vault` message that hides git's ownership refusal in a
+Windows worktree; the first read after a long absence showing silent sessions
+as live. Stage 2 of the ADR (messages between sessions) is not started.
 
 ## Technical Notes
 
@@ -113,4 +127,4 @@ wp-who-win on FROSTBEBE`. No main checkout read as `place unknown`.
 
 ---
 
-*Last updated: 2026-12-21*
+*Last updated: 2026-12-22*
