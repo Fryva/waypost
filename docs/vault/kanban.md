@@ -2,12 +2,14 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-21T22:14:10.565Z
+generated_at: 2026-12-22T00:37:21.100Z
 
 ---
 
 ## Backlog
 
+- [ ] [[epics/WP-15/stories/story-an-exported-waypostsessionid-is-sanitised-once-at-entry-so-presence-leases-sessions-and-commit-agree-on-one-id|WP-15: An exported WAYPOST_SESSION_ID is sanitised once at entry, so presence, leases, sessions and commit agree on one id]] #p2
+- [ ] [[epics/WP-15/stories/story-waypost-ask-and-inbox-a-message-to-a-session-by-id-a-notice-at-every-working-command-and-refusals-that-print-the-line|WP-15: waypost ask and inbox: a message to a session by id, a notice at every working command, and refusals that print the line]] #p2 #blocked
 - [ ] [[epics/WP-16/stories/story-live-verification-cursor-gemini-cli-and-copilot|WP-16: Live verification: Cursor, Gemini CLI and Copilot]] #p2 #blocked
 - [ ] [[epics/WP-17/stories/story-doctor-and-next-surface-build-artifacts-the-cleanup-prompt|WP-17: doctor and next surface build artifacts]] #p2
 - [ ] [[epics/WP-17/stories/story-verified-on-linux-and-windows-virtual-machines|WP-17: Verified on Linux and Windows virtual machines]] #p2 #blocked
@@ -21,10 +23,14 @@ generated_at: 2026-12-21T22:14:10.565Z
 - [ ] [[epics/WP-20/stories/story-reviewed-integration-and-team-aware-story-gates|WP-20: Reviewed integration and team-aware story gates]] #p1 #blocked
 - [ ] [[epics/WP-20/stories/story-team-cli-orientation-and-deterministic-diagnostics|WP-20: Team CLI orientation and deterministic diagnostics]] #p1 #blocked
 - [ ] [[epics/WP-20/stories/story-automatic-model-routing-by-task-complexity-and-expected-cost|WP-20: Automatic model routing by task complexity and expected cost]] #p1 #blocked
+- [ ] [[epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives|WP-20: A native team peer gets a session id of its own instead of the lead id its environment derives]] #p2
 - [ ] [[epics/WP-22/stories/story-a-source-on-another-machine-reaches-each-vm-through-a-local-cache|WP-22: A source on another machine reaches each VM through a local cache]] #p2 #blocked
 - [ ] [[epics/WP-22/stories/story-each-machine-replies-in-its-own-users-language|WP-22: Each machine replies in its own user's language]] #p2 #blocked
 - [ ] [[epics/WP-22/stories/story-global-rules-reach-every-installed-harness-and-doctor-refuses-a-machine-where-they-do-not|WP-22: Global rules reach every installed harness, and doctor refuses a machine where they do not]] #p2
 - [ ] [[epics/WP-22/stories/story-the-owners-global-files-on-every-machine-migrate-into-the-one-source|WP-22: The owner's global files on every machine migrate into the one source]] #p2 #blocked
+- [ ] [[epics/WP-26/stories/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one|WP-26: Doctor checks zones and story scopes, and waypost story scope add writes one]] #p2 #blocked
+- [ ] [[epics/WP-26/stories/story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant|WP-26: The audit workflow and the signing recipes as code, with a test per invariant]] #p2 #blocked
+- [ ] [[epics/WP-26/stories/story-the-scope-rule-its-closure-waypost-commit-and-scope-check|WP-26: waypost commit, merge and scope check refuse on the scope rule]] #p2 #blocked
 
 ## ToDo
 
@@ -35,12 +41,14 @@ generated_at: 2026-12-21T22:14:10.565Z
 - [ ] [[epics/WP-14/stories/story-live-verification-codex-and-opencode-run-the-whole-loop|WP-14: Live verification: Codex and OpenCode run the whole loop]] #p1
 - [ ] [[epics/WP-15/stories/story-measure-the-git-common-dir-and-worktree-binding-on-macos-windows-and-a-cloud-drive|WP-15: Measure the git common dir and worktree binding on macOS, Windows and a cloud drive]] #p1
 - [ ] [[epics/WP-15/stories/story-waypost-commit-refuses-paths-given-without-the-double-dash-separator-so-a-shell-that-drops-it-cannot-commit-the-whole-shared-index|WP-15: waypost commit refuses paths given without the double-dash separator, so a shell that drops it cannot commit the whole shared index]] #p2
+- [ ] [[epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it|WP-15: waypost who names who holds a path and in which tree, and refusals point to it]] #p2
 - [ ] [[epics/WP-18/stories/story-capacity-verified-on-linux-and-windows-virtual-machines|WP-18: Capacity verified on Linux and Windows virtual machines]] #p1
 - [ ] [[epics/WP-19/stories/story-agentsmd-is-not-evidence-that-codex-is-used-here|WP-19: setup asked the filesystem alone about which harnesses a project uses]] #p1
 - [ ] [[epics/WP-19/stories/story-codex-keeps-one-session-and-direct-installers-see-the-running-harness|WP-19: Codex keeps one session and direct installers see the running harness]] #p2
 - [ ] [[epics/WP-20/stories/story-participant-identity-and-owner-approved-model-policy|WP-20: Participant identity and automatic model strength discovery]] #p1
 - [ ] [[epics/WP-20/stories/story-quota-exhaustion-redistributes-leadership-and-independent-review-safely|WP-20: Quota exhaustion redistributes leadership and independent review safely]] #p1
 - [ ] [[epics/WP-21/stories/story-execute-paired-token-economy-smoke-under-the-owner-allocation|WP-21: Execute paired token economy smoke under the owner allocation]] #p2
+- [ ] [[epics/WP-26/stories/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories|WP-26: The scope rule in its audit closure, checked by an oracle over random histories]] #p2
 
 ## Review
 

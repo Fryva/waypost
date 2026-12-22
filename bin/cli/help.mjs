@@ -92,6 +92,8 @@ WORKING IN SEVERAL HARNESSES AT ONCE
   lease <path…>            announce the files you are editing right now, so a
                            session on another device does not touch them
                            (lease list | lease release [path…])
+  who <path…>              who holds a path, in which working tree, and who else
+                           worked here in the last day [--all] [--json]
   watch                    stay live: beat on an interval and report who joins,
                            leaves or picks up a story on another device
   team status [<id>]       experimental host-local task authority and inboxes

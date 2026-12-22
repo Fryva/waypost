@@ -4,7 +4,7 @@ description: Use when about to commit, revert, stash or reset in a project with 
 license: MIT
 metadata:
   waypost-source: skills/waypost-commit/SKILL.md
-  waypost-hash: 213a0a5ba7c3
+  waypost-hash: c80c1ccb883a
 ---
 
 # Commit through waypost
@@ -14,7 +14,8 @@ metadata:
   writes the `Waypost-Harness` / `Waypost-Session` / `Waypost-OS` / `Waypost-Story` trailers.
   One story per commit.
 - Other sessions may be live in this repository, on this machine or another:
-  `waypost sessions` lists them, `waypost lease list` what they are editing.
+  `waypost sessions` lists them, `waypost lease list` what they are editing,
+  `waypost who <path>` who holds a path and in which working tree.
   If the checkout is shared with another live session, `waypost brief` says
   so: commit verified work at once, and never run `git checkout --`,
   `git restore`, `git stash`, `git reset --hard` or `git clean` on paths you

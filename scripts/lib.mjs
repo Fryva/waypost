@@ -133,21 +133,27 @@ export function resolveVaultPath(p) {
 // caller's directory. null means "no repository here": no git, a bare one, or
 // a directory outside any checkout — and every caller falls back to the
 // ADR-0007 shape.
-const _common = new Map();
-export function gitCommonDir(root = projectRoot()) {
-  if (_common.has(root)) return _common.get(root);
-  let out = null;
+//
+// gitDirs() asks for this worktree's own git dir in the same breath: equal to
+// the common one in the main working tree, `<common>/worktrees/<name>` in a
+// linked one (presence-places.mjs).
+const _dirs = new Map();
+export function gitDirs(root = projectRoot()) {
+  if (_dirs.has(root)) return _dirs.get(root);
+  let out = { common: null, git: null };
   try {
-    const r = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir", "--is-bare-repository"],
+    const r = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir", "--is-bare-repository", "--absolute-git-dir"],
       { cwd: root, encoding: "utf8", timeout: 5000 });
     if (r.status === 0) {
-      const [dir, bare] = String(r.stdout).trim().split(/\r?\n/);
-      if (dir && bare !== "true") out = dir.replace(/\\/g, "/").replace(/\/+$/, "");
+      const [dir, bare, own] = String(r.stdout).trim().split(/\r?\n/);
+      const norm = (p) => p.replace(/\\/g, "/").replace(/\/+$/, "");
+      if (dir && bare !== "true") out = { common: norm(dir), git: own ? norm(own) : null };
     }
   } catch { /* no git: no repository */ }
-  _common.set(root, out);
+  _dirs.set(root, out);
   return out;
 }
+export const gitCommonDir = (root = projectRoot()) => gitDirs(root).common;
 
 export function mainWorktree(root = projectRoot()) {
   const c = gitCommonDir(root);

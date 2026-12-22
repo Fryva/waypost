@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `waypost who <path…>` (ADR "Find and ask", stage 1): who holds a path — exact, directory and nested leases, across the vault boundary — with the holder's liveness, the lease's age and the working tree it is in (`this tree`, `this tree (via <host>)`, a sibling or removed worktree), and who else worked here in the last 24 h. It does not beat. Presence records and leases now carry `git_dir`. The refusals of `waypost lease` and `waypost commit`, and `waypost brief`, name the next command (WP-15).
+
 - `waypost doctor --memory` reports a lost Memory index (ADR "Project Memory at scale: pointers grouped in one index, volume reduced by the owner", accepted): `memory-index-lost`, an `issue` (exit 1), for `MEMORY.md` absent beside at least 10 topics, fewer than 10 % of at least 10 topics pointed, or — when the Memory directory is itself a git work tree — at least 5 fewer pointers than `MEMORY.md` at its `HEAD` or `HEAD`'s `Format:` line gone. `HEAD` is only read (`git --no-optional-locks show`); any git failure is silent. In a live run an OpenCode session had replaced a 294-pointer index with a 321-byte one and doctor exited 0. More than half of the topics with no pointer is now a `warn`; a part `<name>--NN-*.md` counts as pointed when `<name>.md` is pointed and links it within its first 20 000 characters; both size findings end with a sentence for the owner.
 
 ### Fixed

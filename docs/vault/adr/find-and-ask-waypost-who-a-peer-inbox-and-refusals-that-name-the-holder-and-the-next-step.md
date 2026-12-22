@@ -2,17 +2,17 @@
 type: adr
 id: "find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step"
 title: "Find and ask: waypost who, a peer inbox, and refusals that name the holder and the next step"
-status: proposed
+status: accepted
 date: 2026-11-21
 authors: ["Ivan Morozov"]
 tags: []
 external_refs: {}
 supersedes: null
 superseded_by: null
-review_status: pending
-reviewed_at: null
+review_status: reviewed
+reviewed_at: 2026-12-22
 drafted_by: {"harness":"claude","provider":null,"date":"2026-11-21"}
-code_refs: ["scripts/commit.mjs", "scripts/brief.mjs", "scripts/lib.mjs", "scripts/presence.mjs", "scripts/presence-checkout.mjs", "scripts/presence-liveness.mjs", "scripts/presence-storage.mjs", "scripts/sessions.mjs", "scripts/lib-session-identity.mjs", "scripts/agents-detection.mjs", "scripts/team-mcp.mjs", "scripts/team-host.mjs", "scripts/lib-atomic-write.mjs", "bin/waypost.mjs", "bin/cli/core.mjs", "bin/cli/run.mjs", "bin/cli/handoff-process.mjs", "bin/cli/handoff-prepare.mjs", "skills/waypost-commit/SKILL.md", "docs/cli-reference.md", "tests/commits.test.mjs", "tests/presence.test.mjs", "tests/harness.test.mjs", "bin/cli/who.mjs (planned)", "bin/cli/inbox.mjs (planned)", "tests/who.test.mjs (planned)", "tests/inbox.test.mjs (planned)"]
+code_refs: ["scripts/commit.mjs", "scripts/brief.mjs", "scripts/lib.mjs", "scripts/presence.mjs", "scripts/presence-checkout.mjs", "scripts/presence-liveness.mjs", "scripts/presence-storage.mjs", "scripts/sessions.mjs", "scripts/lib-session-identity.mjs", "scripts/agents-detection.mjs", "scripts/team-mcp.mjs", "scripts/team-host.mjs", "scripts/lib-atomic-write.mjs", "bin/waypost.mjs", "bin/cli/core.mjs", "bin/cli/run.mjs", "bin/cli/handoff-process.mjs", "bin/cli/handoff-prepare.mjs", "skills/waypost-commit/SKILL.md", "docs/cli-reference.md", "tests/commits.test.mjs", "tests/presence.test.mjs", "tests/harness.test.mjs", "scripts/presence-places.mjs", "bin/cli/who.mjs", "bin/cli/inbox.mjs (planned)", "tests/who.test.mjs", "tests/inbox.test.mjs (planned)"]
 related: "ADR-0006 (commit protocol), ADR-0007 (presence and leases), ADR-0008 (token budget), ADR-0010 (coordination follows the repository), Session and tree identity (proposed, parked 2026-11-22), Isolate and land (proposed, parked 2026-11-22), the rule-compliance-at-control-points ADR (proposed), the cooperative team inbox (team-mcp); split from the unaccepted 'Who edits what' draft"
 guards: []
 ---
@@ -21,7 +21,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revision 11, 2026-12-22, after the acceptance critic pass on revision 10; scope set by the owner: finding and asking on today's session ids, no authentication, `--force` unchanged |
+| **Status** | accepted (2026-12-22, by the owner; revision 11, after the acceptance critic pass on revision 10); scope set by the owner: finding and asking on today's session ids, no authentication, `--force` unchanged |
 | **Date** | 2026-11-21 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0006, ADR-0007, ADR-0008, ADR-0010, Session and tree identity (parked), Isolate and land (parked), rule-compliance ADR, team inbox |
@@ -52,11 +52,11 @@ its own story:
   path, which `readLeases` drops;
 - an exported `WAYPOST_SESSION_ID` is used raw by presence and leases and
   sanitised by `sessions` and `commit`, so `dev:1` is two sessions —
-  **needed before the inbox ships**;
+  **needed before the inbox ships** ([story](../epics/WP-15/stories/story-an-exported-waypostsessionid-is-sanitised-once-at-entry-so-presence-leases-sessions-and-commit-agree-on-one-id.md));
 - a native team peer inherits the lead's id through its environment (WP-20;
   dropping `WAYPOST_*` is not enough, the id is derived again from
   `CLAUDE_CODE_SESSION_ID` and the like) —
-  **needed before the inbox ships**, or the peer reads the lead's messages.
+  **needed before the inbox ships** ([story](../epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives.md)), or the peer reads the lead's messages.
 
 **Not decided here** (owner, 2026-11-21/22): Waypost does not authenticate
 sessions — a borrowed id acts as that session, a stated residual; `--force`
@@ -389,7 +389,7 @@ And, recorded in the story:
 
 ## Owner's answers
 
-Proposed; accepting this ADR confirms them.
+Confirmed by the owner on acceptance, 2026-12-22.
 
 1. One ADR, two stories; stage 1 ships without waiting for the inbox.
 2. Recent sessions reach back 24 h, by the D-3 rule every other command uses,

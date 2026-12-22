@@ -24,12 +24,10 @@ function leaseArgs(rest) {
 
 // Working commands beat presence automatically; lookups do not. Best-effort,
 // disabled by WAYPOST_NO_BEAT=1.
-// "clean" is deliberately NOT here, unlike "size": it is a working command
-// that will remove things once --apply lands (the next commit), so it beats
-// the heartbeat like any other write-side command; a plan-only run today
-// costs one extra beat, which is cheap.
+// "clean" is deliberately NOT here, unlike "size": it removes things with
+// --apply, so it beats like any other write-side command.
 const QUIET_COMMANDS = new Set(["help", "--help", "-h", "version", "--version", "-v",
-  "harnesses", "prompt", "skill", "skills", "agents", "log", "storage", "merge-derived", "size", "capacity"]);
+  "harnesses", "prompt", "skill", "skills", "agents", "log", "storage", "merge-derived", "size", "capacity", "who"]);
 
 async function heartbeat(cmd) {
   if (QUIET_COMMANDS.has(cmd) || process.env.WAYPOST_NO_BEAT) return;
@@ -200,6 +198,7 @@ async function main() {
     case "log": run("commit", ["--log", ...rest]); break;
     case "merge-derived": run("merge-derived", rest); break;
     case "lease": run("presence", leaseArgs(rest)); break;
+    case "who": await (0,(await import("./cli/who.mjs").catch(onFail("who")))["handleWho"])(rest); break;
     case "storage": run("presence", ["storage"]); break;
     case "watch": run("presence", ["watch", ...rest]); break;
     case "tokens": run("tokens", rest); break;

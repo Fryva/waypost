@@ -4,6 +4,7 @@ export { vaultRel, vaultOffset, sharedTree, SHARED_TREE_ADVICE, sharedWith } fro
 import { peers, prunePresence, CONFLICT_COPY } from "./presence-liveness.mjs";
 export { LIVE_WINDOW_MS, peers, prunePresence, pruneOldPlace } from "./presence-liveness.mjs";
 import { storageOf, coordinationDirs, presenceDir, leaseDir, legacyPresenceDir, legacyLeaseDir } from "./presence-storage.mjs";
+import { spelled, whoLines } from "./presence-places.mjs";
 import { leaseRunEnd } from "./presence-lease-groups.mjs";
 export { storageOf, coordinationDirs, presenceDir, leaseDir, hostSlug } from "./presence-storage.mjs";
 import { harnessProcess, processTable, processGone } from "./presence-process.mjs";
@@ -48,7 +49,7 @@ import {
 import { basename, join, dirname } from "node:path";
 import { hostname, platform, release as osRelease, userInfo } from "node:os";
 import { fileURLToPath } from "node:url";
-import { readConfig, projectRoot, ignoreEpipe, writeFileAtomic, sessionId, gitCommonDir } from "./lib.mjs";
+import { readConfig, projectRoot, ignoreEpipe, writeFileAtomic, sessionId, gitDirs } from "./lib.mjs";
 
 export const BEAT_INTERVAL_MS = 30_000;
 
@@ -76,7 +77,8 @@ export function selfDescriptor(sessionId, harness) {
     user: (() => { try { return userInfo().username; } catch { return null; } })(),
     harness: harness || process.env.WAYPOST_HARNESS || null,
     project_root: projectRoot(),
-    common_dir: gitCommonDir(),
+    common_dir: gitDirs().common,
+    git_dir: gitDirs().git,
   };
 }
 
@@ -225,6 +227,8 @@ export function acquire(vault, paths, { sessionId, harness = null, now = Date.no
       host_id: hostId(),
       os: platform(),
       harness: harness || process.env.WAYPOST_HARNESS || null,
+      common_dir: gitDirs().common,
+      git_dir: gitDirs().git,
       acquired_at: new Date(now).toISOString(),
     };
     const rivals = readLeases(vault, { now, self: sessionId }).filter((l) => sameLease(l, key) && !l.mine);
@@ -353,6 +357,8 @@ function main() {
         else process.stdout.write(`REFUSED   ${r.path}  — ${r.reason}`
           + (r.by ? `: ${r.by.session} on ${r.by.host} (${r.by.harness || "?"})` : "") + "\n");
       }
+      const held = paths.filter((p) => out.results.some((r) => !r.ok && r.by && r.path === vaultRel(p, vault)));
+      process.stdout.write(whoLines(held.map((p) => spelled(p, vault))));
       if (out.storage.kind !== "local") {
         process.stdout.write(`\n(${out.storage.provider}: waited ${out.settle_ms}ms for the write to settle; another device's lease can still be up to ~${Math.round(out.storage.lag_ms / 1000)}s behind)\n`);
       }

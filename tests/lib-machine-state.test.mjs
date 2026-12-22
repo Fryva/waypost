@@ -11,7 +11,7 @@ const source=readFileSync(new URL("../scripts/lib-machine-state.mjs",import.meta
 
 test("machine-state leaf preserves facade bindings, arities and read budget",()=>{
   assert.deepEqual(Object.keys(leaf).sort(),[...names].sort());
-  assert.equal(Object.keys(facade).length,101);
+  assert.equal(Object.keys(facade).length,102);
   for(const name of names){
     assert.equal(facade[name],leaf[name]);
     if(typeof leaf[name]==="function"){

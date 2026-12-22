@@ -57,6 +57,7 @@ import { sessionId, claimsOf, CLAIM_WINDOW_MS } from "./sessions.mjs";
 import { osTag, readLeases, vaultRel, sharedTree, sharedWith, peers } from "./presence.mjs";
 import { leaseKey, sameLease } from "./presence-checkout.mjs";
 import { runReconcile } from "./reconcile.mjs";
+import { whoLines } from "./presence-places.mjs";
 import { hostId } from "./presence-host.mjs";
 
 // The team gate refuses by throwing a coded error; that is an answer, not a
@@ -177,10 +178,10 @@ export function conflicts(story, cfg, self) {
 // function acquire() uses, so the two can never disagree (a vault bound to the
 // checkout itself makes every path a vault key). A lease written before
 // records had a base matches either spelling, as it always did.
-export function leasesOverStaged(staged, cfg, self) {
+export function leasesOverStaged(staged, cfg, self, leases = null) {
   if (!cfg || !cfg.vault_path) return [];
   const keys = staged.map((f) => [leaseKey(f, cfg.vault_path), f]);
-  return readLeases(cfg.vault_path, { self })
+  return (leases || readLeases(cfg.vault_path, { self }))
     .filter((l) => l.live && !l.mine && keys.some(([k, f]) => sameLease(l, k) || (!l.base && sameLease(l, { path: f }))));
 }
 
@@ -278,13 +279,15 @@ function inProgressRefusal(cfg, self, op = inProgress()) {
   if (starter && starter.session !== self && all.some((p) => p.session === starter.session && !p.ended)) {
     return `${what} is in progress in this working tree, started by ${starter.session}.\n`
       + "       It is theirs to resolve and commit; your paths would enter it. Commit after it lands, or from your own worktree.\n"
+      + "       Who is live: waypost sessions\n"
       + "       If that session is gone for good: waypost sessions --prune --older-than 1h";
   }
   const here = all.filter((p) => p.live && !p.self && p.project_root && sharesThisTree(p.project_root));
   if (!here.length) return null;
   return `${what} is in progress in this working tree with no recorded starter, and other live sessions work in it: `
     + `${here.map((p) => `${p.session} (${p.harness || "?"})`).join(", ")}.\n`
-    + "       Whoever started it finishes it with git; your commit would take it and stage your paths into it.";
+    + "       Whoever started it finishes it with git; your commit would take it and stage your paths into it.\n"
+    + "       Who is live: waypost sessions";
 }
 
 // The options main() reads before "--" (bin/waypost.mjs leaves `--id` in argv).
@@ -340,6 +343,7 @@ function main() {
   const others = conflicts(story, cfg, self);
   if (others.length && !has("--force")) {
     die(`story ${story} is claimed by ${others.map((o) => `${o.session} (${o.harness || "?"}, last seen ${o.at})`).join(", ")}.\n`
+      + "       Who is live: waypost sessions\n"
       + "       Coordinate, or re-run with --force if you know they are done.");
   }
 
@@ -455,6 +459,7 @@ function main() {
   if (leased.length && !has("--force")) {
     die("these files are leased by another live session:\n"
       + leased.map((l) => `       ${l.path} — ${l.session} on ${l.host} (${l.harness || "?"})\n`).join("")
+      + whoLines(staged.filter((f) => leasesOverStaged([f], cfg, self, leased).length), "       ")
       + "       Wait for them, or re-run with --force if you know they stopped.");
   }
 
