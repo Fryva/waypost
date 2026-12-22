@@ -58,8 +58,8 @@ test("bind and setup write nothing where git refuses the directory, and work aga
   const { root, wt, run, bind } = fixture(t);
   bind();
   const refuse = { GIT_TEST_ASSUME_DIFFERENT_OWNER: "1" };
-  for (const args of [["bind", "docs/vault"], ["bind", "docs/other", "--force"], ["setup"]]) {
-    assert.match(run(wt, args, refuse), /bind: nothing written — .*git refuses this directory \(dubious ownership\)[^]*^exit 1$/m, args.join(" "));
+  for (const args of [["bind", "docs/vault"], ["bind", "docs/other", "--force"], ["setup"], ["setup", "--dry-run"]]) {
+    assert.match(run(wt, args, refuse), /(bind|setup): nothing written — .*git refuses this directory \(dubious ownership\)[^]*^exit 1$/m, args.join(" "));
     for (const p of [".waypost", ".claude", ".agents", "AGENTS.md", "docs/other"]) assert.ok(!existsSync(join(wt, p)), `${args.join(" ")} left ${p}`);
   }
   assert.match(run(wt, ["status"]), /inherited from the main worktree/);

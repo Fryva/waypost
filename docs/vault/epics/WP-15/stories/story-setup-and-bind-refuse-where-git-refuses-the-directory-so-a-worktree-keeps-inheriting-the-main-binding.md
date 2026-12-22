@@ -48,7 +48,7 @@ after git was allowed. The owner decided on 2026-12-22 that both refuse there.
 
 ## Acceptance Criteria
 
-- [x] where git refuses the directory and no binding is found, `bind` (with `--force` too) and `setup` exit with git's reason and write nothing, and the worktree inherits again once git answers — evidence: tests/no-vault.test.mjs#"bind and setup write nothing where git refuses the directory, and work again once it does not"
+- [x] where git refuses the directory and no binding is found, `bind` (with `--force` too) and `setup` (with `--dry-run` too) exit with git's reason and write nothing, and the worktree inherits again once git answers — evidence: tests/no-vault.test.mjs#"bind and setup write nothing where git refuses the directory, and work again once it does not"
 - [x] a project with its own binding, and an unbound one git reads, bind as before — evidence: tests/no-vault.test.mjs#"bind and setup write nothing where git refuses the directory, and work again once it does not"; tests/no-vault.test.mjs#"an unbound project git reads normally is still told to bind"
 
 ## Final Summary
@@ -61,19 +61,19 @@ write, and `--force` does not skip it.
 Tests: the full suite in a clean worktree on fe9927f, 2799 passed, 0 failed, 10
 skipped. A fresh-context review followed; its fixes (the "then retry" wording,
 the exit code asserted) were checked with the four affected test files, 31
-passed, not with another full run. Not run on Windows.
+passed, not with another full run. The `--dry-run` follow-up of 2026-12-23: the
+full suite on 9f8a52f, 2815 passed, 0 failed, 10 skipped. Not run on Windows.
 
-Left open: `setup --dry-run` still says "would bind vault", and the CHANGELOG
-has no line yet; another session held both files. `bind` still writes a separate
-binding when git gives no answer within 5 s, or when the main checkout moved.
+Left open: `bind` still writes a separate binding when git gives no answer
+within 5 s, or when the main checkout moved.
 
 ## Technical Notes
 
 The refusal covers an unbound main checkout too (a CI container whose checkout
 belongs to another user): allow it with `safe.directory` first, then bind.
 
-`waypost setup --dry-run` still says "would bind vault": `bin/cli/setup.mjs` was
-held by another session. It writes nothing.
+`setup` asks for itself before it prints a step, so `--dry-run` refuses too
+(added on 2026-12-23, once another session had released `bin/cli/setup.mjs`).
 
 ## Dependencies
 

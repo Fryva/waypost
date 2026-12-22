@@ -1,4 +1,5 @@
 // Waypost CLI: setup.
+import { noVault } from "../../scripts/no-vault.mjs";
 import { handleBind, handleScaffold } from "./bind.mjs";
 import { applyClean } from "./clean-apply.mjs";
 import { gatherCleanContext, isHarnessDetected, planFromContext, printAuditSummary } from "./clean-plan.mjs";
@@ -33,6 +34,9 @@ async function handleSetup(args) {
   const step = (label, fn) => { if (dry) { say(`would ${label}`); return null; } say(label); return fn(); };
 
   const existing = readConfig();
+  // Before anything is said to be done, and for --dry-run too: `bind` would refuse.
+  const refused = (!existing || !existing.vault_path) && noVault("");
+  if (refused) fail(`setup: nothing written — ${refused}`);
   const vault = opt(args, "--vault") || (existing && existing.vault_path) || guessVault();
   say(`project ${projectRoot()}`);
 

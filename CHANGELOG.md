@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `waypost setup` ignored words it did not know and connected the current project; it now refuses them before writing anything.
 
-- In a worktree git refuses over its owner (`dubious ownership`, as on Windows for a repository on a network share) every command that said `no bound vault — run waypost bind`, or `waypost setup`, now gives git's reason and the `safe.directory` command git suggests. The binding was there all along; only git could name the main worktree that holds it.
+- In a worktree git refuses over its owner (`dubious ownership`, as on Windows for a repository on a network share) every command that said `no bound vault — run waypost bind`, or `waypost setup`, now gives git's reason and the `safe.directory` command git suggests. The binding was there all along; only git could name the main worktree that holds it. `waypost bind` and `waypost setup` (`--dry-run` too) refuse there and write nothing: the separate binding they used to write stopped the worktree from inheriting the main one for good.
 
 - `waypost commit` refuses a path, or an option it does not know, placed before `--` (or with no `--` at all) instead of ignoring it and committing the whole index. PowerShell drops a bare `--` when it calls the npm `.ps1` shim, which turned `waypost commit -m x -- a.md` into a commit of everything another session had staged; the refusal says to quote it, `'--'` (WP-15).
 
