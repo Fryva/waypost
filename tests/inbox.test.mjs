@@ -16,7 +16,7 @@ const BIN = join(dirname(dirname(fileURLToPath(import.meta.url))), "bin", "waypo
 const HOST = hostname().split(".")[0];
 const MIN = 60_000, DAY = 24 * 60 * MIN;
 const iso = (agoMs) => new Date(Date.now() - agoMs).toISOString();
-const NOTICE = /^waypost: (\d+) unacknowledged messages? from other sessions — run `waypost inbox` in the shell$/m;
+const NOTICE = /^waypost: (\d+) unacknowledged messages? from other sessions: run `waypost inbox` in the shell$/m;
 const mid = (n) => String(n).padStart(16, "0");
 
 const gitEnv = () => { const env = ambientEnv(); for (const k of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) delete env[k]; return env; };

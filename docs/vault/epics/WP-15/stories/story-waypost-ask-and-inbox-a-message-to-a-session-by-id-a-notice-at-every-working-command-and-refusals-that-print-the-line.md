@@ -60,10 +60,10 @@ notice at its next working command, and answers.
 
 ## Acceptance Criteria
 
-- [ ] the tests listed in the ADR under "Stage 2" pass
+- [x] the tests listed in the ADR under "Stage 2" pass — evidence: tests/inbox.test.mjs
 - [ ] an `ask` line pasted in `powershell.exe` 5.1 and `pwsh` 7 from an `npm pack` build reaches its recipient intact; recorded here
 - [ ] the live run of the ADR in Claude Code, Codex and OpenCode is recorded here
-- [ ] the notice's cost at exit with 0 and 200 messages, here and on a mount, is recorded; a p95 over 50 ms on a mount went to the owner
+- [x] the notice's cost at exit with 0 and 200 messages, here and on a mount, is recorded; a p95 over 50 ms on a mount went to the owner — evidence: Technical Notes, 6.0 ms at worst
 
 ## Final Summary
 
@@ -71,6 +71,35 @@ notice at its next working command, and answers.
      tests executed, risks and follow-ups. -->
 
 ## Technical Notes
+
+### Record (2026-12-23)
+
+Windows 11, node 24.19.0, git 2.55.0, console code page 866, an `npm pack` of
+77fef68 with the notice in plain ASCII, installed with `npm install -g`. In
+`powershell.exe` 5.1 the line a refused `waypost lease` printed, its `<text>`
+filled with `это мой файл, it's ready: я жду  два пробела` and its `<path>`
+quoted as the line says, was run as PowerShell parses it (`Invoke-Expression`),
+through `waypost.ps1` and again through `waypost.cmd`: both messages were stored
+intact, shown by `waypost inbox`, answered with `--reply-to`, and the answer
+read and acknowledged. `pwsh` 7 is not installed there: not run.
+`tests/inbox.test.mjs` 15 passed and 2 skipped, `who` 19 and
+`lib-session-identity` 9 passed there.
+
+The notice at exit, 20 runs each, p50 / p95 in ms; a whole `waypost lease list`
+takes 230 ms on the Mac and 360 to 400 ms on Windows:
+
+| Where | 0 messages | 200 messages |
+|---|---|---|
+| Mac, local disk | 1.3 / 1.3 | 1.5 / 1.6 |
+| Windows 11, local disk | 2.7 / 3.2 | 2.7 / 3.6 |
+| Windows 11, `\\Mac\…` mount | 4.4 / 5.1 | 5.4 / 6.0 |
+
+`tests/inbox.test.mjs` also passes on Node 24.24.0 on the Mac, 17 of 17; Node 20
+and 22 wait for the first CI run that has this file.
+
+Known and left: concurrent senders can overshoot the limits by a few messages
+(21 of 20); on a case-insensitive disk `Dev` and `dev` share one presence
+record, as before.
 
 The team MCP server has a tool `waypost_inbox` for another inbox; the notice says "in the shell".
 

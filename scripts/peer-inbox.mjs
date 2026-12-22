@@ -211,7 +211,8 @@ export function pruneInboxes(vault, { now = Date.now(), dryRun = false } = {}) {
 // ─── The notice ────────────────────────────────────────────────────────
 
 // One fixed line at the end of every working command: a count, never a word of
-// a sender's. Synchronous, for an exit handler, and best-effort: a closed
+// a sender's, and plain ASCII, since writeSync() does not convert it for a Windows
+// console. Synchronous, for an exit handler, and best-effort: a closed
 // stderr must not change the command's exit status, and neither must a broken
 // binding, on which readConfig() exits: it is parsed here first.
 export function notice() {
@@ -220,6 +221,6 @@ export function notice() {
     const vault = direct ? resolve(direct) : resolveVaultPath(JSON.parse(readFileSync(bindingInfo().path, "utf8")).vault_path);
     if (!vault || !self) return;
     const b = box(vault, self), n = b.ids.filter((id) => !b.acked.has(id)).length;
-    if (n) writeSync(2, `waypost: ${n} unacknowledged message${n > 1 ? "s" : ""} from other sessions — run \`waypost inbox\` in the shell\n`);
+    if (n) writeSync(2, `waypost: ${n} unacknowledged message${n > 1 ? "s" : ""} from other sessions: run \`waypost inbox\` in the shell\n`);
   } catch { /* advisory */ }
 }
