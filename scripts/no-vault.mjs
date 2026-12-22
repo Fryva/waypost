@@ -13,5 +13,5 @@ export function noVault(advice = "no bound vault — run `waypost bind <vault-pa
   if (!fix) return advice;
   return "no bound vault here, and git refuses this directory (dubious ownership), so a binding in the main worktree cannot be found\n"
     + `  if you trust this repository: ${fix[0].trim()}\n`
-    + "  then retry; `waypost bind` only if it is still unbound";
+    + "  then check `waypost status`; `waypost bind` only if it still shows no vault";
 }

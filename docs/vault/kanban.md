@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-22T07:27:15.475Z
+generated_at: 2026-12-22T09:46:34.364Z
 
 ---
 
@@ -74,6 +74,7 @@ generated_at: 2026-12-22T07:27:15.475Z
 - [x] [[epics/WP-15/stories/story-a-refused-waypost-commit-leaves-the-shared-index-as-it-found-it|WP-15: A refused waypost commit leaves the shared index as it found it]] #p2 #done
 - [x] [[epics/WP-15/stories/story-the-test-suite-never-writes-into-the-repositorys-own-coordination-directory|WP-15: The test suite never writes into the repository's own coordination directory]] #p2 #done
 - [x] [[epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it|WP-15: waypost who names who holds a path and in which tree, and refusals point to it]] #p2 #done
+- [x] [[epics/WP-15/stories/story-setup-and-bind-refuse-where-git-refuses-the-directory-so-a-worktree-keeps-inheriting-the-main-binding|WP-15: setup and bind refuse where git refuses the directory, so a worktree keeps inheriting the main binding]] #p2 #done
 - [x] [[epics/WP-15/stories/story-when-git-refuses-a-worktree-over-its-owner-waypost-says-so-instead-of-advising-bind|WP-15: when git refuses a worktree over its owner, waypost says so instead of advising bind]] #p2 #done
 - [x] [[epics/WP-16/stories/story-adr-0011-accepted-guards-and-draftedby-in-adr-frontmatter|WP-16: ADR-0011 accepted: guards and drafted_by in ADR frontmatter]] #p1 #done
 - [x] [[epics/WP-16/stories/story-command-guards-opt-in-behind-vault-config-never-run-by-fix|WP-16: check guards name the project's own fitness command; doctor prints it and never runs it]] #p2 #done

@@ -4,7 +4,7 @@ import "./host-home.mjs";
 import { ambientEnv } from "./env.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
@@ -35,7 +35,7 @@ function fixture(t) {
   git(root, "init", "-q"); git(root, "add", "-A"); git(root, "commit", "-qm", "init"); git(root, "worktree", "add", "-q", wt);
   const run = (cwd, args, extra = {}) => {
     const r = spawnSync(process.execPath, [WAYPOST, ...args], { cwd, encoding: "utf8", timeout: 60_000, env: { ...env, WAYPOST_PROJECT_DIR: cwd, ...extra } });
-    return r.stdout + r.stderr;
+    return `${r.stdout}${r.stderr}exit ${r.status}\n`;
   };
   const bind = () => writeFileSync(join(root, ".waypost", "projectstore.json"), JSON.stringify({ vault_path: "docs/vault", layout: "engineering" }));
   return { root, wt, run, bind };
@@ -54,10 +54,23 @@ test("a worktree git refuses over its owner is told git's reason and git's own f
   }
 });
 
+test("bind and setup write nothing where git refuses the directory, and work again once it does not", (t) => {
+  const { root, wt, run, bind } = fixture(t);
+  bind();
+  const refuse = { GIT_TEST_ASSUME_DIFFERENT_OWNER: "1" };
+  for (const args of [["bind", "docs/vault"], ["bind", "docs/other", "--force"], ["setup"]]) {
+    assert.match(run(wt, args, refuse), /bind: nothing written — .*git refuses this directory \(dubious ownership\)[^]*^exit 1$/m, args.join(" "));
+    for (const p of [".waypost", ".claude", ".agents", "AGENTS.md", "docs/other"]) assert.ok(!existsSync(join(wt, p)), `${args.join(" ")} left ${p}`);
+  }
+  assert.match(run(wt, ["status"]), /inherited from the main worktree/);
+  assert.match(run(root, ["bind", "docs/vault"], refuse), /^bound /m, "a project with its own binding is not affected");
+});
+
 test("an unbound project git reads normally is still told to bind", (t) => {
   const { root, run } = fixture(t);
   assert.match(run(root, ["who", "a.md"]), /^waypost: who: no bound vault — run `waypost bind <vault-path>` first$/m);
   assert.match(run(root, ["next"]), /^not bound to a vault yet — run `waypost setup`$/m);
   assert.match(run(root, ["reconcile"]), /No projectstore config\. Run waypost bind first\./);
   assert.match(run(root, []), /not set up in .*\n\n  waypost setup /);
+  assert.match(run(root, ["bind", "docs/vault"]), /^bound /m);
 });

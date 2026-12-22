@@ -45,6 +45,12 @@ function handleBind(args) {
   if (existing && existing.vault_path && resolve(existing.vault_path) !== abs && !flag(args, "--force")) {
     fail(`already bound to ${existing.vault_path} — re-run with --force to rebind to ${abs}`);
   }
+  // Where git refuses the directory, a worktree's inherited binding only looks
+  // missing: a second one written here would win over it for good.
+  if (!existing || !existing.vault_path) {
+    const refused = noVault("");
+    if (refused) fail(`bind: nothing written — ${refused}`);
+  }
   mkdirSync(abs, { recursive: true });
   const cfgPath = join(projectRoot(), ".waypost", "projectstore.json");
   mkdirSync(dirname(cfgPath), { recursive: true });
