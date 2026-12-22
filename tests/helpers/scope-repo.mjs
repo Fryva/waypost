@@ -19,7 +19,7 @@ export function scopeRepo(t) {
     if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
     return r.stdout.trim();
   };
-  git("init", "-q", "-b", "main", "--object-format=sha1", "--ref-format=files");
+  git("init", "-q", "-b", "main", "--object-format=sha1");
 
   function write(type, body) {
     const bytes = Buffer.concat([latin1(`${type} ${body.length}\0`), body]);

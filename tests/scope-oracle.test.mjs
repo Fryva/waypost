@@ -28,8 +28,10 @@ test("whenever the rule passes, the owner's intent holds", () => {
         seen.plain++;
         assert.ok(passed, `seed ${seed}: refused what is allowed\n${story(world, b, h)}`);
       }
-      if (!passed) continue;
       const broken = brokenIntent(world, b, h);
+      // The reference finds a fault in every range the rule refuses, so the rule
+      // refuses nothing for no reason.
+      if (!passed) { assert.ok(broken, `seed ${seed}: refused with no fault\n${story(world, b, h)}`); continue; }
       assert.equal(broken, null, `seed ${seed}: ${broken}\n${story(world, b, h)}`);
       seen.passed++;
       const range = world.order.filter((id) => world.below.get(h).has(id) && !world.below.get(b).has(id));
@@ -63,7 +65,7 @@ test("freshness against the approval's base is freshness step by step", () => {
 // taken from a stale signature or with another content changes no verdict.
 const BROKEN_RULES = {
   "a fence commit off the base's history": ["rule.mjs", "if (!history.isAncestor(form.base, base)) continue;", ""],
-  "an unsigned commit": ["rule.mjs", " && signed(commit.id)", ""],
+  "an unsigned commit": ["rule.mjs", " && signed(commit.id) === true", ""],
   "a fence commit that changes code": ["rule.mjs", "if (!changed.every(isFencePath)) return null;", ""],
   "a fence signature over the agent's code": ["rule.mjs", "net: new Set([...net].filter(isFencePath))", "net"],
   "a stale approval": ["rule.mjs", " || !isFresh(approval, path)", ""],

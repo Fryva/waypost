@@ -1,7 +1,7 @@
 // waypost audit closure — git.mjs
-// The one module that starts a process, always git and always with an
+// The one module that starts another program, always git and always with an
 // environment of its own: constants, and the few variables below by name (scope
-// ADR, §3), so nothing a shell exported can point git at another repository,
+// ADR, §3), so nothing the caller exported can point git at another repository,
 // index or configuration.
 import { spawnSync } from "node:child_process";
 import { escapeText } from "./text.mjs";
@@ -11,6 +11,7 @@ const PASSED = [
   "TMPDIR", "TEMP", "TMP", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL",
 ];
 const MAX_OUTPUT = 1024 * 1024 * 1024;
+const NOWHERE = process.platform === "win32" ? "NUL" : "/dev/null";
 
 function start(cwd, args, { input, env }) {
   const passed = PASSED.filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]]);
@@ -31,20 +32,21 @@ function output(result, args) {
 // Git without any repository or configuration, in a directory whose parent git
 // will not search either.
 export function plainGit(cwd, parent, args) {
-  const nowhere = process.platform === "win32" ? "NUL" : "/dev/null";
-  const env = { GIT_CEILING_DIRECTORIES: parent, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: nowhere };
+  const env = { GIT_CEILING_DIRECTORIES: parent, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: NOWHERE };
   return output(start(cwd, args, { env }), args);
 }
 
 // The repository that holds `dir`, as a function (args, { input, no }) -> stdout.
 // It runs from the top level, so no pathspec is read against a subdirectory. A
 // status equal to `no` is an answer and gives null; any other failure throws.
+// Parents are read from the commits alone: no replacement, no graft, no
+// commit-graph file.
 export function openRepository(dir) {
-  const env = { GIT_NO_REPLACE_OBJECTS: "1", GIT_LITERAL_PATHSPECS: "1", GIT_NO_LAZY_FETCH: "1" };
+  const env = { GIT_NO_REPLACE_OBJECTS: "1", GIT_GRAFT_FILE: NOWHERE, GIT_NO_LAZY_FETCH: "1" };
   const find = ["rev-parse", "--show-toplevel"];
   const top = output(start(dir, find, { env }), find).toString("utf8").replace(/\r?\n$/, "");
   return (args, { input, no = null } = {}) => {
-    const result = start(top, ["-c", "core.precomposeunicode=false", ...args], { input, env });
+    const result = start(top, ["-c", "core.precomposeunicode=false", "-c", "core.commitGraph=false", "-c", "advice.graftFileDeprecated=false", ...args], { input, env });
     return no !== null && result.status === no ? null : output(result, args);
   };
 }

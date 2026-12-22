@@ -101,3 +101,10 @@ test("a path prefix is literal, whole and visible", () => {
     "src/a\u034futh", "src/\u2800", "src/\u200b", "src\n", 3, null];
   for (const entry of bad) assert.equal(typeof prefixProblem(entry), "string", JSON.stringify(entry));
 });
+
+test("every code point HFS+ ignores is ignored", () => {
+  const ignored = [[0x200c, 0x200f], [0x202a, 0x202e], [0x206a, 0x206f], [0xfeff, 0xfeff]]
+    .flatMap(([from, to]) => Array.from({ length: to - from + 1 }, (_, i) => from + i));
+  assert.equal(ignored.length, 16);
+  for (const cp of ignored) assert.equal(fold(`src/au${String.fromCodePoint(cp)}th`), fold("src/auth"), cp.toString(16));
+});

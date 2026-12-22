@@ -114,7 +114,10 @@ test("a # inside brackets is kept, and other values read as before", () => {
     "[a} # x": "[a}",
     "[]": "[]",
   };
-  for (const [raw, value] of Object.entries(cases)) assert.equal(scalarOf(raw), value, raw);
+  for (const [raw, value] of Object.entries(cases)) {
+    assert.equal(scalarOf(raw), value, raw);
+    assert.equal(parseFrontmatter(`---\nkey: ${raw}\n---\n`).data.key, value, `parseFrontmatter: ${raw}`);
+  }
 });
 
 test("tightening needs nothing", () => {

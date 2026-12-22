@@ -15,16 +15,18 @@ export const isAdrPath = (path) => /(?:^|\/)adr\/[^/]+\.md$/.test(path);
 const vaultOf = (adrPath) => adrPath.slice(0, adrPath.lastIndexOf("adr/"));
 export const viewsOf = (adrPath) => VIEWS.map((view) => vaultOf(adrPath) + view);
 
+export const isInForce = (reading) => Boolean(reading?.error || reading?.active);
+
 const blobId = (entry) => (entry && !entry.startsWith("160000") ? entry.slice(entry.indexOf(" ") + 1) : null);
 
 // Map of path -> reading, for every file of a tree that holds `protect`.
-// `blobs(ids)` gives a Map of id -> bytes.
+// `blobs(ids, take)` gives a Map of id -> take(bytes).
 export function candidatesOf(tree, blobs) {
   const ids = new Map();
   for (const [path, entry] of tree) if (isAdrPath(path) && blobId(entry)) ids.set(path, blobId(entry));
-  const bytes = blobs([...new Set(ids.values())]), candidates = new Map();
+  const candidates = new Map(), readings = blobs([...ids.values()], readCandidate);
   for (const [path, id] of ids) {
-    const reading = readCandidate(bytes.get(id));
+    const reading = readings.get(id);
     if (!reading) continue;
     // No review could name such a file to its owner.
     candidates.set(path, foldPath(path) === null ? { error: "its path is not valid UTF-8" } : reading);
@@ -39,8 +41,8 @@ function isOpenStory(tree, blobs, vault, story) {
   const name = Buffer.from(`epics/${epic}/stories/${stem}.md`).toString("latin1");
   const id = blobId(tree.get(vault + name));
   if (!id) return false;
-  const entries = readFrontmatter(blobs([id]).get(id))?.entries ?? [];
-  return !entries.some(([key, raw]) => key === "status" && String(scalarOf(raw)).toLowerCase() === "done");
+  const isDone = ([key, raw]) => key === "status" && String(scalarOf(raw)).toLowerCase() === "done";
+  return blobs([id], (bytes) => !readFrontmatter(bytes)?.entries.some(isDone)).get(id);
 }
 
 // The zones in force on a tree: { over(path), admits(zone, story), views }.
@@ -54,7 +56,11 @@ export function zonesOf(tree, candidates, blobs) {
   }
   if (tree.has(PIN)) zones.push({ adr: null, paths: OWN_PATHS, allow: [], why: null });
   const folded = new Map(zones.map((zone) => [zone, zone.paths?.map(fold)]));
-  const views = new Set([...candidates.keys()].flatMap(viewsOf));
+  // Free of every zone, and free for a fence commit, only in a vault with a
+  // candidate in force: a draft, which anyone may land, must not free a file that
+  // a zone names.
+  const views = new Set([...candidates].filter(([, reading]) => isInForce(reading)).flatMap(([adr]) => viewsOf(adr))
+    .filter((path) => foldPath(path) !== null));
   const open = new Map();
   return {
     views,

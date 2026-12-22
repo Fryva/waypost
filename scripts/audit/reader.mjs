@@ -6,6 +6,9 @@ import { readFrontmatter, scalarOf } from "./frontmatter.mjs";
 import { nameProblem, prefixProblem } from "./fold.mjs";
 import { escapeText } from "./text.mjs";
 
+// A review prints no larger file, so its owner could not see what it protects.
+const MAX_SIZE = 1024 * 1024;
+
 const quote = (value) => (typeof value === "string" ? `"${escapeText(value)}"` : "an entry");
 
 // JSON.parse keeps the last of two equal keys. `json` has already parsed.
@@ -54,6 +57,7 @@ export function readCandidate(bytes) {
   const front = readFrontmatter(bytes);
   if (!front || !front.entries.some(([key]) => key === "protect")) return null;
   if (front.problem) return { error: front.problem };
+  if (bytes.length > MAX_SIZE) return { error: "it is larger than 1 MiB" };
   const values = new Map();
   for (const [key, raw] of front.entries) {
     if (values.has(key)) return { error: `the key ${key} twice` };

@@ -1,5 +1,8 @@
 // Waypost — pure frontmatter scalars, flow lists and bare references.
 
+// One reading of a value for doctor and the audit: it lives in the closure.
+import { scalarOf } from "./audit/frontmatter.mjs";
+
 // ─── Frontmatter list fields (code_refs / specs / stories / adr) ───────
 //
 // Frontmatter lists must use inline flow form (`specs: ["SPEC-001"]`) —
@@ -61,30 +64,7 @@ export function parseFrontmatter(md) {
   for (const line of m[1].split(/\r?\n/)) {
     const kv = line.match(/^(\w+):\s*(.*)$/);
     if (!kv) continue;
-    let v = kv[2].trim();
-    if (v === "null" || v === "~") v = null;
-    else if (v.startsWith('"')) {
-      // JSON.parse round-trips escaped scalars from renderTemplate's _json
-      // form (titles containing quotes). Match only the quoted span so a
-      // trailing YAML comment is dropped (`"Foo" # note` -> `Foo`) without
-      // treating a `#` INSIDE the quotes as one (`"Fix #12"` stays whole).
-      // An unterminated quote is left as written — cutting a character off
-      // the end would turn one malformed value into a different one.
-      const q = v.match(/^"(?:[^"\\]|\\.)*"/);
-      if (q) {
-        try { v = JSON.parse(q[0]); } catch { v = q[0].slice(1, -1); }
-      }
-    } else if (v.startsWith("'") && v.endsWith("'")) {
-      // YAML single-quote form: '' inside the quotes is an escaped literal '.
-      v = v.slice(1, -1).replace(/''/g, "'");
-    } else {
-      // Bare scalar: a YAML comment needs whitespace before the `#`, so
-      // `status: done # verified` is cut at "done" but `title: C# and F#`
-      // is left untouched.
-      const hash = v.match(/\s#/);
-      if (hash) v = v.slice(0, hash.index).trimEnd();
-    }
-    data[kv[1]] = v;
+    data[kv[1]] = scalarOf(kv[2]);
   }
   return { data, body: text.slice(m[0].length) };
 }

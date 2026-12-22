@@ -11,7 +11,7 @@ export function memoryHistory() {
   function entryOf(value) {
     const { mode = "100644", content } = typeof value === "string" ? { content: value } : value;
     const id = sha1(`blob ${content}`);
-    objects.set(id, Buffer.from(content));
+    if (mode !== "160000") objects.set(id, Buffer.from(content));
     return `${mode} ${id}`;
   }
   const changed = (a, c) => [...new Set([...a.keys(), ...c.keys()])].filter((path) => a.get(path) !== c.get(path));
@@ -48,7 +48,10 @@ export function memoryHistory() {
     range: (b, h) => [...commits.values()].filter(({ id }) => has(h, id) && !has(b, id))
       .map(({ id, parents, tree, trailers }) => ({ id, parents, trailers, changed: changed(treeOf(parents[0]), tree) })),
     tree: (id) => new Map(treeOf(id)),
-    blobs: (ids) => new Map(ids.map((id) => [id, objects.get(id)])),
+    blobs: (ids, take) => new Map(ids.map((id) => {
+      if (!objects.has(id)) throw new Error(`no blob ${id}`);
+      return [id, take(objects.get(id))];
+    })),
     isAncestor: (x, b) => commits.has(x) && has(b, x),
     changedSince: (x, b, paths) => new Set(paths.filter((path) => [...commits.values()]
       .some(({ id, tree }) => id !== x && has(id, x) && has(b, id) && tree.get(path) !== treeOf(x).get(path)))),

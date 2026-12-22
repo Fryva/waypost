@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised ninety-six times (2026-11-07 … 2026-12-22) after fresh-context critic passes |
+| **Status** | proposed — revised ninety-seven times (2026-11-07 … 2026-12-22) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -461,7 +461,12 @@ protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"
   Cn, non-ASCII spaces, blank glyphs), or a segment with a leading or
   trailing space — so `src/a\u{34f}uth` is a reader failure, not a
   silently empty zone; `allow` not a list of strings; a `type` missing or other
-  than `adr`. BOM and CRLF read the same. Scalars (`type`, `status`) go
+  than `adr`; bytes that are not UTF-8 in the frontmatter; a CR, U+2028 or
+  U+2029 inside one of its lines; an empty frontmatter before another
+  `---`; a candidate over 1 MiB, since the review prints no blob of that
+  size. Files are read by batches and none is kept, so large ones that
+  land one pull request at a time do not add up to a base no run can
+  read. BOM and CRLF read the same. Scalars (`type`, `status`) go
   through the very scalar step of `parseFrontmatter`, exported for this, and
   are then lowercased — so `doctor` and the reader never disagree on a status.
   A missing or too-long `why` is a `doctor` issue, not a reader failure.
@@ -495,9 +500,13 @@ protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"
   of each; zones of two vaults over one path cannot both be satisfied by one
   story unless both `allow` it, otherwise only an approval passes.
 - **Exempt paths**: `kanban.md`, `graph.md` and `code-map.md` at the root of
-  each of the base's vaults — fixed names, since the layout is machine-local
+  each vault of the base that holds a candidate active or unreadable there —
+  fixed names, since the layout is machine-local
   binding data and CI has no binding. Index READMEs carry human prose and are
-  not exempt. A new candidate in the range makes no path exempt. Separately,
+  not exempt. A new candidate in the range makes no path exempt, and neither
+  does an inactive one: anyone may land a draft, and beside a file named
+  `graph.md` that a zone protects it would free that file one pull request
+  later. A path not valid UTF-8 is never exempt. Separately,
   the fence-commit paths of §3 also include these three names at the root of
   the vault of every candidate the fence commit carries, so the first
   candidate of a vault can land with its derived views.
@@ -518,8 +527,18 @@ protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"
 ### 3. The rule, and the required check
 
 **The rule** (one function in `scripts/scope.mjs`). Git runs with
-`GIT_NO_REPLACE_OBJECTS=1`, `GIT_LITERAL_PATHSPECS=1` and `-c
-core.precomposeunicode=false` (only for the rule's own calls), from the
+`GIT_NO_REPLACE_OBJECTS=1`, `GIT_GRAFT_FILE` naming the null device, `-c
+core.commitGraph=false`, `-c advice.graftFileDeprecated=false` and `-c
+core.precomposeunicode=false` (only for the rule's own calls), so a
+commit's parents are those it holds: a listed commit whose parents are
+not the ones its object names, or a freshness check in a shallow clone,
+fails the rule closed with the command that completes the clone. Every
+tree object `b..h` adds is read (`rev-list --objects --filter=blob:none`,
+`cat-file --batch`), and one that git would not write — a name with a
+`/` in it, a name twice, entries out of order — fails the rule closed:
+`ls-tree` and `diff-tree` read such a tree each in its own way, so one
+hides a change the other shows, and once landed it could stop every later
+run or keep a stale approval fresh (both reproduced). It runs from the
 repository's top level as the working directory, so a pathspec is
 neither recomposed nor read against a subdirectory, full ref names and
 full object ids, and plumbing only: `git
@@ -527,9 +546,15 @@ rev-list --parents`, and `git diff-tree -r -z --no-renames
 --ignore-submodules=none --name-only --root --always --format=%x00%H
 --stdin` fed one `<commit> <first parent>` line per commit (a root commit
 alone), and for the freshness check (below) one `<commit> <X>` line per
-commit it lists, with the paths it judges as literal pathspecs after
-`--` in command-line-sized batches, so each line prints only those of
-them that differ. A path is carried as the bytes git printed; a judged
+commit it lists, with the paths it judges as pathspecs
+`:(literal,icase)<path>` after
+`--` in command-line-sized batches, so each line prints those of
+them that differ. `icase` is there for what it turns off: with an exact
+pathspec git stops reading a directory at the first entry that sorts
+after it, and in a tree written with its entries out of order it would
+miss a change, so a stale approval would read as fresh (reproduced);
+the paths it adds differ in bytes from every judged one and are
+dropped. A path is carried as the bytes git printed; a judged
 path that a pathspec cannot carry byte for byte — one not valid UTF-8
 (§2: it lies in every zone), which a command line built from a string
 cannot carry back; one holding `\`, which Git for Windows turns into
@@ -618,7 +643,9 @@ touches them.
   `L` is *valid for* a candidate `q` when it is fresh for `q` and no
   candidate it carries is stale.
 - **Crossings.** For each candidate `F` whose change `b:F → h:F` is a fence
-  crossing, some fence commit `L` valid for `F` has `h:F == L:F`.
+  crossing, some fence commit `L` that carries `F` and is valid for it has
+  `h:F == L:F`: a signature whose review showed no change of `F` says
+  nothing about it.
 - **The signers of a candidate.** `C(q)` is the set of fence commits in
   `b..h` that carry `q`, together with every fence commit descending from
   one of them — whether or not each is valid. Validity is computed from
@@ -843,8 +870,13 @@ zones of `B`.
     error); no `%` or `\` in a specifier; no dynamic
     `import()`, `require`, `createRequire`, `process.getBuiltinModule`,
     `module.register`, `Worker`, `vm`, `inspector`, `eval`, `new Function`,
-    `.constructor`, `globalThis`, `Reflect`, `process.binding`,
-    `process.dlopen`, `\u` escapes in identifiers or `import.meta`; git is
+    `.constructor`, `globalThis`, `global`, `Reflect`, `process.binding`,
+    `process.dlopen`, `process.execve`, `fetch`, `WebSocket`,
+    `EventSource`, `crypto.setEngine`, a spawn through a shell, `\u`
+    escapes, a `\x` escape of a letter, a digit or `_`, or
+    `import.meta`; `process` only for one environment variable at a time
+    and its platform, versions, arguments, exit code and output streams;
+    no `GIT_*` name outside the constants; git is
     spawned with `-c` pairs and an environment built from constants and,
     passed through by name from one fixed list, `PATH`, `HOME`,
     `XDG_CONFIG_HOME`, `USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`,
@@ -1250,7 +1282,7 @@ zones of `B`.
     `GH_CONFIG_DIR`, or on Windows a name outside ASCII, left a refusal
     — and with them the recipe's own
     set (`GIT_CONFIG_GLOBAL`, S6; `GIT_INDEX_FILE` and
-    `GIT_ATTR_NOSYSTEM`, S9; `GIT_LITERAL_PATHSPECS`,
+    `GIT_ATTR_NOSYSTEM`, S9;
     `GIT_NO_LAZY_FETCH` and `GIT_CEILING_DIRECTORIES` on the git calls
     that name them); `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT` and its
     pairs, `GIT_NAMESPACE`, `GIT_DEFAULT_REF_FORMAT` and
@@ -2296,7 +2328,7 @@ zones of `B`.
     some path of `diff-tree -r --no-renames <root>^1 <root>` passes the
     freshness check (§3) from `<root>^1` to the tip, computed with the
     rule's own plumbing (`diff-tree -r -z --no-renames
-    --ignore-submodules=none`, `GIT_LITERAL_PATHSPECS=1`, `-c
+    --ignore-submodules=none`, `:(literal,icase)` pathspecs, `-c
     core.precomposeunicode=false`). A chain that binds never holds a
     path the recipe cannot pass as an argument — one a pathspec cannot
     carry (§3: not valid UTF-8, a `\`, a `:` in the first segment, an
@@ -2901,7 +2933,8 @@ scope: {"touches": ["src/billing", "tests/billing"], "why": "invoice export only
 - `parseFrontmatter`: for a value beginning with `{` or `[`, find the matching
   bracket honouring JSON strings; if only `\s#…` follows it, drop that
   comment; anything else as today. This applies to every repository; it only
-  keeps a `#` inside a JSON string from being cut. Block-form `scope:` gets
+  keeps a `#` inside the brackets from being cut, in a JSON string or, as in
+  `[a # b]`, outside one. Block-form `scope:` gets
   the finding block-form `guards:` has.
 
 ## Rationale
@@ -3402,14 +3435,18 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   zones need both; zones of two vaults over one path; prefix at a segment
   boundary (`src/auth` covers `src/auth/x`, not `src/authx`); a vault at the
   repository root (`adr/x.md`) is a candidate; exempt paths from the base's
-  vaults, and a new candidate in the range exempts nothing; index README
+  vaults, and a new candidate in the range exempts nothing; a draft landed
+  beside a protected `src/api/graph.md`, then an edit of that file —
+  refused, under a fence signature for another ADR too; index README
   prose under a zone — refused; a `protect:` example in a body — not a
   candidate; a zone inside a submodule — `doctor` warns.
 - **Reader**: missing `type`, duplicate key in the `protect` JSON, an entry
   with `*`, `?`, `[`, `..`, a leading, trailing or doubled `/` (`src/auth/`)
   — fail; `status: accepted # note`, `status: "accepted"`, `status: "accepted"
   x`, `status: 'accepted' # x` and a tab before `#` — the reader and `doctor`
-  agree on each; a missing `why` — a `doctor` issue, the zone still active.
+  agree on each; a missing `why` — a `doctor` issue, the zone still active;
+  a candidate one byte over 1 MiB — unreadable, its signed removal
+  passing; a file of that size without `protect` — no candidate.
 - **Fences**: repairing an unreadable accepted candidate with one fence
   commit — accepted; editing or deleting a `proposed` candidate — needs
   nothing; making a `proposed` candidate unreadable — refused; a fence
@@ -3425,7 +3462,13 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   — counted (`--root`); a root-level file named like another commit's id —
   parsed as a path; a gitlink change inside a zone with `.gitmodules` `ignore
   = all` — seen; signed approvals read with `log.showSignature=true` — same
-  trailers; a commit subject shaped like a trailer — not a trailer.
+  trailers; a commit subject shaped like a trailer — not a trailer, after a
+  blank line too; a tree with a name holding `/`, a name twice or its
+  entries out of order, at the head or since undone — refused in the range
+  that adds it; one out of order in a base older than the audit — every
+  change in it seen; `.git/info/grafts` and a forged commit-graph file —
+  ignored; a shallow clone — refused where it cuts the range or a
+  freshness check, `c^1..c` judged.
 - **Approval flow**: an agent's plain-git commit — the run red, its
   artifact carrying the review and an `approve` signing line; the recipe
   on that run, then the approval pushed to `waypost-approval/<id>` — the
@@ -6334,7 +6377,24 @@ runbook.
   indented paragraph passed the check its own test wanted it to fail
   (reproduced); `isUtf8` is exported by `node:buffer`, which the closure's
   list lacked; git without `HOME` does not see `safe.directory`.
-- Critic passes on the implementation stories' code and on the runbook
+- Two critic passes on the first story's code (2026-12-22): *accept with
+  fixes*. Revision 97 takes what they changed here, with no decision
+  changed: the pathspec form, since an exact one missed a change in a
+  tree out of order and let a stale approval pass (reproduced); views
+  exempt only in a vault with a candidate in force, since a landed draft
+  freed a protected `graph.md` (reproduced); reads by batches and a 1 MiB
+  limit on a candidate, since two green pull requests of large files could
+  stop every later run (reproduced at a smaller limit); grafts, the
+  commit-graph file and shallow clones (reproduced); what the closure's
+  lint bans; and four wordings the code had made exact.
+- A third pass, on those fixes (2026-12-22): *accept with fixes*, one
+  blocker — a tree entry named `lib/a` whole landed green, then stopped
+  every later run, and hid a revocation from a freshness check of two
+  paths (reproduced). Folded in: malformed trees refused in the range that
+  adds them; a fence commit's views the exempt ones alone; no limit for a
+  file without `protect`, as §2 already had it; a range complete in a
+  shallow clone still judged, as §5 has it.
+- Critic passes on the other stories' code and on the runbook
   results are due before acceptance.
 
 ---

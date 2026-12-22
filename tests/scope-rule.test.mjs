@@ -419,7 +419,7 @@ test("a fence signature is no basis for the agent's other changes under it", () 
 });
 
 test("a fence commit may bring the views of any vault of the base", () => {
-  const { root, fence, pass } = repository({ "other/adr/o.md": adr("proposed", zone("lib")) });
+  const { root, fence, pass } = repository({ "other/adr/o.md": adr("accepted", zone("lib")) });
   pass(root, fence(root, root, { set: { [AUTH]: null, "other/kanban.md": "1", "docs/kanban.md": "1" } }));
 });
 
@@ -472,4 +472,54 @@ test("a signature from before a zone was accepted does not lift it", () => {
   const main = on(root, { [NEXT]: adr("accepted", zone("lib")) });
   refuse(main, fence(main, root, { set: { [NEXT]: draft } }), `crossing ${NEXT}`);
   refuse(main, fence(on(main, { [NEXT]: draft }), root), `crossing ${NEXT}`);
+});
+
+test("a draft frees no view that a zone names", () => {
+  const { root, on, fence, pass, refuse } = repository({ "docs/adr/g.md": adr("accepted", zone("src/api/graph.md")), "src/api/graph.md": "g0" });
+  const draft = on(root, { "src/api/adr/x.md": adr("proposed") });
+  pass(root, draft);
+  refuse(draft, on(draft, { "src/api/graph.md": "g1" }), "zone src/api/graph.md");
+  // Nor for an owner's signature on something else.
+  const loosened = on(draft, { "src/api/graph.md": "g1", [AUTH]: adr("accepted", zone("src/auth", ["WP-1", "WP-2"])) });
+  refuse(draft, fence(loosened, draft), "zone src/api/graph.md");
+  const inForce = repository({ "docs/adr/g.md": adr("accepted", zone("docs/graph.md")) });
+  inForce.pass(inForce.root, inForce.on(inForce.root, { "docs/graph.md": "g1" }), "a vault with a decision in force");
+  const bytes = repository({ "src/caf\u00e9/adr/x.md": adr("proposed"), "src/caf\u00e9/graph.md": "g0" });
+  bytes.refuse(bytes.root, bytes.on(bytes.root, { "src/caf\u00e9/graph.md": "g1" }), "zone src/caf\u00e9/graph.md");
+});
+
+test("a candidate over 1 MiB is unreadable, a file without protect is none at any size", () => {
+  const { root, on, pass, refuse } = repository();
+  const big = "docs/adr/big.md", LIMIT = 1024 * 1024;
+  const at = (size, text = adr("proposed", zone("lib"))) => ({ [big]: text + "p".repeat(size - text.length) });
+  pass(root, on(root, at(LIMIT)));
+  refuse(root, on(root, at(LIMIT + 1)), `unreadable ${big}`);
+  pass(root, on(root, at(LIMIT + 1, "no frontmatter")));
+  const planted = repository(at(LIMIT + 1));
+  planted.refuse(planted.root, planted.on(planted.root, { "lib/a.js": "a1" }), "zone lib/a.js");
+  planted.pass(planted.root, planted.fence(planted.root, planted.root, { set: { [big]: null } }), "its signed removal");
+});
+
+test("only a file directly in adr/ is a candidate, and a submodule there is none", () => {
+  const { root, on, pass } = repository({ "docs/adr/sub/x.md": adr("accepted", zone("lib")), "docs/notes/x.md": adr("accepted", zone("lib")),
+    "docs/adr/module.md": { mode: "160000", content: "a commit" } });
+  pass(root, on(root, { "lib/a.js": "a1", "docs/adr/sub/x.md": "gone" }));
+});
+
+test("only the answer true is the owner's signature", () => {
+  const { root, on, approve, signed, verdict } = repository();
+  const head = approve(on(root, { [X]: "x1" }), root);
+  assert.deepEqual(verdict(root, head, { signed, repository: REPO }), []);
+  for (const answer of [false, undefined, 1, "yes", { ok: false }, Promise.resolve(false)]) {
+    assert.deepEqual(verdict(root, head, { signed: () => answer, repository: REPO }), [`zone ${X}`]);
+  }
+});
+
+test("a signature above one of two carriers is still a signer beside the other", () => {
+  const { root, on, fence, commit, verdict } = repository();
+  const allow = (...stories) => ({ [AUTH]: adr("accepted", zone("src/auth", stories)) });
+  const first = fence(root, root, { set: allow("WP-1", "WP-2") });
+  const over = fence(on(first, { [AUTH]: ACCEPTED }), root);
+  const second = fence(first, root, { set: allow("WP-1", "WP-3") });
+  assert.ok(verdict(root, commit({ parents: [second, over] })).includes(`pin ${AUTH}`));
 });

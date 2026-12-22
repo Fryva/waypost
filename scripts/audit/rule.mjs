@@ -7,13 +7,13 @@
 //                             `changed` the paths that differ from the first parent
 //                             (from nothing for a root commit)
 //   tree(id)                  Map of path -> "<mode> <object id>"
-//   blobs(ids)                Map of object id -> bytes
+//   blobs(ids, take)          Map of object id -> take(bytes)
 //   isAncestor(x, b)          whether x is a commit's id and b holds that commit
 //   changedSince(x, b, paths) Set of the paths that some commit on a path of the
 //                             history from x to b holds otherwise than x does
 import { ownerForm, storyOf } from "./forms.mjs";
 import { classifyChange } from "./reader.mjs";
-import { candidatesOf, isAdrPath, viewsOf, zonesOf } from "./zones.mjs";
+import { candidatesOf, isAdrPath, isInForce, viewsOf, zonesOf } from "./zones.mjs";
 
 function changedPaths(before, after) {
   const paths = new Set();
@@ -51,7 +51,7 @@ export function judge({ history, base, head, signed = null, repository = null })
   const approvals = [], fences = new Map();
   for (const commit of commits) {
     const form = ownerForm(commit.trailers, base.length);
-    if (!form || (signed && !(form.repository === repository && signed(commit.id)))) continue;
+    if (!form || (signed && !(form.repository === repository && signed(commit.id) === true))) continue;
     if (!history.isAncestor(form.base, base)) continue;
     if (form.kind === "approval") approvals.push({ id: commit.id, base: form.base });
     else {
@@ -64,8 +64,7 @@ export function judge({ history, base, head, signed = null, repository = null })
   function readFence({ id, changed }, x) {
     const before = at(x), after = at(id);
     const net = changedPaths(before.tree, after.tree);
-    const inForce = (reading) => Boolean(reading?.error || reading?.active);
-    const carries = new Set([...net].filter((q) => inForce(before.candidates.get(q)) || inForce(after.candidates.get(q))));
+    const carries = new Set([...net].filter((q) => isInForce(before.candidates.get(q)) || isInForce(after.candidates.get(q))));
     const views = new Set([...zones.views, ...[...carries].flatMap(viewsOf)]);
     const isFencePath = (path) => isAdrPath(path) || views.has(path);
     if (!changed.every(isFencePath)) return null;

@@ -2,12 +2,14 @@
 import "./env.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openRepository } from "../scripts/audit/git.mjs";
 import { carriedPrefix, gitHistory } from "../scripts/audit/history.mjs";
 import { judge } from "../scripts/audit/rule.mjs";
+import { randomFrom } from "./helpers/random.mjs";
+import { isUntouched, randomHistory } from "./helpers/scope-oracle.mjs";
 import { readTrailers } from "../scripts/audit/trailers.mjs";
 import { file, scopeRepo } from "./helpers/scope-repo.mjs";
 
@@ -65,7 +67,7 @@ test("a range gives each commit's own changes against its first parent", (t) => 
   assert.deepEqual(history.range(merged, merged), []);
   assert.equal(history.tree(root).get("m"), `160000 ${"1".repeat(40)}`);
   const id = history.tree(root).get(".gitmodules").split(" ")[1];
-  assert.equal(history.blobs([id]).get(id).toString(), base.get(".gitmodules").content);
+  assert.equal(history.blobs([id, id], String).get(id), base.get(".gitmodules").content);
   const before = repo.commit([], files({ "src/old": "the same text\n" }), "before\n");
   const renamed = repo.commit([before], files({ "lib/new": "the same text\n" }), "renamed\n");
   assert.deepEqual([...history.range(before, renamed)[0].changed].sort(), ["lib/new", "src/old"]);
@@ -90,7 +92,7 @@ test("only a commit's own id below the base is an ancestor", (t) => {
   const { isAncestor, blobs } = gitHistory(openRepository(repo.dir));
   assert.ok(isAncestor(root, main) && isAncestor(main, main));
   for (const id of [side, tag, "0".repeat(40), repo.write("blob", Buffer.from("x"))]) assert.equal(isAncestor(id, main), false);
-  assert.throws(() => blobs(["0".repeat(40)]), /no object/);
+  assert.throws(() => blobs(["0".repeat(40)], String), /no object/);
   assert.throws(() => openRepository(tmpdir()), /git rev-parse failed/);
 });
 
@@ -148,6 +150,10 @@ test("trailers are read by git's parser with no repository or configuration", (t
     "subject\n\nWaypost-Story: caf\u00e9/x\n": [["Waypost-Story", "caf\u00e9/x"]],
     "": [],
     "subject only": [],
+    "\nWaypost-Story: WP-1/a\n": [],
+    " \t\n\r\n\nWaypost-Story: WP-1/a\n": [],
+    "\nsubject\n\nWaypost-Story: WP-1/a\n": [["Waypost-Story", "WP-1/a"]],
+    "subject\n\nWaypost-Story: WP-1/a\u00a0\n": [["Waypost-Story", "WP-1/a\u00a0"]],
   };
   const read = () => readTrailers(Object.keys(messages).map((m) => Buffer.from(m)));
   assert.deepEqual(read(), Object.values(messages));
@@ -192,6 +198,8 @@ test("the verdict is one from any directory, and approvals follow bytes", (t) =>
   mkdirSync(join(repo.dir, "src", "deep"), { recursive: true });
   writeFileSync(join(repo.dir, "src", "deep", "x"), "");
   assert.deepEqual(verdict(root, edit, join(repo.dir, "src", "deep")), zoned);
+  // Git reads a pathspec against the directory it starts in.
+  assert.deepEqual([...gitHistory(openRepository(join(repo.dir, "src", "deep"))).changedSince(root, undone, [acute])], [acute]);
 });
 
 test("the number of git processes does not follow the number of zone paths", (t) => {
@@ -211,5 +219,165 @@ test("the number of git processes does not follow the number of zone paths", (t)
   };
   const few = count(2);
   assert.equal(count(400), few);
-  assert.ok(few <= 14, `${few} processes`);
+  assert.ok(few <= 24, `${few} processes`);
+});
+
+// A tree with its entries in the order given: [mode, name, id].
+const rawTree = (repo, entries) => repo.write("tree", Buffer.concat(entries.flatMap(([mode, name, id]) =>
+  [Buffer.from(`${mode} ${name}\0`), Buffer.from(id, "hex")])));
+const rawCommit = (repo, tree, parents) => repo.write("commit", Buffer.from([`tree ${tree}`, ...parents.map((p) => `parent ${p}`),
+  "author A <a@example.com> 1700000500 +0000", "committer A <a@example.com> 1700000500 +0000", "", "by hand\n"].join("\n")));
+
+test("a directory whose entries are out of order hides no change", (t) => {
+  const repo = scopeRepo(t);
+  const ADR = adr(["src"]), base = { "adr/a.md": ADR, "src/a": "0" };
+  const x = repo.commit([], files(base), "x\n");
+  const v1 = { ...base, "src/new.js": "v1" };
+  const abandoned = repo.commit([repo.commit([x], files(v1), "v1\n")], files(v1), owner("Approval", x));
+  const src = (names) => rawTree(repo, names.map((name) => ["100644", name, repo.write("blob", Buffer.from(`${name} v2`))]));
+  const top = (names) => rawTree(repo, [["40000", "adr", repo.tree(files({ "a.md": ADR }))], ["40000", "src", src(names)]]);
+  const landed = rawCommit(repo, top(["a", "zz.js", "new.js"]), [x]);
+  const history = gitHistory(openRepository(repo.dir));
+  assert.deepEqual([...history.changedSince(x, landed, ["src/new.js"])], ["src/new.js"]);
+  const back = repo.commit([landed, abandoned], files(v1), "merge\n");
+  assert.ok(kinds(judge({ history, base: landed, head: back })).includes("zone src/new.js"));
+  // The same between two ordered commits, where no snapshot shows it.
+  const undone = repo.commit([landed], files(base), "undone\n");
+  assert.deepEqual([...history.changedSince(x, undone, ["src/new.js"])], ["src/new.js"]);
+  assert.deepEqual([...history.changedSince(x, undone, ["src/NEW.js", "src"])], [], "case and a directory's name are not the path");
+});
+
+test("what a clone leaves out or a graft rewrites is not taken for the history", (t) => {
+  const repo = scopeRepo(t);
+  const at = (value) => files({ "src/a": value });
+  const x = repo.commit([], at("0"), "x\n");
+  const undone = repo.commit([repo.commit([x], at("1"), "there\n")], at("0"), "back\n");
+  const b = repo.commit([repo.commit([x], at("0"), "short\n"), repo.commit([undone], at("0"), "long\n")], at("0"), "b\n");
+  repo.git("update-ref", "refs/heads/main", b);
+  mkdirSync(join(repo.dir, ".git", "info"), { recursive: true });
+  writeFileSync(join(repo.dir, ".git", "info", "grafts"), `${undone} ${x}\n`);
+  assert.deepEqual([...gitHistory(openRepository(repo.dir)).changedSince(x, b, ["src/a"])], ["src/a"]);
+  writeFileSync(join(repo.dir, ".git", "info", "grafts"), "");
+  const shallow = join(repo.dir, "shallow");
+  repo.git("clone", "-q", "--depth=3", `file://${repo.dir}`, shallow);
+  const cut = gitHistory(openRepository(shallow));
+  assert.throws(() => cut.changedSince(x, b, ["src/a"]), /git fetch --unshallow/);
+  assert.throws(() => cut.range(x, b), /git fetch --unshallow/);
+  // A range that is all there needs no more of the history.
+  repo.git("clone", "-q", "--depth=1", `file://${repo.dir}`, join(repo.dir, "one"));
+  const c = repo.git("-C", "one", "-c", "user.name=A", "-c", "user.email=a@example.com", "commit-tree", "-p", b, "-m", "c", `${b}^{tree}`);
+  assert.deepEqual(gitHistory(openRepository(join(repo.dir, "one"))).range(b, c).map((commit) => commit.id), [c]);
+});
+
+test("parents come from the commits, not from a commit-graph file", (t) => {
+  const repo = scopeRepo(t);
+  let args = null;
+  const history = gitHistory((...call) => { args = call[0]; return openRepository(repo.dir)(...call); });
+  const x = repo.commit([], files({ a: "0" }), "x\n"), b = repo.commit([repo.commit([x], files({ a: "1" }), "there\n")], files({ a: "0" }), "back\n");
+  repo.git("update-ref", "refs/heads/main", b);
+  repo.git("commit-graph", "write", "--reachable");
+  // The file's own checksum is not verified on reading; its parents are.
+  const path = join(repo.dir, ".git", "objects", "info", "commit-graph"), graph = readFileSync(path);
+  const chunk = graph.indexOf("CDAT"), data = Number(graph.readBigUInt64BE(chunk + 4)), order = [x, repo.git("rev-parse", `${b}^`), b].sort();
+  chmodSync(path, 0o644);
+  graph.writeUInt32BE(order.indexOf(x), data + order.indexOf(b) * 36 + 20);
+  writeFileSync(path, graph);
+  assert.equal(repo.git("rev-list", "--count", b), "2", "the forged file is read by a plain git");
+  assert.equal(history.range(x, b).length, 2);
+  assert.deepEqual([...history.changedSince(x, b, ["a"])], ["a"]);
+  assert.ok(args);
+});
+
+test("freshness through git is freshness step by step", (t) => {
+  const repo = scopeRepo(t), next = randomFrom(11), paths = ["src/a", "src/b", "docs/adr/f.md"];
+  const seen = { fresh: 0, moved: 0 };
+  for (let seed = 1; seed <= 60; seed++) {
+    const world = randomHistory(randomFrom(seed)), ids = repo.copy(world.memory, world.order);
+    const { changedSince } = gitHistory(openRepository(repo.dir));
+    const long = world.pairs.filter(([, h]) => h === world.order.at(-1));
+    if (!long.length) continue;
+    const [x, b] = long[next(long.length)];
+    const moved = changedSince(ids.get(x), ids.get(b), paths);
+    for (const path of paths) {
+      assert.equal(!moved.has(path), isUntouched(world, x, b, path), `seed ${seed} ${path}`);
+      if (moved.has(path)) seen.moved++; else seen.fresh++;
+    }
+  }
+  assert.ok(seen.fresh >= 20 && seen.moved >= 20, JSON.stringify(seen));
+  // A merge that takes the older side's version, then one that takes it back:
+  // each agrees with its own first parent, and the second hides the first there.
+  const at = (value) => files({ a: value });
+  const old = repo.commit([], at("0"), "old\n"), x = repo.commit([old], at("1"), "x\n");
+  const taken = repo.commit([old, x], at("0"), "takes the older\n"), b = repo.commit([x, taken], at("1"), "takes it back\n");
+  assert.deepEqual([...gitHistory(openRepository(repo.dir)).changedSince(x, b, ["a"])], ["a"]);
+  assert.throws(() => gitHistory(openRepository(repo.dir)).changedSince(taken, x, ["a"]), /not in the history/);
+});
+
+test("output that is not what was asked for fails", () => {
+  const id = "a".repeat(40), other = "b".repeat(40);
+  // Answers of a git that lists one commit and gives `diff` for it.
+  const range = (diff, { objects = `${id} commit 9\ntree 1\n\nb\n`, sizes = `${id} commit 9\n` } = {}) => gitHistory(([command, option]) => Buffer.from(
+    { "rev-parse": "false\n", "rev-list": `${id}\n`, "diff-tree": diff, "cat-file": option === "--batch" ? objects : sizes }[command], "latin1")).range(other, id);
+  const good = `\x00${id}\x00\nsrc/p\x00`;
+  assert.deepEqual(range(good), [{ id, parents: [], changed: ["src/p"], trailers: [] }]);
+  for (const diff of ["", good + good, `\x00${other}\x00`, `\x00${id}\x00src/p`, `\x00${id}\x00\nsrc/p`, `\x00${id}\x00src/p\x00`, `x${good}`]) {
+    assert.throws(() => range(diff), /git diff-tree/, JSON.stringify(diff));
+  }
+  for (const wrong of [{ sizes: `${id} missing\n` }, { sizes: "" }, { objects: `${other} commit 9\ntree 1\n\nb\n` }, { objects: `${id} commit 9\ntree 1\n` }]) {
+    assert.throws(() => range(good, wrong), /git (?:has no object|gave)/, JSON.stringify(wrong));
+  }
+  assert.throws(() => openRepository(tmpdir()), /not a git repository/);
+  const twice = gitHistory(() => Buffer.from(`100644 blob ${id}\tp\x00100644 blob ${other}\tp\x00`));
+  assert.throws(() => twice.tree(id), /one path twice/);
+});
+
+test("many large files are read by batches", (t) => {
+  const repo = scopeRepo(t);
+  const ids = Array.from({ length: 70 }, (_, i) => repo.write("blob", Buffer.alloc(1024 * 1024, i)));
+  const git = openRepository(repo.dir), sizes = [];
+  const { blobs } = gitHistory((...args) => { const out = git(...args); sizes.push(out.length); return out; });
+  const read = blobs(ids, (bytes) => bytes[0]);
+  assert.deepEqual(ids.map((id) => read.get(id)), ids.map((_, i) => i));
+  assert.ok(Math.max(...sizes) < 66 * 1024 * 1024 && sizes.length === 3, String(sizes));
+});
+
+test("every message is parsed when there are more than one batch of them", () => {
+  const read = readTrailers(Array.from({ length: 2003 }, (_, i) => Buffer.from(`s\n\nWaypost-Story: WP-1/${i}\n`)));
+  assert.deepEqual(read.map(([[, value]]) => value), read.map((_, i) => `WP-1/${i}`));
+});
+
+test("a malformed tree is refused in the range that brings it", (t) => {
+  const repo = scopeRepo(t);
+  const blob = (text) => repo.write("blob", Buffer.from(text)), one = blob("1"), sub = repo.tree(files({ a: "1", b: "1" }));
+  const x = repo.commit([], files({ "lib/a": "1", "lib/b": "1", top: "1" }), "x\n");
+  const range = (entries, over = x) => {
+    const bad = rawCommit(repo, rawTree(repo, entries), [over]);
+    // Undone at once: only the range's own trees show it.
+    const head = repo.commit([bad], files({ "lib/a": "1", "lib/b": "1", top: "2" }), "head\n");
+    return () => gitHistory(openRepository(repo.dir)).range(over, head);
+  };
+  const file = "100644", folder = "40000";
+  for (const [what, entries] of Object.entries({
+    "a name with a slash": [[file, "lib/a", one], [file, "lib/b", one], [file, "top", one]],
+    "out of order": [[file, "top", one], [folder, "lib", sub]],
+    "one name twice": [[file, "a", one], [file, "a", one]],
+    "a file and a directory of one name": [[file, "lib", one], [file, "lib.x", one], [folder, "lib", sub]],
+    "no name": [[file, "", one]],
+    "deeper": [[folder, "lib", rawTree(repo, [[file, "a/b", one]])]],
+  })) assert.throws(range(entries), /malformed|empty filename/, what);
+  // Git's order: a directory sorts as if its name ended with a slash.
+  const good = [[file, "lib-x", one], [file, "lib.x", one], [folder, "lib", sub], [file, "lib0", one], [file, "src\\\\x", one]];
+  assert.equal(range(good)().length, 2);
+  assert.equal(range([["040000", "lib", sub]])().length, 2, "the mode as old tools wrote it");
+});
+
+test("a flat tree that reads like the nested one cannot land", (t) => {
+  const repo = scopeRepo(t), ADR = adr(["src"]), nested = files({ "adr/a.md": ADR, "src/a": "0" });
+  const x = repo.commit([], nested, "x\n");
+  const flat = rawCommit(repo, rawTree(repo, [["40000", "adr", repo.tree(files({ "a.md": ADR }))], ["100644", "src/a", repo.write("blob", Buffer.from("0"))]]), [x]);
+  const history = gitHistory(openRepository(repo.dir));
+  assert.deepEqual(history.tree(flat), history.tree(x), "its listing shows no change");
+  assert.throws(() => judge({ history, base: x, head: flat }), /malformed/);
+  // Git's own words reach the message, not a hint of its.
+  assert.throws(() => history.range("0".repeat(40), x), /fatal: bad object/);
 });

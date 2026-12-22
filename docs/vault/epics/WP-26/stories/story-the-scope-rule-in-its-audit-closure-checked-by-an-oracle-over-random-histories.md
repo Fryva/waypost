@@ -50,7 +50,7 @@ workflow and the signing recipes as code, with a test per invariant".
 - [x] The oracle, with deliberately broken rules it must catch.
 - [x] `git.mjs`, `trailers.mjs` and `history.mjs`: the same histories
       through real git.
-- [ ] `scripts/lib-frontmatter.mjs` imports the scalar step; the test that
+- [x] `scripts/lib-frontmatter.mjs` imports the scalar step; the test that
       no copy of the rule exists outside the closure.
 
 ## Implementation Plan
@@ -139,17 +139,25 @@ story.
   and 24 while passing on 25: run them on 22 or 24. The "waypost who names
   who holds a path…" story edits the first too, so that step waits for its
   commit or goes through a worktree.
-- The strict reader also fails on three shapes the ADR's list (§2) does
-  not name, each a way for `protect` to vanish or change in silence: bytes
-  that are not UTF-8 in the frontmatter, a CR, U+2028 or U+2029 inside a
-  line of it, and an empty frontmatter before another `---`. Add them to
-  that list at the ADR's next edit.
 - 2026-12-22, the oracle's first finding: a signature whose base was older
   than a zone's acceptance could lift that zone, because the rule never
   asked for the freshness of a file the signature does not carry and read
   the silence as fresh. Now a signature settles only what it carries, and
-  what was not asked is stale. §3's "Crossings" says "valid for `F`" and
-  leaves the carrying implied: say it there at the ADR's next edit.
+  what was not asked is stale.
+- 2026-12-22, three critic passes on the code, the third on the fixes of
+  the first two: *accept with fixes*, all taken, with a test each; the ADR's revision 97 holds what changed in it.
+  Left as they are: a clock set ahead on the base's side can make
+  `rev-list` list a few commits of the base too, a false refusal and never
+  a pass; and the time of a freshness check grows with commits times
+  judged paths (8 s for 200 commits and 1,900 paths). A run holds the
+  trees of the base and the head, so a pull request adding hundreds of
+  thousands of paths from a few shared subtrees may exhaust a later run's
+  memory; the pull request that removes them still passes.
+- For the next stories: `recipes/` and a `pin.mjs` that starts git itself
+  need words of their own in the closure lint, which today takes modules
+  alone and one spawner; `judge` trusts its caller that `base` is an
+  ancestor of `head`, and takes the zones of one base, while §5 "Local
+  base" wants the union over several.
 - Never commit an `adr/*.md` fixture that holds `protect`: it is a live
   candidate in this repository. Tests build theirs in a temporary one.
 

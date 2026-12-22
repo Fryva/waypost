@@ -12,8 +12,16 @@ const PARSE = ["-c", "trailer.separators=:", "interpret-trailers", "--parse", "-
 function pairsOf(parsed) {
   return parsed.split("\n").filter((line) => line.includes(":")).map((line) => {
     const colon = line.indexOf(":");
-    return [line.slice(0, colon).trim(), line.slice(colon + 1).trim()];
+    // Git has trimmed the value; a no-break space, which it keeps, stays.
+    return [line.slice(0, colon).trim(), line.slice(colon + 1).replace(/^ /, "")];
   });
+}
+
+// Git takes the first paragraph for the subject, never for trailers, and skips
+// the blank lines before it; interpret-trailers would not.
+function fromSubject(bytes) {
+  const [blank] = bytes.toString("latin1").match(/^(?:[ \t\r]*\n)*/);
+  return bytes.subarray(blank.length);
 }
 
 // messages: a list of byte buffers -> for each, its trailers as [key, value]
@@ -27,7 +35,7 @@ export function readTrailers(messages) {
   try {
     for (let from = 0; from < asked.length; from += BATCH) {
       const batch = asked.slice(from, from + BATCH);
-      for (const i of batch) writeFileSync(join(dir, String(i)), messages[i]);
+      for (const i of batch) writeFileSync(join(dir, String(i)), fromSubject(messages[i]));
       plainGit(dir, dirname(dir), [...PARSE, ...batch.map(String)]);
       for (const i of batch) trailers[i] = pairsOf(readFileSync(join(dir, String(i)), "utf8"));
     }

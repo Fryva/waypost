@@ -24,10 +24,11 @@ test("frontmatter leaf stays readable in one pass", () => {
 
 test("frontmatter leaf import and parsing perform no I/O or probes", () => {
   const url = new URL("../scripts/lib-frontmatter.mjs", import.meta.url).href;
-  const path = fileURLToPath(url);
+  // Node 22 and 24 load an imported module through the patched readFileSync.
+  const paths = [url, new URL("../scripts/audit/frontmatter.mjs", import.meta.url).href].map((u) => fileURLToPath(u));
   const code = `import fs from "node:fs";import cp from "node:child_process";import {syncBuiltinESMExports} from "node:module";import {fileURLToPath} from "node:url";
     let calls=0;const blocked=()=>{calls++;throw Error("unexpected I/O")};
-    const read=fs.readFileSync;fs.readFileSync=(p,...args)=>{const name=p instanceof URL?fileURLToPath(p):String(p);return name===${JSON.stringify(path)}?read(p,...args):blocked()};
+    const read=fs.readFileSync;fs.readFileSync=(p,...args)=>{const name=p instanceof URL?fileURLToPath(p):String(p);return ${JSON.stringify(paths)}.includes(name)?read(p,...args):blocked()};
     for(const name of ["readFile","writeFileSync","appendFileSync","mkdirSync","unlinkSync","renameSync","rmSync","readdirSync","statSync"])fs[name]=blocked;
     cp.spawnSync=blocked;syncBuiltinESMExports();
     const m=await import(${JSON.stringify(url)});
