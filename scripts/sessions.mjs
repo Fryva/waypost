@@ -49,6 +49,7 @@ import {
   storyRefOf,
 } from "./lib.mjs";
 import { noVault } from "./no-vault.mjs";
+import { pruneInboxes } from "./peer-inbox.mjs";
 
 // Re-exported for existing callers (commit.mjs, brief.mjs): the derivation
 // itself now lives in lib.mjs, next to storyRefOf, so presence.mjs can use it
@@ -106,7 +107,7 @@ function main() {
   const vault = cfg.vault_path;
   const sid = sessionId();
   const json = args.includes("--json");
-  const out = { session_id: sid, vault, touched: false, pruned: 0, pruned_presence: 0, pruned_old_place: 0, active: [] };
+  const out = { session_id: sid, vault, touched: false, pruned: 0, pruned_presence: 0, pruned_old_place: 0, pruned_inboxes: 0, active: [] };
 
   if (args.includes("--touch")) {
     if (!touchSession(vault, sid)) writeSession(vault, sid, projectRoot());
@@ -156,6 +157,7 @@ function main() {
     // record is still there.
     out.pruned_old_place = pruneOldPlace(vault, { maxAgeMs });
     out.pruned_presence = prunePresence(vault, { self: sid, maxAgeMs });
+    out.pruned_inboxes = pruneInboxes(vault);
   }
 
   const view = peers(vault, { self: sid });
@@ -194,13 +196,14 @@ function main() {
   if (out.pruned) process.stdout.write(`pruned ${out.pruned} stale session(s)\n`);
   if (out.pruned_presence) process.stdout.write(`pruned ${out.pruned_presence} stale presence record(s)\n`);
   if (out.pruned_old_place) process.stdout.write(`pruned ${out.pruned_old_place} record(s) from the old coordination place in the vault\n`);
+  if (out.pruned_inboxes) process.stdout.write(`pruned ${out.pruned_inboxes} inbox(es) of sessions long gone\n`);
   if (!args.includes("--prune")) {
     // Everything --prune would reap counts: the legacy per-session files, the
     // presence records and the old coordination place (dry run — nothing is
     // removed here).
     const staleCount = cleanupStaleSessions(vault, 24, sid, { dryRun: true })
       + prunePresence(vault, { self: sid, dryRun: true })
-      + pruneOldPlace(vault, { dryRun: true });
+      + pruneOldPlace(vault, { dryRun: true }) + pruneInboxes(vault, { dryRun: true });
     if (staleCount > 0) {
       process.stdout.write(`${staleCount} stale session record(s) — waypost sessions --prune\n`);
     }

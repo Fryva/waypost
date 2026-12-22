@@ -83,7 +83,7 @@ export function cliInvoker({ project, team, credential }) {
     else {
       argv.push('--request-json', JSON.stringify(args));
     }
-    const child = spawn(process.execPath, argv, { cwd: project, env: { ...process.env, WAYPOST_PROJECT_DIR: project, WAYPOST_NO_BEAT: '1' }, stdio: ['ignore','pipe','pipe'], shell: false });
+    const child = spawn(process.execPath, argv, { cwd: project, env: { ...process.env, WAYPOST_PROJECT_DIR: project, WAYPOST_NO_BEAT: '1', WAYPOST_NO_NOTICE: '1' }, stdio: ['ignore','pipe','pipe'], shell: false });
     let chunks = [], bytes = 0, settled = false, diagnostic = '';
     const fail = reason => { if (!settled) { settled = true; child.kill('SIGKILL'); no(new Error(reason)); } };
     const timer = setTimeout(() => fail('team-command-timeout'), 15000);

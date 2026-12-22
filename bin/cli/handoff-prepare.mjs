@@ -29,7 +29,7 @@ export async function handlePrepare(rest){
    routePath=writePreparedHandoffRoute(prepareOptions['--output'],route,{root,packetPath:prepareOptions['--packet']});
   }
   const preflight=preflightCurrentPacket(inspection,()=>{
-  const r=spawnSync(process.execPath,[join(ROOT,'bin','waypost.mjs'),'--project',root,'team','host',route.team,'--operation','preflight','--participant',route.receiver,'--credential',route.receiver_credential,'--owner-credential',route.owner_credential,'--collector-credential',route.collector_credential,'--endpoint-file',route.endpoint,'--estimate-tokens',prepareOptions['--estimate-tokens']||'16000'],{encoding:'utf8',maxBuffer:1048576,env:{...process.env,WAYPOST_NO_BEAT:'1'}});
+  const r=spawnSync(process.execPath,[join(ROOT,'bin','waypost.mjs'),'--project',root,'team','host',route.team,'--operation','preflight','--participant',route.receiver,'--credential',route.receiver_credential,'--owner-credential',route.owner_credential,'--collector-credential',route.collector_credential,'--endpoint-file',route.endpoint,'--estimate-tokens',prepareOptions['--estimate-tokens']||'16000'],{encoding:'utf8',maxBuffer:1048576,env:{...process.env,WAYPOST_NO_BEAT:'1',WAYPOST_NO_NOTICE:'1'}});
   if(!r.error&&r.status===0)try{return JSON.parse(r.stdout);}catch{}
   return {ready:false,blockers:['handoff-preflight-host-command-failed'],model_requests:0};
   });

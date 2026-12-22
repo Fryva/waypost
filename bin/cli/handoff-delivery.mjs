@@ -68,7 +68,7 @@ export async function handleDelivery(rest) {
     }
     const entry = join(ROOT, 'bin', 'waypost.mjs');
     const command = (args, context) => runHandoffCommand(process.execPath, [entry, '--project', prepared.root, 'team', ...args], {
-      ...context, env: { ...process.env, WAYPOST_NO_BEAT: '1' } });
+      ...context, env: { ...process.env, WAYPOST_NO_BEAT: '1', WAYPOST_NO_NOTICE: '1' } });
     const persist = state => {
       expected = writeDeliveryState(statePath, state, expected);
     };

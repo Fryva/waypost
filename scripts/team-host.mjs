@@ -405,7 +405,7 @@ export function createTeamHost(config, dependencies={}) {
   integration.applySealedPatch({checkout:checkoutValue,patch,paths:w.paths});
   const appliedFile=record('work-applied-'+(w.generation>1?sha(workId+':'+w.generation+':'+x.work.attempt).slice(0,40):key));if(!existsSync(appliedFile))write(appliedFile,{protocol:1,team,work:workId,patch_digest:dispatch.patch_digest});
   else if(read(appliedFile,true).patch_digest!==dispatch.patch_digest)fail('host-native-work-applied-patch-mismatch');
-  const reconcile=dependencies.reconcile||(dispatcher?cwd=>{const r=spawnSync(process.execPath,[resolve(dispatcher),'reconcile','--write'],{cwd,env:{...process.env,WAYPOST_PROJECT_DIR:cwd,WAYPOST_NO_BEAT:'1'},encoding:'utf8',timeout:30000,maxBuffer:1048576});if(r.error||r.status!==0)fail('host-reconcile-failed');return {ok:true,output_digest:sha(r.stdout)};}:undefined);
+  const reconcile=dependencies.reconcile||(dispatcher?cwd=>{const r=spawnSync(process.execPath,[resolve(dispatcher),'reconcile','--write'],{cwd,env:{...process.env,WAYPOST_PROJECT_DIR:cwd,WAYPOST_NO_BEAT:'1',WAYPOST_NO_NOTICE:'1'},encoding:'utf8',timeout:30000,maxBuffer:1048576});if(r.error||r.status!==0)fail('host-reconcile-failed');return {ok:true,output_digest:sha(r.stdout)};}:undefined);
   const value=integration.collectCandidate({checkout:checkoutValue,scope:w.paths,testDigests:[],reconcile});
   if(JSON.stringify(value.paths)!==JSON.stringify(dispatch.paths))fail('host-native-work-candidate-paths-differ');
   integration.pinCandidateTree({checkout:checkoutValue,tree:value.tree,ref:'refs/waypost/candidates/'+team+'/'+w.id+'/'+w.generation+'-'+x.work.attempt});
@@ -1052,7 +1052,7 @@ export function createTeamHost(config, dependencies={}) {
   owner();const c=collector(),{t}=getTeam(),w=t.work[workId];if(!w)fail('work-not-found');if(w.protocol===2)fail('host-protocol-2-work-requires-native-operations');const x=read(workRecord(workId),true);
   const reconcile=cwd=>{
    if(!dispatcher)fail('host-dispatcher-required');
-   const r=spawnSync(process.execPath,[resolve(dispatcher),'reconcile','--write'],{cwd,env:{...process.env,WAYPOST_PROJECT_DIR:cwd,WAYPOST_NO_BEAT:'1'},encoding:'utf8',timeout:30000,maxBuffer:1048576});
+   const r=spawnSync(process.execPath,[resolve(dispatcher),'reconcile','--write'],{cwd,env:{...process.env,WAYPOST_PROJECT_DIR:cwd,WAYPOST_NO_BEAT:'1',WAYPOST_NO_NOTICE:'1'},encoding:'utf8',timeout:30000,maxBuffer:1048576});
    if(r.error||r.status!==0)fail('host-reconcile-failed');return {ok:true,output_digest:sha(r.stdout)};
   };
   const value=integration.collectCandidate({checkout:x.checkout,scope:w.paths,testDigests:[],reconcile:dependencies.reconcile||reconcile});

@@ -98,6 +98,10 @@ WORKING IN SEVERAL HARNESSES AT ONCE
                            (lease list | lease release [path…])
   who <path…>              who holds a path, in which working tree, and who else
                            worked here in the last day [--all] [--json]
+  ask <session> -m "<text>"  leave another session a message; it sees a notice at
+                           its next command [--path <p>]… [--story <id>] [--release]
+                           (or --path <p> alone: its holder; --reply-to <id>)
+  inbox                    messages left for this session [--all] [--ack <id>… | --ack-all]
   watch                    stay live: beat on an interval and report who joins,
                            leaves or picks up a story on another device
   team status [<id>]       experimental host-local task authority and inboxes

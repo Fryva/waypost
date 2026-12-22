@@ -146,7 +146,7 @@ function opt(args, name, dflt = null) {
 // Only the commands that parse --help/-h themselves keep them; for the rest
 // the entry prints the general help instead. After `--` they belong to the
 // wrapped argv (`run --heavy -- cmd -h`), which flag() already respects.
-const OWN_HELP = new Set(["agents", "harnesses", "tokens"]);
+const OWN_HELP = new Set(["agents", "harnesses", "tokens", "ask", "inbox"]);
 function asksHelp(cmd, args) {
   return !!cmd && !OWN_HELP.has(cmd) && (flag(args, "--help") || flag(args, "-h"));
 }

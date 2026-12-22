@@ -117,7 +117,7 @@ async function handleSetupProjects(args) {
     const ids = own.size ? [...own] : p.beside;
     // Not the harness running this command: being asked here says nothing about
     // that project, and this is no session of its own there.
-    const env = { ...process.env, WAYPOST_PROJECT_DIR: p.path, WAYPOST_HARNESS: "unknown", WAYPOST_NO_BEAT: "1" };
+    const env = { ...process.env, WAYPOST_PROJECT_DIR: p.path, WAYPOST_HARNESS: "unknown", WAYPOST_NO_BEAT: "1", WAYPOST_NO_NOTICE: "1" };
     for (const k of ["CLAUDE_PROJECT_DIR", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]) delete env[k];
     const r = spawnSync(process.execPath, [join(ROOT, "bin", "waypost.mjs"), "setup", "--no-audit",
       ...(ids.length ? ["--harness", ids.join(",")] : []), ...(dry ? ["--dry-run"] : [])], { cwd: p.path, encoding: "utf8", env });

@@ -330,8 +330,7 @@ test("lease and commit refusals print a who line that finds the holder", (t) => 
   assert.equal(c.status, 1);
   assert.match(c.stderr, /Who and where: waypost who \.\/-r\.md docs\/vault\/adr\/x\.md\n/);
   assert.equal((follow(root, c.stderr, "holder").match(/held by holder/g) || []).length, 2);
-  for (const out of [l.stdout, c.stderr]) assert.doesNotMatch(out, /waypost ask/);
-  assert.match(waypost(root, ["brief", "--no-install"]).stdout, /without asking \(`waypost who <path>`: who and where\)/);
+  assert.match(waypost(root, ["brief", "--no-install"]).stdout, /without asking \(`waypost ask --path <path> -m "<text>"`; `waypost who <path>`: who and where\)/);
 });
 
 test("claim and merge refusals point to waypost sessions", (t) => {

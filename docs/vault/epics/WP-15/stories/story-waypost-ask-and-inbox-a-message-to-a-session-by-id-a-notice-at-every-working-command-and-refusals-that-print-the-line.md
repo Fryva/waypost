@@ -3,19 +3,19 @@ type: story
 id: "story-waypost-ask-and-inbox-a-message-to-a-session-by-id-a-notice-at-every-working-command-and-refusals-that-print-the-line"
 epic: "WP-15"
 title: "waypost ask and inbox: a message to a session by id, a notice at every working command, and refusals that print the line"
-status: planned
+status: in-progress
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-22
 external_refs: {}
 tags: []
-code_refs: ["bin/cli/inbox.mjs (planned)", "bin/waypost.mjs", "scripts/commit.mjs", "scripts/presence.mjs", "scripts/sessions.mjs", "tests/inbox.test.mjs (planned)"]
+code_refs: ["bin/cli/inbox.mjs", "scripts/peer-inbox.mjs", "scripts/presence-places.mjs", "bin/waypost.mjs", "scripts/commit.mjs", "scripts/presence.mjs", "scripts/sessions.mjs", "tests/inbox.test.mjs", "scripts/brief.mjs", "bin/cli/help.mjs", "docs/cli-reference.md", "skills/waypost-commit/SKILL.md", "tests/who.test.mjs"]
 specs: []
 blocked_by: ["WP-15/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it", "WP-15/story-an-exported-waypostsessionid-is-sanitised-once-at-entry-so-presence-leases-sessions-and-commit-agree-on-one-id", "WP-20/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives"]
-started_at: null
+started_at: "2026-12-22T23:28:11.265Z"
 closed_at: null
-plan_updated_at: null
+plan_updated_at: "2026-12-22T23:28:11.265Z"
 ---
 
 # waypost ask and inbox: a message to a session by id, a notice at every working command, and refusals that print the line
@@ -23,7 +23,7 @@ plan_updated_at: null
 | Field | Value |
 |---|---|
 | **Epic** | [WP-15](../epic.md) |
-| **Status** | planned |
+| **Status** | in-progress |
 | **Priority** | p2 |
 | **Assignee** | Ivan Morozov |
 
@@ -45,9 +45,18 @@ notice at its next working command, and answers.
 
 ## Implementation Plan
 
-<!-- Written at the work-start gate (waypost story plan), AFTER studying the
-     codebase. When a spec covers this story, this is a thin route through the
-     spec's contracts: which contracts, in what order, which files. -->
+1. `scripts/peer-inbox.mjs`: the store (box, limits, write, acknowledge,
+   first-seen order, cleanup, prune) and the notice. In `scripts/`, because
+   `sessions --prune` needs it as well as the CLI.
+2. `bin/cli/inbox.mjs`: `ask` and `inbox` with a parser of their own.
+3. `bin/waypost.mjs`: the notice as an `exit` handler, so a refusal that calls
+   `process.exit` prints it too; `WAYPOST_NO_NOTICE` is read and dropped first.
+   Waypost's own nested runs (`team-host`, `team-mcp`, `handoff-*`,
+   `setup --projects`) pass it.
+4. `scripts/presence-places.mjs`: `askLines()` beside `whoLines()`; used by
+   `lease`, `commit` (lease, claim, merge) and named by `brief`.
+5. `tests/inbox.test.mjs` follows the ADR's list; then Windows, the live run
+   and the notice's cost.
 
 ## Acceptance Criteria
 
@@ -75,4 +84,4 @@ The team MCP server has a tool `waypost_inbox` for another inbox; the notice say
 
 ---
 
-*Last updated: 2026-12-21*
+*Last updated: 2026-12-22*

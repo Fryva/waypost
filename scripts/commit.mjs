@@ -57,7 +57,7 @@ import { sessionId, claimsOf, CLAIM_WINDOW_MS } from "./sessions.mjs";
 import { osTag, readLeases, vaultRel, sharedTree, sharedWith, peers } from "./presence.mjs";
 import { leaseKey, sameLease } from "./presence-checkout.mjs";
 import { runReconcile } from "./reconcile.mjs";
-import { whoLines } from "./presence-places.mjs";
+import { askLines, holder, shown, whoLines } from "./presence-places.mjs";
 import { hostId } from "./presence-host.mjs";
 
 // The team gate refuses by throwing a coded error; that is an answer, not a
@@ -277,15 +277,16 @@ function inProgressRefusal(cfg, self, op = inProgress()) {
   const starter = name === "MERGE_HEAD" ? mergeStarter() : null;
   if (starter && starter.session === self && starter.proven) return null;
   if (starter && starter.session !== self && all.some((p) => p.session === starter.session && !p.ended)) {
-    return `${what} is in progress in this working tree, started by ${starter.session}.\n`
+    return `${what} is in progress in this working tree, started by ${shown(starter.session)}.\n`
       + "       It is theirs to resolve and commit; your paths would enter it. Commit after it lands, or from your own worktree.\n"
       + "       Who is live: waypost sessions\n"
+      + askLines([{ session: starter.session }], "       ")
       + "       If that session is gone for good: waypost sessions --prune --older-than 1h";
   }
   const here = all.filter((p) => p.live && !p.self && p.project_root && sharesThisTree(p.project_root));
   if (!here.length) return null;
   return `${what} is in progress in this working tree with no recorded starter, and other live sessions work in it: `
-    + `${here.map((p) => `${p.session} (${p.harness || "?"})`).join(", ")}.\n`
+    + `${here.map((p) => `${shown(p.session)} (${shown(p.harness || "unknown")})`).join(", ")}.\n`
     + "       Whoever started it finishes it with git; your commit would take it and stage your paths into it.\n"
     + "       Who is live: waypost sessions";
 }
@@ -342,8 +343,9 @@ function main() {
   // command exists to surface: two agents closing one story from two places.
   const others = conflicts(story, cfg, self);
   if (others.length && !has("--force")) {
-    die(`story ${story} is claimed by ${others.map((o) => `${o.session} (${o.harness || "?"}, last seen ${o.at})`).join(", ")}.\n`
+    die(`story ${story} is claimed by ${others.map((o) => `${shown(o.session)} (${shown(o.harness || "unknown")}, last seen ${shown(o.at)})`).join(", ")}.\n`
       + "       Who is live: waypost sessions\n"
+      + askLines(others.map((o) => ({ session: o.session, story, release: true })), "       ")
       + "       Coordinate, or re-run with --force if you know they are done.");
   }
 
@@ -458,8 +460,9 @@ function main() {
   const leased = leasesOverStaged(staged, cfg, self);
   if (leased.length && !has("--force")) {
     die("these files are leased by another live session:\n"
-      + leased.map((l) => `       ${l.path} — ${l.session} on ${l.host} (${l.harness || "?"})\n`).join("")
+      + leased.map((l) => `       ${l.path} — ${holder(l)}\n`).join("")
       + whoLines(staged.filter((f) => leasesOverStaged([f], cfg, self, leased).length), "       ")
+      + askLines(staged.flatMap((f) => leasesOverStaged([f], cfg, self, leased).map((l) => ({ session: l.session, paths: [f], release: true }))), "       ")
       + "       Wait for them, or re-run with --force if you know they stopped.");
   }
 

@@ -122,12 +122,27 @@ export function possiblySelf(rec, self, harness) {
 const MAX_SHOWN = 300;
 const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\p{Variation_Selector}]|(?! )\p{Zs}/gu;
 const units = (s) => Array.from({ length: s.length }, (_, i) => `\\u${s.charCodeAt(i).toString(16).padStart(4, "0")}`).join("");
+export const escapeHidden = (json) => json.replace(HIDDEN, units);
+
+// Always a literal, cut so that what is printed stays within `max` bytes.
+export function literal(v, max = Infinity, more = "--all") {
+  const s = String(v);
+  let out = "", size = 2, left = 0;
+  for (const ch of s) {
+    const e = escapeHidden(JSON.stringify(ch).slice(1, -1));
+    if (left || (size += Buffer.byteLength(e)) > max) left++; else out += e;
+  }
+  return `"${out}"${left ? ` (${left} more characters: ${more})` : ""}`;
+}
+
 export function shown(v) {
   const s = String(v);
   if (/^[\w.@+/:-]{1,300}$/.test(s)) return s;
   const cut = [...s].slice(0, MAX_SHOWN).join("");
-  return JSON.stringify(cut).replace(HIDDEN, units) + (cut.length < s.length ? "…" : "");
+  return escapeHidden(JSON.stringify(cut)) + (cut.length < s.length ? "…" : "");
 }
+
+export const holder = (r) => `${shown(r.session)} on ${shown(r.host)} (${r.harness ? shown(r.harness) : "?"})`;
 
 export const listed = (items, limit) => items.slice(0, limit).join(", ")
   + (items.length > limit ? `, ${items.length - limit} more: --all` : "");
@@ -152,5 +167,24 @@ export function whoLines(paths, indent = "") {
   return lines.map((l) => l + "\n").join("");
 }
 
-// The project-relative spelling of an argument, for whoLines().
+// One `waypost ask` per holder a refusal names: [{ session, paths, story, release }].
+export function askLines(asks, indent = "") {
+  const by = new Map();
+  for (const a of asks) {
+    const had = by.get(a.session);
+    if (had) had.paths = [...new Set([...had.paths, ...(a.paths || [])])];
+    else by.set(a.session, { ...a, paths: [...new Set(a.paths || [])] });
+  }
+  const plain = (v) => /^[A-Za-z_][A-Za-z0-9._/+-]*$/.test(String(v));
+  return [...by.values()].map((a) => {
+    const beside = [], paths = a.paths.slice(0, 20), odd = paths.filter((p) => !barePath(p));
+    const id = plain(a.session) ? a.session : (beside.push(`<session> is ${shown(a.session)}`), "<session>");
+    const story = !a.story ? "" : ` --story ${plain(a.story) ? a.story : (beside.push(`<story> is ${shown(a.story)}`), "<story>")}`;
+    if (odd.length) beside.push(`<path> is ${odd.map(shown).join(", then ")}`);
+    return `${indent}Ask: waypost ask ${id}${paths.map((p) => ` --path ${barePath(p) || "<path>"}`).join("")}${story}${a.release ? " --release" : ""} -m "<text>"`
+      + (beside.length ? `   (${beside.join("; ")}: quote it for your shell)` : "") + "\n";
+  }).join("");
+}
+
+// The project-relative spelling of an argument, for whoLines() and askLines().
 export const spelled = (arg, vault) => projectPath(leaseKey(arg, vault), vault);

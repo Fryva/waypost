@@ -139,7 +139,7 @@ function others(cfg, opts = {}) {
         + `${p.claim && p.claim.story ? `, working on \`${p.claim.story}\`` : ""}`);
     }
     if (leases.length) {
-      L.push("", "Files another session is editing right now — do not touch them without asking (`waypost who <path>`: who and where):");
+      L.push("", "Files another session is editing right now — do not touch them without asking (`waypost ask --path <path> -m \"<text>\"`; `waypost who <path>`: who and where):");
       if (opts.full) {
       for (const l of leases) L.push(`- \`${l.path}\` (${l.session} on ${l.host})`);
       } else {

@@ -53,7 +53,7 @@ export async function handleRetrieval(rest) {
     const request = join(scratch, 'request.json');
     const entry = join(ROOT, 'bin', 'waypost.mjs');
     const command = (args, context) => runHandoffCommand(process.execPath, [entry, '--project', prepared.root, 'team', ...args], {
-      ...context, env: { ...process.env, WAYPOST_NO_BEAT: '1' } });
+      ...context, env: { ...process.env, WAYPOST_NO_BEAT: '1', WAYPOST_NO_NOTICE: '1' } });
     const state = await continueHandoff(prepared, { route, previous, timeoutMs, deadlineAt: wallStarted + timeoutMs,
       prepareMs: performance.now() - started,
       persist: value => { expected = writeDeliveryState(statePath, value, expected); },

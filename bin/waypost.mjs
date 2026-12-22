@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { accountStateDir, expandHome, isLinkedWorktree, legacyDirsToMove, legacyStateDirs, machineStateDir, pinnedSessionId, sessionIdFlag, worktreeTag } from "../scripts/lib.mjs";
-import { SCRIPT_URL, asksHelp, fail, importFailure, opt, positionals, printInfo, readConfig, run, withRegistryHome } from "./cli/core.mjs";
+import { SCRIPT_URL, asksHelp, fail, flag, importFailure, opt, positionals, printInfo, readConfig, run, withRegistryHome } from "./cli/core.mjs";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
@@ -84,11 +84,12 @@ async function migrateStateIfNeeded() {
 
 async function main() {
   const onFail = name => err => importFailure(name, err);
+  // Set by Waypost's own nested runs: silences this process, not its children.
+  const silent = process.env.WAYPOST_NO_NOTICE;
+  delete process.env.WAYPOST_NO_NOTICE;
   const argv = process.argv.slice(2);
-  // The detached deleter's own entry point (spawnDeleter above), dispatched
-  // before anything else in this function: not a session, so none of the
-  // --project/heartbeat/harness-detection machinery below applies to a
-  // process nobody is watching.
+  // The detached deleter's own entry point: not a session, so nothing below
+  // (--project, heartbeat, harness detection) applies to it.
   if (argv[0] === "__waypost-delete") { await (0,(await import("./cli/deleter.mjs").catch(onFail("deleter")))["handleInternalDelete"])(argv.slice(1)); return; }
   // A stdio MCP connection is not a new harness session. Keep stdout strictly
   // protocol-only and do not touch parent membership or advisory presence.
@@ -142,11 +143,8 @@ async function main() {
       if (h && h !== "unknown") process.env.WAYPOST_HARNESS = h;
     } catch { /* detection is best-effort; a null harness is still valid */ }
   }
-  // An explicit `--id` outranks an id inherited from the environment — the
-  // precedence sessionId() documents, and which a pre-set WAYPOST_SESSION_ID
-  // used to win against here: under a harness that exports its own id,
-  // `sessions --touch --id X` wrote a record for X and beat another one for
-  // the ambient session, so one command registered two live sessions.
+  // An explicit `--id` outranks an id from the environment: it used to lose
+  // here, and `sessions --touch --id X` registered two live sessions.
   // In a linked worktree an id that came from the environment (a wrapper's
   // constant WAYPOST_SESSION_ID, a Claude session driving two worktrees)
   // would make two live worktrees write one presence record and one lease
@@ -154,6 +152,10 @@ async function main() {
   // An explicit --id means what it says.
   process.env.WAYPOST_SESSION_ID = pinnedSessionId(!sessionIdFlag(process.argv) && isLinkedWorktree() ? `-wt${worktreeTag()}` : "");
   await heartbeat(cmd);
+  // At exit, so a refused command says it too (ADR "Find and ask", §3).
+  if (!silent && !process.env.WAYPOST_HEAVY_SLOT && !QUIET_COMMANDS.has(cmd) && cmd !== "inbox" && !flag(rest, "--json")) {
+    try { process.on("exit", (await import(SCRIPT_URL("peer-inbox"))).notice); } catch { /* advisory */ }
+  }
   // A closed reader (`| head`) ends the command quietly; `run` keeps its job's exit status.
   if (cmd !== "run") for (const s of [process.stdout, process.stderr]) s.on("error", (e) => { if (e?.code === "EPIPE") process.exit(0); throw e; });
 
@@ -193,6 +195,7 @@ async function main() {
     case "merge-derived": run("merge-derived", rest); break;
     case "lease": run("presence", leaseArgs(rest)); break;
     case "who": await (0,(await import("./cli/who.mjs").catch(onFail("who")))["handleWho"])(rest); break;
+    case "ask": case "inbox": await (0,(await import("./cli/inbox.mjs").catch(onFail("inbox")))["handleInbox"])(cmd, rest); break;
     case "storage": run("presence", ["storage"]); break;
     case "watch": run("presence", ["watch", ...rest]); break;
     case "tokens": run("tokens", rest); break;

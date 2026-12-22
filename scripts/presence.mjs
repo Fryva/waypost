@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-import { vaultRel, vaultOffset, leaseKey, sameLease } from "./presence-checkout.mjs";
+import { vaultOffset, leaseKey, sameLease } from "./presence-checkout.mjs";
 export { vaultRel, vaultOffset, sharedTree, SHARED_TREE_ADVICE, sharedWith } from "./presence-checkout.mjs";
 import { peers, prunePresence, CONFLICT_COPY } from "./presence-liveness.mjs";
 export { LIVE_WINDOW_MS, peers, prunePresence, pruneOldPlace } from "./presence-liveness.mjs";
 import { storageOf, coordinationDirs, presenceDir, leaseDir, legacyPresenceDir, legacyLeaseDir } from "./presence-storage.mjs";
-import { spelled, whoLines } from "./presence-places.mjs";
+import { askLines, holder, spelled, whoLines } from "./presence-places.mjs";
 import { leaseRunEnd } from "./presence-lease-groups.mjs";
 export { storageOf, coordinationDirs, presenceDir, leaseDir, hostSlug } from "./presence-storage.mjs";
 import { harnessProcess, processTable, processGone } from "./presence-process.mjs";
@@ -356,10 +356,12 @@ function main() {
           process.stdout.write(`leased    ${r.path}${suffix}\n`);
         }
         else process.stdout.write(`REFUSED   ${r.path}  — ${r.reason}`
-          + (r.by ? `: ${r.by.session} on ${r.by.host} (${r.by.harness || "?"})` : "") + "\n");
+          + (r.by ? `: ${holder(r.by)}` : "") + "\n");
       }
-      const held = paths.filter((p) => out.results.some((r) => !r.ok && r.by && r.path === vaultRel(p, vault)));
-      process.stdout.write(whoLines(held.map((p) => spelled(p, vault))));
+      // By base too: `kanban.md` of the project and of the vault are two leases.
+      const refusal = (key) => out.results.find((r) => !r.ok && r.by && r.path === key.path && sameLease(r.by, key));
+      const held = paths.map((p) => [spelled(p, vault), refusal(leaseKey(p, vault))]).filter(([, r]) => r);
+      process.stdout.write(whoLines(held.map(([p]) => p)) + askLines(held.map(([p, r]) => ({ session: r.by.session, paths: [p], release: true }))));
       if (out.storage.kind !== "local") {
         process.stdout.write(`\n(${out.storage.provider}: waited ${out.settle_ms}ms for the write to settle; another device's lease can still be up to ~${Math.round(out.storage.lag_ms / 1000)}s behind)\n`);
       }

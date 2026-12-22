@@ -67,7 +67,7 @@ export async function handleTransfer(rest) {
       try { writeFileSync(fd, JSON.stringify({ payload })); } finally { closeSync(fd); }
       const sent = await runHandoffCommand(process.execPath, [join(ROOT, 'bin', 'waypost.mjs'), '--project', root, 'team', 'send', route.team,
         '--credential', route.receiver_credential, '--to', route.sender, '--kind', 'ack', '--request-key', 'handoff-availability-' + sha(JSON.stringify(payload)).slice(0, 32), '--request-file', request],
-      { deadlineAt: Date.now() + 30000, env: { ...process.env, WAYPOST_NO_BEAT: '1' } });
+      { deadlineAt: Date.now() + 30000, env: { ...process.env, WAYPOST_NO_BEAT: '1', WAYPOST_NO_NOTICE: '1' } });
       // Existing send records participant identity. It does not attest Host origin.
       result = { stage: 'reported', message_id: sent.result?.id, manifest_sha256: payload.manifest_sha256, transfer_id: payload.transfer_id, proof: 'participant-availability-hint', model_input_tokens: null };
       if (!result.message_id) throw new Error('handoff-transfer-report-message');
