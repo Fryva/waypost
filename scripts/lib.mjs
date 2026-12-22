@@ -19,7 +19,7 @@ export { parseFrontmatter, listOf, refsOf } from "./lib-frontmatter.mjs";
 export { vaultConfigPath, readVaultConfig, selfInstallOff, writeVaultConfig, isLegacyStory } from "./lib-vault-policy.mjs";
 export { gatherVaultFacts } from "./lib-vault-facts.mjs";
 export { slugify, nextNumber } from "./lib-artifact-names.mjs";
-export { sessionIdFlag, sessionId } from "./lib-session-identity.mjs";
+export { pinnedSessionId, sessionIdFlag, sessionId } from "./lib-session-identity.mjs";
 export { buildNodeIndex } from "./lib-node-index.mjs";
 export { stripCodeSpans, extractLinks, resolveLinkTarget } from "./lib-links.mjs";
 export { PURPOSE_CELL, TITLE_CELL, PATH_CELL, INFLIGHT_CAP, ERROR_CELL, truncEnd, truncFront, folderPurpose, renderVaultSkeleton } from "./lib-skeleton.mjs";

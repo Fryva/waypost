@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-22T20:17:00.751Z
+generated_at: 2026-12-22T23:47:53.980Z
 
 ---
 
@@ -72,7 +72,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-15/stories/story-a-lease-names-its-base-so-a-vault-file-and-a-root-file-of-the-same-name-never-collide.md | A lease names its base, so a vault file and a root file of the same name never collide | story | done |
 | epics/WP-15/stories/story-a-refused-waypost-commit-leaves-the-shared-index-as-it-found-it.md | A refused waypost commit leaves the shared index as it found it | story | done |
 | epics/WP-15/stories/story-adr-0010-accepted-presence-leases-and-claims-in-the-git-common-dir.md | ADR-0010 accepted: presence, leases and claims in the git common dir | story | done |
-| epics/WP-15/stories/story-an-exported-waypostsessionid-is-sanitised-once-at-entry-so-presence-leases-sessions-and-commit-agree-on-one-id.md | An exported WAYPOST_SESSION_ID is sanitised once at entry, so presence, leases, sessions and commit agree on one id | story | planned |
+| epics/WP-15/stories/story-an-exported-waypostsessionid-is-sanitised-once-at-entry-so-presence-leases-sessions-and-commit-agree-on-one-id.md | An exported WAYPOST_SESSION_ID is sanitised once at entry, so presence, leases, sessions and commit agree on one id | story | done |
 | epics/WP-15/stories/story-blockedby-in-stories-waypost-ready-and-a-board-that-shows-blocked.md | blocked_by in stories, waypost ready, and a board that shows blocked | story | done |
 | epics/WP-15/stories/story-coordination-stops-writing-and-reading-the-old-place-prune-sweeps-what-is-left.md | Coordination stops writing and reading the old place; prune sweeps what is left | story | done |
 | epics/WP-15/stories/story-doctor-dangling-and-cyclic-dependencies-duplicate-adr-numbers.md | doctor: dangling and cyclic dependencies, duplicate ADR numbers | story | done |

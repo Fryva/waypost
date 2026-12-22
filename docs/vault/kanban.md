@@ -2,13 +2,12 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-22T20:17:00.444Z
+generated_at: 2026-12-22T23:47:53.639Z
 
 ---
 
 ## Backlog
 
-- [ ] [[epics/WP-15/stories/story-an-exported-waypostsessionid-is-sanitised-once-at-entry-so-presence-leases-sessions-and-commit-agree-on-one-id|WP-15: An exported WAYPOST_SESSION_ID is sanitised once at entry, so presence, leases, sessions and commit agree on one id]] #p2
 - [ ] [[epics/WP-15/stories/story-waypost-ask-and-inbox-a-message-to-a-session-by-id-a-notice-at-every-working-command-and-refusals-that-print-the-line|WP-15: waypost ask and inbox: a message to a session by id, a notice at every working command, and refusals that print the line]] #p2 #blocked
 - [ ] [[epics/WP-16/stories/story-live-verification-cursor-gemini-cli-and-copilot|WP-16: Live verification: Cursor, Gemini CLI and Copilot]] #p2 #blocked
 - [ ] [[epics/WP-17/stories/story-doctor-and-next-surface-build-artifacts-the-cleanup-prompt|WP-17: doctor and next surface build artifacts]] #p2
@@ -73,6 +72,7 @@ generated_at: 2026-12-22T20:17:00.444Z
 - [x] [[epics/WP-15/stories/story-a-lease-names-its-base-so-a-vault-file-and-a-root-file-of-the-same-name-never-collide|WP-15: A lease names its base, so a vault file and a root file of the same name never collide]] #p2 #done
 - [x] [[epics/WP-15/stories/story-a-refused-waypost-commit-leaves-the-shared-index-as-it-found-it|WP-15: A refused waypost commit leaves the shared index as it found it]] #p2 #done
 - [x] [[epics/WP-15/stories/story-the-test-suite-never-writes-into-the-repositorys-own-coordination-directory|WP-15: The test suite never writes into the repository's own coordination directory]] #p2 #done
+- [x] [[epics/WP-15/stories/story-an-exported-waypostsessionid-is-sanitised-once-at-entry-so-presence-leases-sessions-and-commit-agree-on-one-id|WP-15: An exported WAYPOST_SESSION_ID is sanitised once at entry, so presence, leases, sessions and commit agree on one id]] #p2 #done
 - [x] [[epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it|WP-15: waypost who names who holds a path and in which tree, and refusals point to it]] #p2 #done
 - [x] [[epics/WP-15/stories/story-setup-and-bind-refuse-where-git-refuses-the-directory-so-a-worktree-keeps-inheriting-the-main-binding|WP-15: setup and bind refuse where git refuses the directory, so a worktree keeps inheriting the main binding]] #p2 #done
 - [x] [[epics/WP-15/stories/story-when-git-refuses-a-worktree-over-its-owner-waypost-says-so-instead-of-advising-bind|WP-15: when git refuses a worktree over its owner, waypost says so instead of advising bind]] #p2 #done

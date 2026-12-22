@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { accountStateDir, expandHome, isLinkedWorktree, legacyDirsToMove, legacyStateDirs, machineStateDir, sessionId, sessionIdFlag, worktreeTag } from "../scripts/lib.mjs";
+import { accountStateDir, expandHome, isLinkedWorktree, legacyDirsToMove, legacyStateDirs, machineStateDir, pinnedSessionId, sessionIdFlag, worktreeTag } from "../scripts/lib.mjs";
 import { SCRIPT_URL, asksHelp, fail, importFailure, opt, positionals, printInfo, readConfig, run, withRegistryHome } from "./cli/core.mjs";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -147,18 +147,12 @@ async function main() {
   // used to win against here: under a harness that exports its own id,
   // `sessions --touch --id X` wrote a record for X and beat another one for
   // the ambient session, so one command registered two live sessions.
-  const idFromFlag = sessionIdFlag(process.argv);
-  if (idFromFlag) process.env.WAYPOST_SESSION_ID = idFromFlag;
-  else if (!process.env.WAYPOST_SESSION_ID) process.env.WAYPOST_SESSION_ID = sessionId(process.argv);
   // In a linked worktree an id that came from the environment (a wrapper's
   // constant WAYPOST_SESSION_ID, a Claude session driving two worktrees)
   // would make two live worktrees write one presence record and one lease
   // name; qualify it by the worktree, once, deterministically (ADR-0010).
   // An explicit --id means what it says.
-  if (!idFromFlag && isLinkedWorktree()) {
-    const tag = `-wt${worktreeTag()}`;
-    if (!process.env.WAYPOST_SESSION_ID.endsWith(tag)) process.env.WAYPOST_SESSION_ID += tag;
-  }
+  process.env.WAYPOST_SESSION_ID = pinnedSessionId(!sessionIdFlag(process.argv) && isLinkedWorktree() ? `-wt${worktreeTag()}` : "");
   await heartbeat(cmd);
   // A closed reader (`| head`) ends the command quietly; `run` keeps its job's exit status.
   if (cmd !== "run") for (const s of [process.stdout, process.stderr]) s.on("error", (e) => { if (e?.code === "EPIPE") process.exit(0); throw e; });

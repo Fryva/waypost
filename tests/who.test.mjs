@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { hostname, tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { idHost } from "../scripts/lib-session-identity.mjs";
 import * as W from "../scripts/presence-places.mjs";
 import { gitDirs } from "../scripts/lib.mjs";
 
@@ -225,6 +226,9 @@ test("one-shot ids are marked, worktree tag or not, and folded; stable ids are n
   assert.equal(W.oneShot(rec("codex-9b2f-778899")), false, "a terminal id with a numeric tail");
   assert.equal(W.oneShot(rec("debian-13-6-5", { proc: null, seq: 1 })), true);
   assert.equal(W.oneShot(rec("debian-13-6-5", { proc: null, seq: 2 })), false);
+  // Host and harness as the pinned id spells them.
+  const host = "Мой компьютер " + "x".repeat(40), id = `my_harness-${idHost(host)}-81035`;
+  assert.equal(W.oneShot(rec(id, { host, harness: "my harness" })), true, id);
   for (const n of [1, 2, 3]) presence(`codex-vm-${n}`, { host: "vm", proc: { pid: 900 }, at: iso(n * HOUR) });
   const text = who(root, ["a.md"]);
   assert.match(text, /codex-vm-1 .*; one-shot id, 3 such here — may not read messages/);

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { hostname } from "node:os";
 
 // Session identity has to be STABLE for as long as the harness session lives,
@@ -15,7 +16,7 @@ import { hostname } from "node:os";
 //
 // The harness name is prefixed when known, so `waypost sessions` reads as who is
 // working rather than as a list of numbers.
-const TERMINAL_ENV = ["WAYPOST_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "CODEX_SESSION_ID", "CODEX_THREAD_ID",
+const TERMINAL_ENV = ["CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "CODEX_SESSION_ID", "CODEX_THREAD_ID",
   "TERM_SESSION_ID", "ITERM_SESSION_ID", "TMUX_PANE", "WT_SESSION", "KITTY_WINDOW_ID", "SSH_TTY"];
 
 // `--id` and WAYPOST_SESSION_ID are sanitised with the same allowlist
@@ -27,8 +28,17 @@ const TERMINAL_ENV = ["WAYPOST_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SE
 // too: `../../x` would otherwise become a dotfile that `ls` hides and some
 // sync clients skip. The `--id` scan stops at a `--` terminator so a literal
 // `--id` argument to a subcommand (e.g. `search -- --id somebody`) is not
-// mistaken for the flag.
-const sanitiseSessionId = (v) => String(v).replace(/[^\w.-]+/g, "_").replace(/^\.+/, "").slice(0, 64);
+// mistaken for the flag. Where this loses what tells two ids apart (a cut, or
+// letters outside ASCII: `Иван` and `Пётр` are both `_`) a hash of the original
+// ends the id, so that two sessions never become one.
+const sanitiseSessionId = (v, max = 64) => {
+  const raw = String(v), id = raw.replace(/[^\w.-]+/g, "_").replace(/^\.+/, "");
+  if (!id || (id.length <= max && !/[^\x00-\x7f]/.test(raw))) return id;
+  return `${id.slice(0, max - 7)}-${createHash("sha256").update(raw).digest("hex").slice(0, 6)}`;
+};
+
+// The host as a derived id carries it: short, so that the pid after it is never cut.
+export const idHost = (host) => sanitiseSessionId(host, 32);
 
 // The `--id` half of that precedence on its own, so bin/waypost can weigh it
 // against an ALREADY-set WAYPOST_SESSION_ID — which sessionId() never gets to
@@ -55,6 +65,14 @@ export function sessionId(argv = process.argv, env = process.env) {
     const slug = String(env[k]).replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "").slice(-24);
     if (slug) return `${harness ? harness + "-" : ""}${slug}`;
   }
-  return `${harness ? harness + "-" : ""}${hostname().split(".")[0]}-${process.ppid}`;
+  return `${harness ? harness + "-" : ""}${idHost(hostname().split(".")[0])}-${process.ppid}`;
 }
 
+// What bin/waypost pins for itself and every script it spawns. The scripts
+// sanitise and cut again, so the pinned value has to survive that unchanged:
+// `dev:1`, or a tag past the 64th character, made the beat one session and the
+// commit another, refused by its own lease.
+export function pinnedSessionId(tag = "", argv = process.argv) {
+  const id = sanitiseSessionId(sessionId(argv));
+  return id.endsWith(tag) ? id : sanitiseSessionId(id, 64 - tag.length) + tag;
+}

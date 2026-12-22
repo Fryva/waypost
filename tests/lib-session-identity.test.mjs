@@ -11,7 +11,7 @@ import * as focused from "../scripts/lib-session-identity.mjs";
 import * as sessions from "../scripts/sessions.mjs";
 
 test("session identity preserves facade and caller bindings, arity and read budget",()=>{
-  assert.deepEqual(Object.keys(focused).sort(),["sessionId","sessionIdFlag"]);for(const name of Object.keys(focused)){assert.equal(facade[name],focused[name]);assert.equal(focused[name].name,name);assert.equal(focused[name].length,0);}assert.equal(sessions.sessionId,focused.sessionId);assert.ok(readFileSync(new URL("../scripts/lib-session-identity.mjs",import.meta.url)).length<=5000);
+  assert.deepEqual(Object.keys(focused).sort(),["idHost","pinnedSessionId","sessionId","sessionIdFlag"]);for(const name of ["pinnedSessionId","sessionId","sessionIdFlag"]){assert.equal(facade[name],focused[name]);assert.equal(focused[name].name,name);assert.equal(focused[name].length,0);}assert.equal(sessions.sessionId,focused.sessionId);assert.ok(readFileSync(new URL("../scripts/lib-session-identity.mjs",import.meta.url)).length<=5000);
 });
 
 test("session identity preserves first explicit flag and terminator boundaries",()=>{
@@ -21,17 +21,31 @@ test("session identity preserves first explicit flag and terminator boundaries",
 test("session identity keeps env source order and distinct sanitizer algorithms",()=>{
   const keys=["WAYPOST_SESSION_ID","CLAUDE_CODE_SESSION_ID","CLAUDE_SESSION_ID","CODEX_SESSION_ID","CODEX_THREAD_ID","TERM_SESSION_ID","ITERM_SESSION_ID","TMUX_PANE","WT_SESSION","KITTY_WINDOW_ID","SSH_TTY"];
   for(let i=0;i<keys.length;i++){const env=Object.fromEntries(keys.slice(i).map(k=>[k,"lower"]));env[keys[i]]="chosen";env.WAYPOST_HARNESS="codex";assert.equal(focused.sessionId([],env),i===0?"chosen":"codex-chosen",keys[i]);}
-  assert.equal(focused.sessionIdFlag(["--id","../explicit/path"]),"_explicit_path");assert.equal(focused.sessionIdFlag(["--id","x".repeat(100)]),"x".repeat(64));assert.equal(focused.sessionId([],{TERM_SESSION_ID:"x".repeat(100),WAYPOST_HARNESS:"codex"}),"codex-"+"x".repeat(24));assert.equal(focused.sessionId([],{CODEX_THREAD_ID:"thread / id",WAYPOST_HARNESS:"raw/prefix"}),"raw/prefix-thread-id");
+  assert.equal(focused.sessionIdFlag(["--id","../explicit/path"]),"_explicit_path");assert.match(focused.sessionIdFlag(["--id","x".repeat(100)]),/^x{57}-[0-9a-f]{6}$/);assert.equal(focused.sessionId([],{TERM_SESSION_ID:"x".repeat(100),WAYPOST_HARNESS:"codex"}),"codex-"+"x".repeat(24));assert.equal(focused.sessionId([],{CODEX_THREAD_ID:"thread / id",WAYPOST_HARNESS:"raw/prefix"}),"raw/prefix-thread-id");
 });
 
 test("session identity retains repeated getter reads and does not read env when a flag wins",()=>{
   let count=0;const trace=[],env=new Proxy({},{get(t,k){trace.push(k);if(k==="WAYPOST_SESSION_ID")return ++count===1?"first":"../second";throw Error("unexpected getter")}});assert.equal(focused.sessionId([],env),"_second");assert.deepEqual(trace,["WAYPOST_SESSION_ID","WAYPOST_SESSION_ID"]);
-  const reads=[],terminal=new Proxy({WAYPOST_HARNESS:"codex",CODEX_THREAD_ID:"thread"},{get(t,k){reads.push(k);return t[k]}});assert.equal(focused.sessionId([],terminal),"codex-thread");assert.deepEqual(reads,["WAYPOST_SESSION_ID","WAYPOST_HARNESS","WAYPOST_SESSION_ID","CLAUDE_CODE_SESSION_ID","CLAUDE_SESSION_ID","CODEX_SESSION_ID","CODEX_THREAD_ID","CODEX_THREAD_ID"]);
+  const reads=[],terminal=new Proxy({WAYPOST_HARNESS:"codex",CODEX_THREAD_ID:"thread"},{get(t,k){reads.push(k);return t[k]}});assert.equal(focused.sessionId([],terminal),"codex-thread");assert.deepEqual(reads,["WAYPOST_SESSION_ID","WAYPOST_HARNESS","CLAUDE_CODE_SESSION_ID","CLAUDE_SESSION_ID","CODEX_SESSION_ID","CODEX_THREAD_ID","CODEX_THREAD_ID"]);
   assert.equal(focused.sessionId(["--id","winner"],new Proxy({},{get(){throw Error("env must remain unread")}})),"winner");
 });
 
 test("session identity keeps inputs immutable and propagates getter and coercion errors",()=>{
   const args=Object.freeze(["node","wp"]),env=Object.freeze({WAYPOST_SESSION_ID:"neutral"});assert.equal(focused.sessionId(args,env),"neutral");assert.deepEqual(args,["node","wp"]);const error=new Error("getter failed");assert.throws(()=>focused.sessionId([],new Proxy({},{get(){throw error}})),e=>e===error);assert.throws(()=>focused.sessionId([],{TERM_SESSION_ID:{toString(){throw error}}}),e=>e===error);assert.throws(()=>focused.sessionIdFlag(null),TypeError);
+});
+
+test("the pinned id survives a second sanitising unchanged, and one that sanitises to nothing is derived",()=>{
+  const pin=(env,tag)=>{const old=process.env;process.env=env;try{return focused.pinnedSessionId(tag,[]);}finally{process.env=old;}};
+  const tag="-wt0123ab",term={TERM_SESSION_ID:"t1",WAYPOST_HARNESS:"codex"};
+  for(const [raw,want] of [["dev:1","dev_1"],["../../x","_.._x"],["x".repeat(100),/^x{57}-[0-9a-f]{6}$/],["Иван",/^_-[0-9a-f]{6}$/]]){
+    const got=pin({WAYPOST_SESSION_ID:raw});if(want instanceof RegExp)assert.match(got,want);else assert.equal(got,want);
+    for(const t of ["",tag]){const id=pin({WAYPOST_SESSION_ID:raw},t);assert.ok(id.endsWith(t)&&id.length<=64,id);assert.equal(focused.sessionId([],{WAYPOST_SESSION_ID:id}),id);assert.equal(pin({WAYPOST_SESSION_ID:id},t),id);}
+  }
+  assert.equal(pin({...term,WAYPOST_SESSION_ID:"..."}),"codex-t1");
+  const long="x".repeat(61);
+  for(const [a,b] of [["Иван","Пётр"],["dev Иван","dev Пётр"],[long+"1",long+"2"],["y".repeat(80)+":1","y".repeat(80)+":2"]])for(const t of ["",tag])
+    assert.notEqual(pin({WAYPOST_SESSION_ID:a},t),pin({WAYPOST_SESSION_ID:b},t),`${a} and ${b} stay two sessions`);
+  assert.equal(pin({TERM_SESSION_ID:"t1",WAYPOST_HARNESS:"my harness"}),"my_harness-t1");
 });
 
 function callTimeProbe(url) {

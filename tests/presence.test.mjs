@@ -733,6 +733,32 @@ test("commit refuses to write over a file another live session is editing", () =
   assert.equal(forced.status, 0, forced.stderr);
 });
 
+test("an exported id the scripts would rewrite is one session: presence, lease, sessions and trailer agree, in a linked worktree too", () => {
+  const { proj, vault } = project();
+  const g = (...args) => spawnSync("git", args, { cwd: proj, encoding: "utf8" });
+  g("config", "user.email", "t@e.com"); g("config", "user.name", "T");
+  writeFileSync(join(proj, ".gitignore"), ".waypost/\n", "utf8");
+  g("add", "-A"); g("commit", "-qm", "vault");
+  const wt = proj + "-wt";
+  TMP_DIRS.push(wt);
+  g("worktree", "add", "-q", wt, "-b", "wt");
+  for (const [cwd, file, raw, want] of [[proj, "a.ts", "dev:1", /^dev_1$/], [wt, "b.ts", "x".repeat(70), /^x{48}-[0-9a-f]{6}-wt[0-9a-f]{6}$/]]) {
+    const run = (...args) => spawnSync(process.execPath, [Waypost, ...args], {
+      encoding: "utf8", cwd, env: { ...ambientEnv(), WAYPOST_PROJECT_DIR: cwd, WAYPOST_HOME: REPO, WAYPOST_SESSION_ID: raw },
+    });
+    writeFileSync(join(cwd, file), `// ${raw}\n`, "utf8");
+    assert.equal(run("lease", file).status, 0);
+    const seen = JSON.parse(run("sessions", "--json").stdout);
+    const id = seen.session_id;
+    assert.match(id, want);
+    assert.ok(seen.active.some((s) => s.id === id), "the beat is this session");
+    assert.ok(withProject(proj, () => readLeases(vault, { self: id })).some((l) => l.session === id && l.mine), "the lease is its own");
+    const c = run("commit", "-m", "my own file", "--", file);
+    assert.equal(c.status, 0, c.stderr);
+    assert.match(spawnSync("git", ["log", "-1", "--format=%B"], { cwd, encoding: "utf8" }).stdout, new RegExp(`^Waypost-Session: ${id}$`, "m"));
+  }
+});
+
 // ─── coordination follows the repository (ADR-0010) ────────────────────
 
 test("inside a repository presence and leases live only in the git common dir; prune sweeps the old place (ADR-0010 addendum)", () => {

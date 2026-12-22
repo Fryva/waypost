@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- One session is one id everywhere. An exported `WAYPOST_SESSION_ID` such as `dev:1` was used as it is by presence and leases and rewritten by `sessions` and `commit`, so a session's own lease refused its own commit; a long id lost its worktree tag the same way. An exported id outside `[A-Za-z0-9_.-]`, or longer than 64 characters (55 in a linked worktree), therefore changes once with this version, and a lease taken under the old spelling is someone else's until it goes quiet; where the rewriting would lose letters or a tail, the id ends in a short hash of the original, so two sessions never become one.
+
 - In a project with no `AGENTS.md`, the routing block for Codex went into `.codex/AGENTS.md`, which Codex does not read (its source collects `AGENTS.md` from the project root down); it now creates `AGENTS.md`. `brief` under Codex, `setup` and `agents register` write it in a project set up earlier; `agents unregister` removes the block from the old file. An `AGENTS.md` that holds only Waypost's block now points at the project's `CLAUDE.md`, which OpenCode skips once an `AGENTS.md` exists.
 
 - `waypost setup` ignored words it did not know and connected the current project; it now refuses them before writing anything.

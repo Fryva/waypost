@@ -9,6 +9,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { gitDirs, readConfig } from "./lib.mjs";
+import { idHost } from "./lib-session-identity.mjs";
 import { leaseKey, sameLease, vaultOffset } from "./presence-checkout.mjs";
 import { sameHost } from "./presence-host.mjs";
 import { coordinationDirs } from "./presence-storage.mjs";
@@ -88,7 +89,10 @@ export function leaseRelation(lease, key, vault) {
 // ─── Ids that may not answer ───────────────────────────────────────────
 
 const noTag = (id) => String(id).replace(/-wt[0-9a-f]{6}$/, "");
-const noHarness = (id, harness) => (harness && id.startsWith(`${harness}-`) ? id.slice(harness.length + 1) : id);
+const noHarness = (id, harness) => {
+  const h = String(harness || "").replace(/[^\w.-]+/g, "_"); // as the id was pinned
+  return h && id.startsWith(`${h}-`) ? id.slice(h.length + 1) : id;
+};
 
 // `<host>-<parent pid>` (lib-session-identity.mjs) names the harness session
 // only when that parent IS the harness; from a passing shell the next command
@@ -97,8 +101,9 @@ const noHarness = (id, harness) => (harness && id.startsWith(`${harness}-`) ? id
 export function oneShot(rec) {
   if (!rec || !rec.host) return false;
   const id = noHarness(noTag(rec.session), rec.harness);
-  if (!id.startsWith(`${rec.host}-`)) return false;
-  const pid = id.slice(rec.host.length + 1);
+  const host = idHost(rec.host);
+  if (!id.startsWith(`${host}-`)) return false;
+  const pid = id.slice(host.length + 1);
   if (!/^\d+$/.test(pid)) return false;
   const procs = [rec.proc, ...(Array.isArray(rec.procs) ? rec.procs : [])].filter((p) => p && p.pid);
   return procs.length ? !procs.some((p) => String(p.pid) === pid) : Number(rec.seq) === 1;
