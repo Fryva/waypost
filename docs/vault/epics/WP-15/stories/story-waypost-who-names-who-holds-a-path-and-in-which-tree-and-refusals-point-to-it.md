@@ -41,7 +41,7 @@ no `ask` line is printed.
 - [x] `waypost who <path…>` with `--all` and `--json` (§2)
 - [x] next step in the `lease`, `commit`, claim and merge refusals and in `brief` (§4)
 - [x] CLI reference, help and the `waypost-commit` skill name the command
-- [ ] the VM and Windows record
+- [x] the VM and Windows record
 
 ## Implementation Plan
 
@@ -63,7 +63,7 @@ no `ask` line is printed.
 - [x] `who` does not beat and writes nothing to the coordination directory; 50 paths stay within an output budget
 - [x] the stage 1 lines of ADR §4 for `lease`, `commit`, claim, merge and `brief` run back through `bin/waypost.mjs`; safe paths bare, others as a placeholder with an escaped literal; no `ask` line
 - [x] `bin/waypost.mjs` stays within 14 000 bytes
-- [ ] recorded here: `git rev-parse --path-format=absolute --absolute-git-dir --git-common-dir` on the Linux VM mount and on Windows (`\\Mac\…` and a mapped drive), in the main checkout and in a linked worktree made on that host, and the Mac's `who` listing those sessions as `this tree (via <host>)`
+- [x] recorded in Technical Notes: `git rev-parse --path-format=absolute --absolute-git-dir --git-common-dir` on the Linux VM mount and on Windows (`\\Mac\…` and a mapped drive), in the main checkout and in a linked worktree made on that host, and the Mac's `who` listing those sessions as `this tree (via <host>)`
 
 ## Final Summary
 
@@ -73,6 +73,35 @@ no `ask` line is printed.
 ## Technical Notes
 
 `scripts/presence.mjs` exports are pinned by `tests/presence-checkout.test.mjs`; the place functions live in a module of their own.
+
+### Record from the other hosts (2026-12-22)
+
+`git rev-parse --path-format=absolute --absolute-git-dir --git-common-dir`;
+`<repo>` is `Documents/Swift/Projects/Waypost`.
+
+| Host | Where | git dir | common dir |
+|---|---|---|---|
+| Debian 13.6, git 2.47.3 | main, `/media/psf/frost/<repo>` | `/media/psf/frost/<repo>/.git` | the same |
+| Debian 13.6 | worktree made there, `/home/parallels/wp-who-linux` | `…/.git/worktrees/wp-who-linux` | `/media/psf/frost/<repo>/.git` |
+| Windows 11, git 2.55.0 | main, `\\Mac\frost\<repo>` | `//Mac/frost/<repo>/.git` | the same |
+| Windows 11 | main, mapped drive `W:\<repo>` | `//Mac/frost/<repo>/.git` | the same |
+| Windows 11 | worktree made there, `%TEMP%\wp-who-win` | git refuses, see below; once allowed `//Mac/frost/<repo>/.git/worktrees/wp-who-win` | `//Mac/frost/<repo>/.git` |
+
+The Mac's `who` listed the main-checkout sessions as `live, this tree (via
+debian-13-6)` and `live, this tree (via FROSTBEBE)` (UNC and drive alike), and
+the worktrees as `worktree wp-who-linux on debian-13-6` and `worktree
+wp-who-win on FROSTBEBE`. No main checkout read as `place unknown`.
+
+- **Windows refuses a new worktree of a shared repository.** Its git dir is on
+  the share, so git answers `detected dubious ownership` (exit 128) until
+  `safe.directory` names the worktree; the entry for the main checkout does not
+  cover it. Waypost then cannot find the main worktree or its binding and says
+  `no bound vault — run waypost bind`, which hides git's reason. Nothing is
+  recorded, not even in `<vault>/.projectstore/`. The rows above were taken with
+  `safe.directory` set for that one process.
+- **First read after a long absence.** The Debian VM listed Mac sessions silent
+  for hours as `live, last seen under a minute ago`: a changed `seq` counts as a
+  fresh beat (the existing liveness rule, not `who`). The next reads age them.
 
 ## Dependencies
 
