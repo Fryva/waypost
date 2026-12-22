@@ -59,6 +59,7 @@ import {
   pluginRoot,
   escCell,
 } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 
 function die(msg, code = 1) {
   process.stderr.write(`waypost draft: ${msg}\n`);
@@ -252,7 +253,7 @@ function main() {
   const rest = argv.slice(1);
 
   const cfg = readConfig();
-  if (!cfg) die("No projectstore config. Run waypost bind <vault-path> first.");
+  if (!cfg) die(noVault("No projectstore config. Run waypost bind <vault-path> first."));
   if (lang) {
     if (!existsSync(join(pluginRoot(), "templates", lang))) {
       die(`unknown language "${lang}" — available: ${readdirSync(join(pluginRoot(), "templates")).filter((n) => !n.includes(".")).join(", ")}`);

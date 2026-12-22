@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-22T03:26:54.558Z
+generated_at: 2026-12-22T07:27:15.800Z
 
 ---
 
@@ -85,6 +85,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-15/stories/story-waypost-commit-records-only-the-paths-it-was-given-and-never-completes-another-sessions-merge.md | waypost commit records only the paths it was given and never completes another session's merge | story | done |
 | epics/WP-15/stories/story-waypost-commit-refuses-paths-given-without-the-double-dash-separator-so-a-shell-that-drops-it-cannot-commit-the-whole-shared-index.md | waypost commit refuses paths given without the double-dash separator, so a shell that drops it cannot commit the whole shared index | story | in-progress |
 | epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it.md | waypost who names who holds a path and in which tree, and refusals point to it | story | done |
+| epics/WP-15/stories/story-when-git-refuses-a-worktree-over-its-owner-waypost-says-so-instead-of-advising-bind.md | when git refuses a worktree over its owner, waypost says so instead of advising bind | story | done |
 | epics/WP-16/epic.md | Decisions that check themselves | epic | planned |
 | epics/WP-16/stories/story-adr-0011-accepted-guards-and-draftedby-in-adr-frontmatter.md | ADR-0011 accepted: guards and drafted_by in ADR frontmatter | story | done |
 | epics/WP-16/stories/story-command-guards-opt-in-behind-vault-config-never-run-by-fix.md | check guards name the project's own fitness command; doctor prints it and never runs it | story | done |
@@ -439,6 +440,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-waypost-commit-records-only-the-paths-it-was-given-and-never-completes-another-sessions-merge.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-waypost-commit-refuses-paths-given-without-the-double-dash-separator-so-a-shell-that-drops-it-cannot-commit-the-whole-shared-index.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it.md |
+| epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-when-git-refuses-a-worktree-over-its-owner-waypost-says-so-instead-of-advising-bind.md |
 | epics/WP-15/epic.md | mdlink | adr/0010-coordination-follows-the-repository.md |
 | epics/WP-15/epic.md | mdlink | concepts/waypost-10-the-projects-memory-every-tool-shares-checked-without-a-model.md |
 | epics/WP-15/stories/story-a-beat-from-another-process-under-the-same-id-never-ends-a-live-holders-presence.md | mdlink | epics/WP-15/epic.md |
@@ -462,6 +464,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-15/stories/story-waypost-commit-refuses-paths-given-without-the-double-dash-separator-so-a-shell-that-drops-it-cannot-commit-the-whole-shared-index.md | mdlink | epics/WP-15/epic.md |
 | epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it.md | mdlink | adr/find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step.md |
 | epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it.md | mdlink | epics/WP-15/epic.md |
+| epics/WP-15/stories/story-when-git-refuses-a-worktree-over-its-owner-waypost-says-so-instead-of-advising-bind.md | mdlink | epics/WP-15/epic.md |
 | epics/WP-16/epic.md | epic-contains | epics/WP-16/stories/story-adr-0011-accepted-guards-and-draftedby-in-adr-frontmatter.md |
 | epics/WP-16/epic.md | epic-contains | epics/WP-16/stories/story-command-guards-opt-in-behind-vault-config-never-run-by-fix.md |
 | epics/WP-16/epic.md | epic-contains | epics/WP-16/stories/story-doctor-evaluates-regex-guards-of-accepted-adrs.md |

@@ -50,6 +50,7 @@ import { basename, join, dirname } from "node:path";
 import { hostname, platform, release as osRelease, userInfo } from "node:os";
 import { fileURLToPath } from "node:url";
 import { readConfig, projectRoot, ignoreEpipe, writeFileAtomic, sessionId, gitDirs } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 
 export const BEAT_INTERVAL_MS = 30_000;
 
@@ -324,7 +325,7 @@ function main() {
   const [sub = "storage", ...rest] = process.argv.slice(2);
   const cfg = readConfig();
   if (!cfg || !cfg.vault_path) {
-    process.stderr.write("waypost lease: no bound vault — run `waypost bind <vault-path>` first\n");
+    process.stderr.write(`waypost lease: ${noVault()}\n`);
     process.exit(1);
   }
   const vault = cfg.vault_path;

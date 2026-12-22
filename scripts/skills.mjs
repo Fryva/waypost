@@ -26,6 +26,7 @@ import { join, dirname, relative, sep } from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { readConfig, projectRoot, pluginRoot, ignoreEpipe } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 import { harnessIds, harness, skillsOf, detectHarnesses, installHarnesses, HARNESSES } from "./agents.mjs";
 
 export const SKILL_PREFIX = "waypost-";
@@ -233,7 +234,7 @@ function main() {
       return;
     }
     case "install": {
-      if (!cfg || !cfg.vault_path) { process.stderr.write("waypost skills: no bound vault — run `waypost bind <vault-path>` first\n"); process.exit(1); }
+      if (!cfg || !cfg.vault_path) { process.stderr.write(`waypost skills: ${noVault()}\n`); process.exit(1); }
       const res = install(idsFrom(rest, { running: true }));
       if (json) { process.stdout.write(JSON.stringify(res, null, 2) + "\n"); return; }
       for (const r of res) process.stdout.write(`${r.action.padEnd(18)} ${r.path || r.harness}${r.note ? `  — ${r.note}` : ""}\n`);

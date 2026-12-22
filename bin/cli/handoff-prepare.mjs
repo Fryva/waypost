@@ -3,6 +3,7 @@ import {resolve,join} from 'node:path';
 import {TextDecoder} from 'node:util';
 import {spawnSync} from 'node:child_process';
 import {projectRoot,ROOT} from './core.mjs';
+import { noVault } from "../../scripts/no-vault.mjs";
 import {readConfig} from '../../scripts/lib.mjs';
 import {coordinationDirs} from '../../scripts/presence.mjs';
 import {readAuthority} from '../../scripts/team-store.mjs';
@@ -15,7 +16,7 @@ export async function handlePrepare(rest){
   const prepareOptions={};for(let i=0;i<rest.length;i+=2){const key=rest[i],value=rest[i+1];if(!allowed.has(key)||Object.hasOwn(prepareOptions,key)||typeof value!=='string'||!value||value.startsWith('--'))throw new Error('handoff-prepare-options');prepareOptions[key]=value;}
   if(!prepareOptions['--packet'])throw new Error('handoff-prepare-packet-required');
   if(prepareOptions['--estimate-tokens']!==undefined&&(!/^[1-9][0-9]{0,17}$/.test(prepareOptions['--estimate-tokens'])))throw new Error('handoff-preflight-positive-estimate-required');
-  const cfg=readConfig();if(!cfg?.vault_path)throw new Error('bind-a-vault-before-handoff-prepare');
+  const cfg=readConfig();if(!cfg?.vault_path)throw new Error(noVault('bind-a-vault-before-handoff-prepare'));
   const root=resolve(projectRoot()),authorityRoot=join(coordinationDirs(cfg.vault_path).primary,'teams','authority'),state=readAuthority(authorityRoot,reduceTeamEvent).state;
   const context={state,authorityRoot,projectRoot:root,vaultPath:cfg.vault_path},packetBytes=readHandoffFile(root,prepareOptions['--packet'],65536),packet=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(packetBytes)),inspection=inspectPacket(root,packet);
   let route,routePath;

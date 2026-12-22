@@ -6,6 +6,7 @@ import { resolve, join, dirname, relative } from 'node:path';
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readConfig, projectRoot, parseFrontmatter, pathUnder, sessionId } from './lib.mjs';
+import { noVault } from "./no-vault.mjs";
 import { coordinationDirs } from './presence.mjs';
 import { claimsOf } from './sessions.mjs';
 import { detectHarness } from './agents.mjs';
@@ -127,7 +128,7 @@ export async function main(argv = process.argv.slice(2)) {
     process.stdout.write(`run budget ${b.name} set: ${[...Object.entries(b.caps).map(([k, v]) => `${k}=${v}`), ...(b.total === null ? [] : [`total=${b.total}`])].join(' ')}\n`);
     return;
   }
-  const cfg = readConfig(); if (!cfg?.vault_path) throw new Error('bind-a-vault-before-team-commands');
+  const cfg = readConfig(); if (!cfg?.vault_path) throw new Error(noVault('bind-a-vault-before-team-commands'));
   const root = join(coordinationDirs(cfg.vault_path).primary, 'teams', 'authority');
   const loaded = () => readAuthority(root, reduceTeamEvent);
   const defaultOwner = join(projectRoot(), '.waypost', 'team-owner.json');

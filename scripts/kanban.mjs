@@ -24,6 +24,7 @@ import {
   displayNumberOf,
   compareArtifactOrder,
 } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 import { readiness } from "./ready.mjs";
 
 function die(msg) {
@@ -118,7 +119,7 @@ function renderItem(story, blocked = false) {
 
 function main() {
   const cfg = readConfig();
-  if (!cfg) die("No projectstore config. Run waypost bind first.");
+  if (!cfg) die(noVault("No projectstore config. Run waypost bind first."));
   const layout = loadLayout(cfg.layout);
   if (!layout.kanban) die(`Layout ${cfg.layout} does not declare a kanban config.`);
 

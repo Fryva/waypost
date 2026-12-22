@@ -1,5 +1,6 @@
 // Waypost CLI: bind.
 import { expandHome, readVaultConfig, selfInstallOff, storedVaultPath, writeVaultConfig } from "../../scripts/lib.mjs";
+import { noVault } from "../../scripts/no-vault.mjs";
 import { selfInstall } from "./brief.mjs";
 import { ROOT, VERSION, fail, flag, opt, positionals, projectRoot, readConfig } from "./core.mjs";
 import { spawnSync } from "node:child_process";
@@ -87,7 +88,7 @@ function gitUser() {
 // they are the CLI's job and never an LLM's.
 function handleScaffold(args) {
   const cfg = readConfig();
-  if (!cfg || !cfg.vault_path) fail("no bound vault — run `waypost bind <vault-path>` first");
+  if (!cfg || !cfg.vault_path) fail(noVault());
   checkLayoutExists(cfg.layout || "engineering");
   const layout = JSON.parse(readFileSync(join(ROOT, "scaffold", "layouts", `${cfg.layout || "engineering"}.json`), "utf8"));
   const lang = cfg.language || "en";

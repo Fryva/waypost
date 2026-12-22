@@ -21,6 +21,7 @@ import {
   listEpicStories,
   escCell,
 } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 
 function die(msg) {
   process.stderr.write(`waypost codemap: ${msg}\n`);
@@ -29,7 +30,7 @@ function die(msg) {
 
 function main() {
   const cfg = readConfig();
-  if (!cfg) die("No projectstore config. Run waypost bind first.");
+  if (!cfg) die(noVault("No projectstore config. Run waypost bind first."));
   const layout = loadLayout(cfg.layout);
   const folder = folderByKind(layout, "epic");
   if (!folder) die("Layout has no epic folder — nothing to map.");

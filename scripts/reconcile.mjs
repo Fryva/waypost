@@ -43,6 +43,7 @@ import {
   writeFileAtomic,
   escCell,
 } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 import { scanArtifacts } from "./doctor.mjs";
 
 function die(msg) {
@@ -302,7 +303,7 @@ function applyDerived(script, explicit, fallbackPath) {
 
 export function runReconcile({ write = false, only = null } = {}) {
   const cfg = readConfig();
-  if (!cfg) throw new Error("No projectstore config. Run waypost bind first.");
+  if (!cfg) throw new Error(noVault("No projectstore config. Run waypost bind first."));
   const layout = loadLayout(cfg.layout);
   const sel = resolveSelection(layout, only);
   if (sel.error) throw new Error(sel.error);

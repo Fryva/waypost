@@ -1,5 +1,6 @@
 // Waypost CLI: views.
 import { loadLayout, parseFrontmatter } from "../../scripts/lib.mjs";
+import { noVault } from "../../scripts/no-vault.mjs";
 import { fail, flag, opt, positionals, readConfig, run, runJson, withRegistryHome } from "./core.mjs";
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +15,7 @@ const DERIVED = { kanban: "kanban", graph: "graph", codemap: "codemap" };
 // question instead — the derived views stay the source, this is just a lens.
 function handleGraphQuery(target, args) {
   const cfg = readConfig();
-  if (!cfg || !cfg.vault_path) fail("no bound vault — run `waypost bind <vault-path>` first");
+  if (!cfg || !cfg.vault_path) fail(noVault());
   const p = join(cfg.vault_path, "graph.md");
   if (!existsSync(p)) fail("no graph.md yet — run `waypost graph`");
   const needle = target.replace(/\\/g, "/").replace(/^\.\//, "");
@@ -129,7 +130,7 @@ function searchExcerpt(line, re) {
 // handful of full-file reads.
 function handleSearch(args) {
   const cfg = readConfig();
-  if (!cfg || !cfg.vault_path) fail("no bound vault — run `waypost bind <vault-path>` first");
+  if (!cfg || !cfg.vault_path) fail(noVault());
   const terms = positionals(args);
   if (!terms.length) fail('search "<text>" [--kind adr|spec|epic|story|…] [--limit 20]');
   const kind = opt(args, "--kind");

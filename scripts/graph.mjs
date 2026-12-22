@@ -28,6 +28,7 @@ import {
   storyMatchesEntry,
   escCell,
 } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 import { walkVaultFiles } from "./doctor.mjs";
 
 function die(msg) {
@@ -196,7 +197,7 @@ export function buildGraph(cfg, layout, { files = null } = {}) {
 
 function main() {
   const cfg = readConfig();
-  if (!cfg) die("No projectstore config. Run waypost bind first.");
+  if (!cfg) die(noVault("No projectstore config. Run waypost bind first."));
   const layout = loadLayout(cfg.layout);
   const g = buildGraph(cfg, layout);
   process.stdout.write(JSON.stringify({

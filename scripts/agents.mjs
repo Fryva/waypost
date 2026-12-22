@@ -37,6 +37,7 @@ import {
   writeConfig,
   ignoreEpipe,
 } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 
 
 // ─── Routing block ─────────────────────────────────────────────────────
@@ -387,7 +388,7 @@ function main() {
           + `       roles: ${roleNames().join(", ")} · harnesses: ${HARNESSES.join(", ")}`);
       }
       const next = { ...(cfg || {}) };
-      if (!next.vault_path) die("no bound vault — run `waypost bind <vault-path>` first");
+      if (!next.vault_path) die(noVault());
       next.agents = next.agents || {};
       let key;
       if (who.startsWith("harness:")) {

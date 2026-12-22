@@ -16,6 +16,7 @@
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { readConfig, gatherVaultFacts, renderVaultSkeleton, ignoreEpipe, readCleanupSetting, readLastAutoCleanup } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 import { peers, readLeases, sharedTree, sharedWith, SHARED_TREE_ADVICE, hostSlug } from "./presence.mjs";
 import { leaseRunEnd } from "./presence-lease-groups.mjs";
 import { sessionId } from "./sessions.mjs";
@@ -177,7 +178,7 @@ async function main() {
   const args = process.argv.slice(2);
   const cfg = readConfig();
   if (!cfg || !cfg.vault_path) {
-    process.stderr.write("waypost brief: no bound vault — run `waypost bind <vault-path>` first\n");
+    process.stderr.write(`waypost brief: ${noVault()}\n`);
     process.exit(1);
   }
   const i = args.indexOf("--budget");

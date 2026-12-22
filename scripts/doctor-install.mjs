@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, readdirSync, accessSync, constants } from "node:fs";
 import { join, relative } from "node:path";
 import { loadLayout, folderByKind, pluginRoot } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 import {
   AGENT_BLOCK_MARKER, AGENT_BLOCK_VERSION, HARNESSES, PREFIX as AGENT_PREFIX,
   detectHarnesses, detectHarness, harnessIds, instructionTargets,
@@ -18,7 +19,7 @@ function finding(group, level, check, message, file) {
 export function checkConfig(cfg) {
   if (!cfg) {
     return [finding("install", "issue", "config",
-      "No waypost config (.waypost/projectstore.json). Run `waypost bind <vault-path>`.")];
+      noVault("No waypost config (.waypost/projectstore.json). Run `waypost bind <vault-path>`."))];
   }
   const out = [];
   if (!cfg.vault_path) out.push(finding("install", "issue", "config", "Config has no vault_path."));

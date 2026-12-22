@@ -34,6 +34,7 @@ import {
   nowIso,
   today,
 } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 
 function die(msg) {
   process.stderr.write(`waypost story-section: ${msg}\n`);
@@ -87,7 +88,7 @@ function main() {
     die("usage: story-section.mjs <plan|close> <story-path>");
   }
   const cfg = readConfig();
-  if (!cfg) die("No projectstore config. Run waypost bind first.");
+  if (!cfg) die(noVault("No projectstore config. Run waypost bind first."));
   const lang = cfg.language || "en";
   const abs = resolve(storyPath);
   if (!existsSync(abs)) die(`story not found: ${abs}`);

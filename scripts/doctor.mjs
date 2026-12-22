@@ -62,6 +62,7 @@ import {
   escCell,
   ignoreEpipe,
 } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 import { checkTeamAuthority } from './team-diagnostics.mjs';
 
 function finding(group, level, check, message, file) {
@@ -263,7 +264,7 @@ function main() {
     // binding, so a missing vault there is an issue: `doctor --vault` in CI must not pass on a
     // fresh clone with no vault (it printed "healthy" and exited 0 before 2026-10-11).
     findings.push(args.includes("--vault")
-      ? finding("vault", "issue", "vault", "No usable vault: bind one with `waypost bind <path>` (`.waypost/` is per checkout, so a fresh clone needs it too).")
+      ? finding("vault", "issue", "vault", noVault("No usable vault: bind one with `waypost bind <path>` (`.waypost/` is per checkout, so a fresh clone needs it too)."))
       : finding("vault", "info", "vault", "Vault checks skipped — no usable vault (see install issues)."));
   }
 

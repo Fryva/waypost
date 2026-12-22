@@ -48,6 +48,7 @@ import {
   sessionId,
   storyRefOf,
 } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 
 // Re-exported for existing callers (commit.mjs, brief.mjs): the derivation
 // itself now lives in lib.mjs, next to storyRefOf, so presence.mjs can use it
@@ -101,7 +102,7 @@ function main() {
   ignoreEpipe();
   const args = process.argv.slice(2);
   const cfg = readConfig();
-  if (!cfg || !cfg.vault_path) die("no bound vault — run `waypost bind <vault-path>` first");
+  if (!cfg || !cfg.vault_path) die(noVault());
   const vault = cfg.vault_path;
   const sid = sessionId();
   const json = args.includes("--json");

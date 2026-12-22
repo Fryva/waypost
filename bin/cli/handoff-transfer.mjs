@@ -4,6 +4,7 @@ import { mkdtempSync, openSync, writeFileSync, closeSync, rmSync } from 'node:fs
 import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { projectRoot, ROOT } from './core.mjs';
+import { noVault } from "../../scripts/no-vault.mjs";
 import { readConfig } from '../../scripts/lib.mjs';
 import { coordinationDirs } from '../../scripts/presence.mjs';
 import { readAuthority } from '../../scripts/team-store.mjs';
@@ -31,7 +32,7 @@ export async function handleTransfer(rest) {
     }
     const required = mode === 'export' ? ['--config', '--packet', '--selection', '--output'] : ['--config', '--store', ...(mode === 'import' ? ['--input'] : mode === 'report' ? ['--manifest'] : ['--keep'])]; // gc without --keep would collect every snapshot
     if (required.some(key => !options[key]) || Boolean(options['--base']) !== Boolean(options['--availability-id'])) throw new Error('handoff-transfer-required-options');
-    const cfg = readConfig(); if (!cfg?.vault_path) throw new Error('bind-a-vault-before-handoff-transfer');
+    const cfg = readConfig(); if (!cfg?.vault_path) throw new Error(noVault('bind-a-vault-before-handoff-transfer'));
     const root = resolve(projectRoot()), authorityRoot = join(coordinationDirs(cfg.vault_path).primary, 'teams', 'authority');
     const load = () => readAuthority(authorityRoot, reduceTeamEvent).state;
     const state = load(), route = readHandoffRoute(resolve(options['--config']), { state, authorityRoot, projectRoot: root, vaultPath: cfg.vault_path });

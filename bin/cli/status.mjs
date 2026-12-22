@@ -1,5 +1,6 @@
 // Waypost CLI: status.
 import { bindingInfo, readCleanupSetting, readLastAutoCleanup, selfInstallOff } from "../../scripts/lib.mjs";
+import { noVault } from "../../scripts/no-vault.mjs";
 import { SCRIPT_URL, VERSION, configPath, projectRoot, readConfig, run } from "./core.mjs";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -24,7 +25,7 @@ function handleNext(args) {
   const cfg = readConfig();
   const items = [];
   if (!cfg || !cfg.vault_path) {
-    process.stdout.write("not bound to a vault yet — run `waypost setup`\n");
+    process.stdout.write(noVault("not bound to a vault yet — run `waypost setup`") + "\n");
     return;
   }
   const findings = (() => {
@@ -141,7 +142,7 @@ async function handleStatus() {
   process.stdout.write(await cleanupStatusLine());
   process.stdout.write(await heavyStatusLines());
   if (!cfg) {
-    process.stdout.write(`config  (none — run \`waypost bind <vault-path>\`)\n        expected at ${p}\n`);
+    process.stdout.write("config  " + noVault(`(none — run \`waypost bind <vault-path>\`)\n        expected at ${p}`) + "\n");
     return;
   }
   process.stdout.write(`config  ${p}${bindingInfo().inherited_from ? `  (inherited from the main worktree ${bindingInfo().inherited_from})` : ""}\n`);
@@ -174,11 +175,11 @@ async function handleStatus() {
 function handleDefault() {
   const cfg = readConfig();
   if (!cfg || !cfg.vault_path) {
-    process.stdout.write(`waypost ${VERSION} — not set up in ${projectRoot()}\n\n`
+    process.stdout.write(`waypost ${VERSION} — ` + noVault(`not set up in ${projectRoot()}\n\n`
       + "  waypost setup         bind a vault, install the roles for this project's harnesses,\n"
       + "                    register them, and repair anything mechanical\n"
       + "  waypost setup --dry-run   see what that would do first\n"
-      + "  waypost help          every command\n");
+      + "  waypost help          every command") + "\n");
     return;
   }
   process.stdout.write(`waypost ${VERSION} · vault ${cfg.vault_path}\n\n`);

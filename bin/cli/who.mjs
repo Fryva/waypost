@@ -1,5 +1,6 @@
 // Waypost CLI: who.
 import { SCRIPT_URL, detectedHarnesses, fail, flag, positionals, readConfig, splitAtTerminator } from "./core.mjs";
+import { noVault } from "../../scripts/no-vault.mjs";
 
 // ─── who ───────────────────────────────────────────────────────────────
 //
@@ -27,7 +28,7 @@ async function handleWho(args) {
     process.exit(2);
   }
   const cfg = readConfig();
-  if (!cfg || !cfg.vault_path) fail("who: no bound vault — run `waypost bind <vault-path>` first");
+  if (!cfg || !cfg.vault_path) fail(`who: ${noVault()}`);
   const vault = cfg.vault_path, now = Date.now(), self = process.env.WAYPOST_SESSION_ID || null;
   const [P, C, W] = await Promise.all(["presence", "presence-checkout", "presence-places"].map((n) => import(SCRIPT_URL(n))));
 

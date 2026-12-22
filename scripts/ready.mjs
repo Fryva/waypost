@@ -17,6 +17,7 @@ import { basename, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readConfig, projectRoot, ignoreEpipe, parseFrontmatter, listOf, listVaultStoryFiles, storyRefOf,
   loadLayout, buildNodeIndex, resolveLinkTarget } from "./lib.mjs";
+import { noVault } from "./no-vault.mjs";
 import { claimsOf } from "./sessions.mjs";
 
 const PRIORITY = { p0: 0, p1: 1, p2: 2, p3: 3 };
@@ -111,7 +112,7 @@ function main() {
   ignoreEpipe();
   const args = process.argv.slice(2);
   const cfg = readConfig();
-  if (!cfg || !cfg.vault_path) { process.stderr.write("waypost ready: no bound vault — run `waypost bind <vault-path>` first\n"); process.exit(1); }
+  if (!cfg || !cfg.vault_path) { process.stderr.write(`waypost ready: ${noVault()}\n`); process.exit(1); }
   const rows = readiness(cfg.vault_path);
   const view = {
     ready: rows.filter((r) => r.ready),
