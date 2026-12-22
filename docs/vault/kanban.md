@@ -2,13 +2,13 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-22T23:47:53.639Z
+generated_at: 2026-12-22T23:48:07.474Z
 
 ---
 
 ## Backlog
 
-- [ ] [[epics/WP-15/stories/story-waypost-ask-and-inbox-a-message-to-a-session-by-id-a-notice-at-every-working-command-and-refusals-that-print-the-line|WP-15: waypost ask and inbox: a message to a session by id, a notice at every working command, and refusals that print the line]] #p2 #blocked
+- [ ] [[epics/WP-15/stories/story-waypost-ask-and-inbox-a-message-to-a-session-by-id-a-notice-at-every-working-command-and-refusals-that-print-the-line|WP-15: waypost ask and inbox: a message to a session by id, a notice at every working command, and refusals that print the line]] #p2
 - [ ] [[epics/WP-16/stories/story-live-verification-cursor-gemini-cli-and-copilot|WP-16: Live verification: Cursor, Gemini CLI and Copilot]] #p2 #blocked
 - [ ] [[epics/WP-17/stories/story-doctor-and-next-surface-build-artifacts-the-cleanup-prompt|WP-17: doctor and next surface build artifacts]] #p2
 - [ ] [[epics/WP-17/stories/story-verified-on-linux-and-windows-virtual-machines|WP-17: Verified on Linux and Windows virtual machines]] #p2 #blocked
@@ -22,7 +22,6 @@ generated_at: 2026-12-22T23:47:53.639Z
 - [ ] [[epics/WP-20/stories/story-reviewed-integration-and-team-aware-story-gates|WP-20: Reviewed integration and team-aware story gates]] #p1 #blocked
 - [ ] [[epics/WP-20/stories/story-team-cli-orientation-and-deterministic-diagnostics|WP-20: Team CLI orientation and deterministic diagnostics]] #p1 #blocked
 - [ ] [[epics/WP-20/stories/story-automatic-model-routing-by-task-complexity-and-expected-cost|WP-20: Automatic model routing by task complexity and expected cost]] #p1 #blocked
-- [ ] [[epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives|WP-20: A native team peer gets a session id of its own instead of the lead id its environment derives]] #p2
 - [ ] [[epics/WP-22/stories/story-a-source-on-another-machine-reaches-each-vm-through-a-local-cache|WP-22: A source on another machine reaches each VM through a local cache]] #p2 #blocked
 - [ ] [[epics/WP-22/stories/story-each-machine-replies-in-its-own-users-language|WP-22: Each machine replies in its own user's language]] #p2 #blocked
 - [ ] [[epics/WP-22/stories/story-global-rules-reach-every-installed-harness-and-doctor-refuses-a-machine-where-they-do-not|WP-22: Global rules reach every installed harness, and doctor refuses a machine where they do not]] #p2
@@ -100,6 +99,7 @@ generated_at: 2026-12-22T23:47:53.639Z
 - [x] [[epics/WP-19/stories/story-same-named-machines-keep-each-others-live-records|WP-19: Same-named machines keep each other's live records]] #p2 #done
 - [x] [[epics/WP-19/stories/story-the-presence-and-capture-suites-pass-on-windows|WP-19: The presence and capture suites pass on Windows]] #p2 #done
 - [x] [[epics/WP-19/stories/story-after-install-waypost-offers-itself-to-every-existing-project-whichever-harness-knows-it|WP-19: After install Waypost offers itself to every existing project, whichever harness knows it]] #p2 #done
+- [x] [[epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives|WP-20: A native team peer gets a session id of its own instead of the lead id its environment derives]] #p2 #done
 - [x] [[epics/WP-21/stories/story-the-team-code-loads-only-for-story-write-and-the-cli-entry-is-an-mjs-the-code-index-sees|WP-21: The team code loads only for story --write, and the CLI entry is an .mjs the code index sees]] #p2 #done
 - [x] [[epics/WP-21/stories/story-reproducible-token-accounting-and-repeated-read-evidence|WP-21: Reproducible token accounting and repeated-read evidence]] #p2 #done
 - [x] [[epics/WP-21/stories/story-offline-codex-token-accounting-with-explicit-coverage|WP-21: Offline Codex token accounting with explicit coverage]] #p2 #done

@@ -1,13 +1,15 @@
 // Children spawned from this file never move a developer's real machine state.
-import "./env.mjs";
+import { ambientEnv } from "./env.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { createNativeEndpoint, validateNativeDescriptor, nativeVersionStatus, runningGroupMembers } from '../scripts/team-transport.mjs';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { createNativeEndpoint, startManagedOpenCodeServer, validateNativeDescriptor, nativeVersionStatus, runningGroupMembers } from '../scripts/team-transport.mjs';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { CODEX_SURFACE_R1 } from '../scripts/codex-surface.mjs';
 
@@ -121,6 +123,23 @@ test('owned OpenCode server uses secret env, deny config, empty history and mand
   assert.ok(spawned.args.includes('serve')); assert.ok(!spawned.args.includes(spawned.opts.env.OPENCODE_SERVER_PASSWORD));
   assert.equal(result.context_manifest.provenance,'adapter-isolated'); assert.equal(result.context_manifest.model_provider_is_billing_route,true);
   endpoint.close(); assert.equal(killed,true);
+});
+test('a waypost run by a native peer or by the managed OpenCode server is a session of its own, not the lead',async t=>{
+ const root=realpathSync(mkdtempSync(join(tmpdir(),'waypost-peer-id-')));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ for(const d of ['.waypost','vault'])mkdirSync(join(root,d));
+ writeFileSync(join(root,'.waypost/projectstore.json'),JSON.stringify({vault_path:join(root,'vault'),layout:'engineering'}));
+ const leads=[{CLAUDECODE:'1',CLAUDE_CODE_SESSION_ID:'11111111-lead'},{WAYPOST_SESSION_ID:'claude-lead',WAYPOST_HARNESS:'claude',WAYPOST_PROC:JSON.stringify({pid:process.pid,comm:'claude'})}];
+ const seen=[],old=process.env;t.after(()=>{process.env=old;});
+ for(const lead of leads)for(const harness of ['codex','opencode']){
+  process.env={...ambientEnv(),...lead};let env;
+  const spawnProcess=(_exe,_args,opts)=>{env=opts.env;const child=childMock(codexStartup);if(harness==='opencode')queueMicrotask(()=>child.stdout.write('http://127.0.0.1:43210\n'));return child;};
+  const started=harness==='codex'?await createNativeEndpoint({harness,cwd,managed:true},{spawnProcess}):await startManagedOpenCodeServer({harness,cwd,managed:true,spawn_server:true},{spawnProcess});
+  started.close();process.env=old;assert.equal(env.WAYPOST_PROC,undefined,'nor is the lead process its own');
+  const r=spawnSync(process.execPath,[fileURLToPath(new URL('../bin/waypost.mjs',import.meta.url)),'sessions','--json'],{cwd:root,encoding:'utf8',env:{...env,WAYPOST_PROJECT_DIR:root}});
+  assert.equal(r.status,0,r.stderr);const out=JSON.parse(r.stdout),id=out.session_id;
+  assert.match(id,new RegExp(`^${harness}-peer-[0-9a-z]{8}$`));assert.equal(out.active.find(s=>s.id===id)?.harness,harness);seen.push(id);
+ }
+ assert.equal(new Set(seen).size,4,'every peer has another id');
 });
 test('OpenCode numeric abort errors retain uncertain outcome and cannot be retried',async()=>{
  const fetchImpl=async(url,options)=>{

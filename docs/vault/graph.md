@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-22T23:47:53.980Z
+generated_at: 2026-12-22T23:48:07.803Z
 
 ---
 
@@ -125,7 +125,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-19/stories/story-same-named-machines-keep-each-others-live-records.md | Same-named machines keep each other's live records | story | done |
 | epics/WP-19/stories/story-the-presence-and-capture-suites-pass-on-windows.md | The presence and capture suites pass on Windows | story | done |
 | epics/WP-20/epic.md | One task coordinated across harnesses and AI models | epic | planned |
-| epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives.md | A native team peer gets a session id of its own instead of the lead id its environment derives | story | planned |
+| epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives.md | A native team peer gets a session id of its own instead of the lead id its environment derives | story | done |
 | epics/WP-20/stories/story-addressed-messages-and-verified-harness-delivery.md | Addressed messages and verified harness delivery | story | planned |
 | epics/WP-20/stories/story-assignments-supervision-and-stronger-model-handover.md | Assignments supervision and stronger-model handover | story | planned |
 | epics/WP-20/stories/story-automatic-model-routing-by-task-complexity-and-expected-cost.md | Automatic model routing by task complexity and expected cost | story | planned |
