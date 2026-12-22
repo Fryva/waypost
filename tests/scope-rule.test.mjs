@@ -484,6 +484,8 @@ test("a draft frees no view that a zone names", () => {
   refuse(draft, fence(loosened, draft), "zone src/api/graph.md");
   const inForce = repository({ "docs/adr/g.md": adr("accepted", zone("docs/graph.md")) });
   inForce.pass(inForce.root, inForce.on(inForce.root, { "docs/graph.md": "g1" }), "a vault with a decision in force");
+  const broken = repository({ "other/adr/o.md": "---\ntype: adr\nstatus: proposed\nprotect: x\n---\n" });
+  broken.pass(broken.root, broken.on(broken.root, { "other/graph.md": "g1" }), "a vault with an unreadable one");
   const bytes = repository({ "src/caf\u00e9/adr/x.md": adr("proposed"), "src/caf\u00e9/graph.md": "g0" });
   bytes.refuse(bytes.root, bytes.on(bytes.root, { "src/caf\u00e9/graph.md": "g1" }), "zone src/caf\u00e9/graph.md");
 });

@@ -10,7 +10,7 @@ created: 2026-12-21
 updated: 2026-12-21
 external_refs: {}
 tags: []
-code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs", "tests/scope-oracle.test.mjs", "tests/scope-history.test.mjs", "tests/scope-history-oracle.test.mjs", "tests/helpers/scope-repo.mjs", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs"]
+code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs", "tests/scope-oracle.test.mjs", "tests/scope-history.test.mjs", "tests/scope-history-trees.test.mjs", "tests/scope-history-oracle.test.mjs", "tests/helpers/scope-repo.mjs", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs"]
 specs: []
 started_at: "2026-12-21T22:59:29.268Z"
 closed_at: null
@@ -144,12 +144,11 @@ story.
   asked for the freshness of a file the signature does not carry and read
   the silence as fresh. Now a signature settles only what it carries, and
   what was not asked is stale.
-- 2026-12-22, three critic passes on the code, the third on the fixes of
-  the first two: *accept with fixes*, all taken, with a test each; the ADR's revision 97 holds what changed in it.
-  Left as they are: a clock set ahead on the base's side can make
-  `rev-list` list a few commits of the base too, a false refusal and never
-  a pass; and the time of a freshness check grows with commits times
-  judged paths (8 s for 200 commits and 1,900 paths). A run holds the
+- 2026-12-22, four critic passes on the code, the last two on fixes:
+  *accept with fixes*, all taken, with a test each; the ADR's revision 97
+  holds what changed in it. Left as they are: the time of a freshness
+  check grows with commits times judged paths (8 s for 200 commits and
+  1,900 paths). A run holds the
   trees of the base and the head, so a pull request adding hundreds of
   thousands of paths from a few shared subtrees may exhaust a later run's
   memory; the pull request that removes them still passes.

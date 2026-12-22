@@ -54,22 +54,27 @@ function parseObjects(bytes, ids) {
   return objects;
 }
 
-// Whether a tree object is one git would write: each name once, none holding a
-// slash, in git's order (a directory sorts as if its name ended with one).
-function isWellFormed(bytes, idBytes) {
-  const names = new Set();
+// A tree object's entries, { kind, id }, or null when git would not write it: each
+// name stands once, none holds a slash, and they are in git's order (a directory
+// sorts as if its name ended with a slash).
+function entriesOf(bytes, idBytes) {
+  const names = new Set(), entries = [];
   let last = null;
   for (let at = 0; at < bytes.length;) {
-    const space = bytes.indexOf(32, at), end = bytes.indexOf(0, space);
-    if (space === -1 || end === -1 || end + 1 + idBytes > bytes.length) return false;
+    const space = bytes.indexOf(32, at), end = bytes.indexOf(0, space), next = end + 1 + idBytes;
+    if (space === -1 || end === -1 || next > bytes.length) return null;
     const mode = bytes.toString("latin1", at, space), name = bytes.toString("latin1", space + 1, end);
-    const key = /^0?40000$/.test(mode) ? `${name}/` : name;
-    if (name === "" || name.includes("/") || names.has(name) || (last !== null && key <= last)) return false;
+    if (!/^[0-7]{5,7}$/.test(mode)) return null;
+    // Git reads the type from these bits, however old tools spelled the mode.
+    const type = parseInt(mode, 8) & 0o170000, kind = type === 0o40000 ? "tree" : type === 0o160000 ? "commit" : "blob";
+    const key = kind === "tree" ? `${name}/` : name;
+    if (name === "" || name.includes("/") || names.has(name) || (last !== null && key <= last)) return null;
     names.add(name);
     last = key;
-    at = end + 1 + idBytes;
+    entries.push({ kind, id: bytes.toString("hex", end + 1, next) });
+    at = next;
   }
-  return true;
+  return entries;
 }
 
 // The longest leading part of a path that a pathspec carries byte for byte on
@@ -100,58 +105,116 @@ function batches(specs) {
 
 // `git` comes from openRepository().
 export function gitHistory(git) {
-  // Map of id -> take(bytes). It reads by batches and keeps no bytes itself, so
-  // large files that landed one pull request at a time do not add up.
+  // For each id its type and size, null for an object git does not have.
+  function describe(ids) {
+    const answers = ids.length ? git(["cat-file", "--batch-check"], { input: lines(ids) }).toString("latin1").split("\n") : [];
+    return ids.map((id, i) => {
+      const [name, type, size] = answers[i].split(" ");
+      if (name !== id || !(type === "missing" || /^[0-9]+$/.test(size))) throw new Error(`git gave no answer for ${id}`);
+      return type === "missing" ? null : { type, size: Number(size) };
+    });
+  }
+
+  // Map of id -> take(bytes, type). It reads by batches and keeps no bytes itself,
+  // so large files that landed one pull request at a time do not add up.
   function read(ids, take) {
-    const asked = [...new Set(ids)], taken = new Map();
-    if (!asked.length) return taken;
-    const sizes = git(["cat-file", "--batch-check"], { input: lines(asked) }).toString("latin1").split("\n");
+    const asked = [...new Set(ids)], taken = new Map(), found = describe(asked);
+    const types = new Map();
     let batch = [], total = 0;
     const flush = () => {
-      if (batch.length) for (const [id, bytes] of parseObjects(git(["cat-file", "--batch"], { input: lines(batch) }), batch)) taken.set(id, take(bytes));
+      if (batch.length) for (const [id, bytes] of parseObjects(git(["cat-file", "--batch"], { input: lines(batch) }), batch)) taken.set(id, take(bytes, types.get(id)));
       batch = [];
       total = 0;
     };
     for (const [i, id] of asked.entries()) {
-      const [name, , size] = sizes[i].split(" ");
-      if (name !== id || !/^[0-9]+$/.test(size)) throw new Error(`git has no object ${id}`);
-      if (total + Number(size) > READ_BATCH) flush();
+      if (!found[i]) throw new Error(`git has no object ${id}`);
+      const { type, size } = found[i];
+      if (total + size > READ_BATCH) flush();
+      types.set(id, type);
       batch.push(id);
-      total += Number(size);
+      total += size;
     }
     flush();
     return taken;
   }
 
-  // The parents a commit itself names, and the bytes after the first blank line.
+  // A commit's tree and the bytes after the first blank line.
   function readCommit(bytes) {
-    const blank = bytes.indexOf("\n\n"), header = bytes.toString("latin1", 0, blank === -1 ? bytes.length : blank + 1);
-    const [, parents] = /^tree [0-9a-f]+\n((?:parent [0-9a-f]+\n)*)/.exec(header) ?? [null, ""];
-    return { parents: parents.split("\n").filter(Boolean).map((line) => line.slice(7)), message: blank === -1 ? Buffer.alloc(0) : bytes.subarray(blank + 2) };
+    const blank = bytes.indexOf("\n\n"), [, tree] = /^tree ([0-9a-f]+)\n/.exec(bytes.toString("latin1", 0, 100)) ?? [];
+    if (!tree) throw new Error("a commit of the range names no tree");
+    return { tree, message: blank === -1 ? Buffer.alloc(0) : bytes.subarray(blank + 2) };
   }
 
   const isShallow = () => git(["rev-parse", "--is-shallow-repository"]).toString("latin1").trim() !== "false";
   const cutShort = () => new Error("this clone holds only a part of the history; run: git fetch --unshallow");
 
-  // Git's own commands read a malformed tree each in its own way, so one hides a
-  // change that another shows. Refused in the range that brings it, none lands.
-  function requireWellFormedTrees(b, h, commits) {
-    const objects = git(["rev-list", "--objects", "--no-object-names", "--filter=blob:none", "--end-of-options", h, `^${b}`]);
-    const trees = objects.toString("latin1").split("\n").filter((id) => id && !commits.has(id));
-    for (const [id, good] of read(trees, (bytes) => isWellFormed(bytes, h.length / 2))) {
-      if (!good) throw new Error(`the tree ${id} is malformed: a name twice, out of order or holding a slash`);
+  // The commits of h that b does not hold, as [id, ...parents]. When dates run
+  // ahead `rev-list` also lists some that b holds, and a story on one of those
+  // would explain a change of this range. What b holds it holds with all its
+  // ancestors, so then a commit with no listed parent is among them.
+  function listRange(b, h) {
+    const listed = git(["rev-list", "--parents", "--end-of-options", h, `^${b}`]).toString("latin1").split("\n").filter(Boolean)
+      .map((line) => line.split(" "));
+    const ids = new Set(listed.map(([id]) => id));
+    const lowest = listed.filter(([, ...parents]) => !parents.some((p) => ids.has(p))).map(([id]) => id);
+    const size = Math.floor(COMMAND_LINE / (h.length + 3)) - 1;
+    for (let from = 0; from < lowest.length; from += size) {
+      const some = lowest.slice(from, from + size);
+      const apart = new Set(git(["merge-base", "--independent", b, ...some]).toString("latin1").split("\n"));
+      if (some.every((id) => apart.has(id))) continue;
+      const held = new Set(git(["rev-list", "--end-of-options", b]).toString("latin1").split("\n"));
+      return listed.filter(([id]) => !held.has(id));
     }
+    return listed;
+  }
+
+  // Where history is cut, b may hold a listed commit unseen, and a commit may
+  // have lost its parents; not one that descends from b.
+  function requireWhole(b, listed) {
+    const above = new Set([b]);
+    let rest = listed, before;
+    do {
+      before = rest.length;
+      rest = rest.filter(([id, ...parents]) => !(parents.some((p) => above.has(p)) && above.add(id)));
+    } while (rest.length && rest.length < before);
+    if (rest.length && isShallow()) throw cutShort();
+  }
+
+  // Git's own commands read a malformed tree each in its own way, so one hides a
+  // change that another shows, or fails on it. Refused in the range that brings
+  // it, none lands: every tree of the range's commits is read but those b has.
+  function requireWellFormedTrees(b, commits) {
+    const known = { tree: new Set([commits.get(b).tree]), blob: new Set(), commit: new Set() }, files = new Set();
+    for (const record of git(["ls-tree", "-r", "-t", "-z", "--full-tree", b]).toString("latin1").split("\0").filter(Boolean)) {
+      const [, kind, id] = record.slice(0, record.indexOf("\t")).split(" ");
+      known[kind].add(id);
+    }
+    let level = new Set([...commits.values()].map(({ tree }) => tree).filter((id) => !known.tree.has(id)));
+    while (level.size) {
+      const next = new Set();
+      for (const id of level) known.tree.add(id);
+      for (const [id, entries] of read([...level], (bytes, type) => (type === "tree" ? entriesOf(bytes, b.length / 2) : null))) {
+        if (!entries) throw new Error(`the tree ${id} is malformed: a name twice, out of order or holding a slash`);
+        for (const { kind, id: named } of entries) {
+          if (kind === "tree" && !known.tree.has(named)) next.add(named);
+          else if (kind === "blob" && !known.blob.has(named)) files.add(named);
+        }
+      }
+      level = next;
+    }
+    // A partial clone may lack a file; one that is there must be a file.
+    const wrong = describe([...files]).findIndex((object) => object && object.type !== "blob");
+    if (wrong !== -1) throw new Error(`a file entry names ${[...files][wrong]}, which is no file`);
   }
 
   return {
     range(b, h) {
-      const listed = git(["rev-list", "--parents", "--end-of-options", h, `^${b}`]).toString("latin1").split("\n").filter(Boolean)
-        .map((line) => line.split(" "));
+      const listed = listRange(b, h);
       if (!listed.length) return [];
       const ids = listed.map(([id]) => id);
-      const commits = read(ids, readCommit);
-      for (const [id, ...parents] of listed) if (commits.get(id).parents.join() !== parents.join()) throw cutShort();
-      requireWellFormedTrees(b, h, commits);
+      const commits = read([b, ...ids], readCommit);
+      requireWhole(b, listed);
+      requireWellFormedTrees(b, commits);
       const changed = parseDiff(git(DIFF, { input: lines(listed.map(([id, first]) => (first ? `${id} ${first}` : id))) }), ids);
       const trailers = readTrailers(ids.map((id) => commits.get(id).message));
       return listed.map(([id, ...parents], i) => ({ id, parents, changed: changed.get(id), trailers: trailers[i] }));

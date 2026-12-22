@@ -11,7 +11,7 @@ import { ambientEnv } from "../env.mjs";
 
 const latin1 = (text) => Buffer.from(text, "latin1");
 
-export function scopeRepo(t) {
+export function scopeRepo(t, format = "sha1") {
   const dir = mkdtempSync(join(tmpdir(), "waypost-scope-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const git = (...args) => {
@@ -19,11 +19,11 @@ export function scopeRepo(t) {
     if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
     return r.stdout.trim();
   };
-  git("init", "-q", "-b", "main", "--object-format=sha1");
+  git("init", "-q", "-b", "main", `--object-format=${format}`);
 
   function write(type, body) {
     const bytes = Buffer.concat([latin1(`${type} ${body.length}\0`), body]);
-    const id = createHash("sha1").update(bytes).digest("hex");
+    const id = createHash(format).update(bytes).digest("hex");
     const folder = join(dir, ".git", "objects", id.slice(0, 2)), file = join(folder, id.slice(2));
     if (!existsSync(file)) { mkdirSync(folder, { recursive: true }); writeFileSync(file, deflateSync(bytes, { level: 1 })); }
     return id;
@@ -69,3 +69,12 @@ export function scopeRepo(t) {
 }
 
 export const file = (content, mode = "100644") => ({ mode, content });
+
+// What the tests of the history write: a path as its bytes, an ADR, a tree, a
+// verdict in short and an owner's message.
+export const bytesOf = (text) => Buffer.from(text).toString("latin1");
+export const adr = (paths, allow = [], status = "accepted") =>
+  `---\ntype: adr\nstatus: ${status}\nprotect: ${JSON.stringify([{ paths, allow, why: "settled" }])}\n---\n`;
+export const files = (entries) => new Map(Object.entries(entries).map(([path, value]) => [path, typeof value === "string" ? file(value) : value]));
+export const kinds = (refusals) => refusals.map((r) => `${r.kind} ${r.path}`).sort();
+export const owner = (kind, base, id = "12345") => `sign\n\nWaypost-Scope-${kind}: yes\nWaypost-Scope-Base: ${base}\nWaypost-Scope-Repository: ${id}\n`;

@@ -530,15 +530,22 @@ protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"
 `GIT_NO_REPLACE_OBJECTS=1`, `GIT_GRAFT_FILE` naming the null device, `-c
 core.commitGraph=false`, `-c advice.graftFileDeprecated=false` and `-c
 core.precomposeunicode=false` (only for the rule's own calls), so a
-commit's parents are those it holds: a listed commit whose parents are
-not the ones its object names, or a freshness check in a shallow clone,
-fails the rule closed with the command that completes the clone. Every
-tree object `b..h` adds is read (`rev-list --objects --filter=blob:none`,
-`cat-file --batch`), and one that git would not write — a name with a
-`/` in it, a name twice, entries out of order — fails the rule closed:
+commit's parents are those it holds. `rev-list` also lists commits that
+`b` holds when dates run ahead (reproduced: a story on one explained a
+change a merge made); `merge-base --independent` of `b` and the listed
+commits with no listed parent finds that case, and then what `rev-list b`
+prints is taken out. In a shallow clone a listed commit that does not
+descend from `b`, or a freshness check, fails the rule closed with the
+command that completes the clone. Every tree of the commits in `b..h` that
+`b`'s own tree does not hold is read, level by level (`cat-file --batch`),
+and one that git would not write — a name with a
+`/` in it, a name twice, entries out of order, a file entry that names
+no file — fails the rule closed:
 `ls-tree` and `diff-tree` read such a tree each in its own way, so one
 hides a change the other shows, and once landed it could stop every later
-run or keep a stale approval fresh (both reproduced). It runs from the
+run or keep a stale approval fresh (both reproduced). A base that holds
+one from before the audit is judged as far as git can read it; removing
+the directory that holds it passes, and adoption looks for one. It runs from the
 repository's top level as the working directory, so a pathspec is
 neither recomposed nor read against a subdirectory, full ref names and
 full object ids, and plumbing only: `git
@@ -719,8 +726,10 @@ Precondition 3's pull request rule is a second layer, not this
 guarantee: GitHub documents that a push associated with an open pull
 request passes it.
 
-Cost: one `rev-list`, one `diff-tree --stdin` and one `cat-file --batch`
-over `b..h`; `interpret-trailers` in command-line-sized batches; in the
+Cost: one `rev-list`, one `merge-base` per command-line batch of the
+commits with no listed parent (and one `rev-list b` when dates run ahead),
+one `diff-tree --stdin`, and for the commits and for each level of new
+trees one size query and one `cat-file --batch` per 64 MiB; `interpret-trailers` in command-line-sized batches; in the
 required check one `verify-commit` per commit carrying a fence or approval
 trailer, before any walk, so a commit failing it starts none; per distinct
 `X` one `rev-list --ancestry-path X..b` and one `diff-tree --stdin` per
@@ -873,7 +882,7 @@ zones of `B`.
     `.constructor`, `globalThis`, `global`, `Reflect`, `process.binding`,
     `process.dlopen`, `process.execve`, `fetch`, `WebSocket`,
     `EventSource`, `crypto.setEngine`, a spawn through a shell, `\u`
-    escapes, a `\x` escape of a letter, a digit or `_`, or
+    escapes, a `\x` escape of a letter, a digit, `_` or `-`, or
     `import.meta`; `process` only for one environment variable at a time
     and its platform, versions, arguments, exit code and output streams;
     no `GIT_*` name outside the constants; git is
@@ -3464,11 +3473,13 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   = all` — seen; signed approvals read with `log.showSignature=true` — same
   trailers; a commit subject shaped like a trailer — not a trailer, after a
   blank line too; a tree with a name holding `/`, a name twice or its
-  entries out of order, at the head or since undone — refused in the range
-  that adds it; one out of order in a base older than the audit — every
+  entries out of order, or a file entry naming a tree, at the head, since
+  undone or brought back from history the base has left behind — refused
+  in the range that adds it; a commit the base holds, dated ahead — not of
+  the range; one out of order in a base older than the audit — every
   change in it seen; `.git/info/grafts` and a forged commit-graph file —
-  ignored; a shallow clone — refused where it cuts the range or a
-  freshness check, `c^1..c` judged.
+  ignored; a shallow clone — refused for a side branch or a freshness
+  check, `c^1..c` judged.
 - **Approval flow**: an agent's plain-git commit — the run red, its
   artifact carrying the review and an `approve` signing line; the recipe
   on that run, then the approval pushed to `waypost-approval/<id>` — the
@@ -6394,6 +6405,11 @@ runbook.
   adds them; a fence commit's views the exempt ones alone; no limit for a
   file without `protect`, as §2 already had it; a range complete in a
   shallow clone still judged, as §5 has it.
+- A fourth pass, on those (2026-12-22): *accept with fixes*, no blocker.
+  Folded in, each reproduced: the walk over the trees is the closure's
+  own, since `rev-list --objects` left out a malformed tree of older
+  history and died on a file entry naming a tree; the range holds no
+  commit of the base, dated ahead or seen through a shallow clone.
 - Critic passes on the other stories' code and on the runbook
   results are due before acceptance.
 

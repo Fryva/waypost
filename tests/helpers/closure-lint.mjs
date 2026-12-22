@@ -21,8 +21,8 @@ const SETTINGS = new Set(["core.precomposeunicode=false", "core.commitGraph=fals
 const VARIABLES = new Set([
   "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_CEILING_DIRECTORIES", "GIT_NO_REPLACE_OBJECTS", "GIT_GRAFT_FILE", "GIT_NO_LAZY_FETCH",
 ]);
-// An escape that spells a letter, a digit or an underscore hides a word.
-const HIDDEN = /(?<!\\)(?:\\\\)*\\x(?:3[0-9]|4[1-9a-f]|5[0-9af]|6[1-9a-f]|7[0-9a])/i;
+// An escape that spells a letter, a digit, an underscore or a hyphen hides a word.
+const HIDDEN = /(?<!\\)(?:\\\\)*\\x(?:3[0-9]|4[1-9a-f]|5[0-9af]|6[1-9a-f]|7[0-9a]|2d)/i;
 const SPAWN = /\bspawnSync\("git", \w+, \{[^;]*?\bstdio: \["pipe", "pipe", "pipe"\][^;]*?\}\);/g;
 
 // The modules a module reaches by its imports, itself included.
@@ -66,7 +66,7 @@ export function lintClosure(files) {
     if (PROCESS.test(rest)) add("process in another form");
     if (/\bspawnSync\b/.test(rest.replace(SPAWN, ""))) add("a spawn that is not git with piped stdio");
     if (/config-env/.test(rest)) add("a git setting by --config-env");
-    for (const [name] of rest.matchAll(/\bGIT_[A-Z_]+/g)) if (!VARIABLES.has(name)) add(`git variable ${name}`);
+    for (const [name] of rest.matchAll(/\bGIT_[A-Z_]*/g)) if (!VARIABLES.has(name)) add(`git variable ${name}`);
     for (const [, setting] of rest.matchAll(/["'`]-c(?:["'`],\s*["'`])?([^"'`]*)/g)) {
       if (!SETTINGS.has(setting)) add(`git setting ${setting}`);
     }

@@ -1,3 +1,4 @@
+import "./env.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -95,6 +96,8 @@ test("the closure lint catches each seeded violation", () => {
     'const args = ["-ccore.pager=x"];': /git setting core\.pager=x/,
     'const args = ["-c", `${x}=1`];': /git setting/,
     'const x = { GIT_CONFIG_COUNT: "1" };': /git variable GIT_CONFIG_COUNT/,
+    "const x = { [`GIT_${y}`]: 1 };": /git variable GIT_/,
+    'const args = ["\\x2dc", "core.pager=x"];': /x escape/,
     'const args = ["--config-env=core.pager=X"];': /config-env/,
   };
   const ok = 'import { y } from "./b.mjs";\nimport d from "./data.json" with { type: "json" };\nexport const z = "\\\\u{61}";\n';
