@@ -3,7 +3,7 @@
 // a dead owner or after five minutes, so a crash never wedges it. Callers pass
 // the presence and capacity modules (they are loaded lazily by the CLI).
 
-import { mkdirSync, writeFileSync, readFileSync, statSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, statSync, rmSync, rmdirSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { hostname, uptime as osUptime } from "node:os";
 
@@ -27,7 +27,8 @@ export function lockOwnerGone(owner, presence, table, capacity) {
   if (owner.boot && capacity) {
     const bootNow = capacity.bootIdentity();
     if (!capacity.sameBoot(owner.boot, bootNow)) {
-      const drifting = owner.boot.kind === "epoch" && bootNow.kind === "epoch";
+      // The epoch on one side only is a probe that failed, not another boot.
+      const drifting = owner.boot.kind === "epoch" || bootNow.kind === "epoch";
       if (!drifting) return true;
       // uptime settles "another boot" for free; nothing here may spawn, so an
       // owner uptime cannot settle is KEPT, and the lock's own five-minute
@@ -76,8 +77,10 @@ export async function acquireLock(dir, presence, capacity) {
   const lockDir = join(dir, ".lock");
   const deadline = Date.now() + LOCK_RETRY_BUDGET_MS;
   for (;;) {
+    let madeAt = null;
     try {
       mkdirSync(lockDir);
+      madeAt = Date.now();
       const table = process.platform === "win32" ? null : presence.processTable();
       const self = table ? table.get(process.pid) : null;
       writeFileSync(join(lockDir, "owner.json"),
@@ -90,6 +93,10 @@ export async function acquireLock(dir, presence, capacity) {
         }) + "\n", "utf8");
       return lockDir;
     } catch (e) {
+      // Our own directory, left without a usable owner: nobody else may break
+      // it before the five-minute cap, so it goes now. Past the cap it may
+      // already be another claimant's, and is not ours to remove.
+      if (madeAt != null && Date.now() - madeAt < LOCK_STALE_MS) releaseLock(lockDir);
       if (e.code !== "EEXIST") throw e;
       const table = process.platform === "win32" ? null : presence.processTable();
       if (breakStaleLock(lockDir, presence, table, capacity)) continue; // reclaimed — retry the mkdir at once
@@ -99,6 +106,9 @@ export async function acquireLock(dir, presence, capacity) {
   }
 }
 
+// unlink and rmdir first: a recursive rmSync opens the directory, so with no
+// file descriptors left it would leave the lock behind.
 export function releaseLock(lockDir) {
-  try { rmSync(lockDir, { recursive: true, force: true }); } catch {}
+  try { unlinkSync(join(lockDir, "owner.json")); } catch {}
+  try { rmdirSync(lockDir); } catch { try { rmSync(lockDir, { recursive: true, force: true }); } catch {} }
 }

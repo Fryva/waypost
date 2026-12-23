@@ -310,7 +310,14 @@ async function handleRun(args) {
   let deleterGraceUntil = 0;
 
   for (;;) {
-    const claim = await claimSlot(dir, argv, capacity, presence, where, { agents: true, beside: besideAgents });
+    let claim;
+    try { claim = await claimSlot(dir, argv, capacity, presence, where, { agents: true, beside: besideAgents }); }
+    catch (e) {
+      // Out of file descriptors, the machine's or this process's, passes on its
+      // own: "not now", like a busy slot. Anything else still ends the command.
+      if (e.code !== "ENFILE" && e.code !== "EMFILE") throw e;
+      claim = { ok: false, reason: `out of file descriptors (${e.code}) — the slot could not be claimed right now` };
+    }
     if (claim.ok) {
       recordAuthority(claim.file, capacity);
       await runHeavy(argv, claim, where, { capacity, presence }, watch);

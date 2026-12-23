@@ -89,8 +89,7 @@ export function peersDir({ home } = {}) {
 const PEER_PROBES = { tasklist: () => null };
 
 export function readPeers({ home, dir = peersDir({ home }), ...probes } = {}) {
-  try { return readHolders({ dir, ...PEER_PROBES, ...probes }); }
-  catch { return { live: [], stale: [] }; }
+  return readHolders({ dir, ...PEER_PROBES, ...probes });
 }
 
 export function peerLine(p) {

@@ -16,7 +16,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync, spawn } from "node:child_process";
 import { dirname, join, basename } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { hostname, tmpdir } from "node:os";
 import {
   mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, utimesSync, realpathSync,
@@ -28,7 +28,8 @@ import {
   blockingHolder,
 } from "../scripts/capacity.mjs";
 import { machineStateDir } from "../scripts/lib.mjs";
-import { hostSlug, processTable, startTicks } from "../scripts/presence.mjs";
+import { hostSlug, processTable, processGone, startTicks } from "../scripts/presence.mjs";
+import { acquireLock, lockOwnerGone } from "../scripts/machine-lock.mjs";
 import { ambientEnv } from "./env.mjs";
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -95,6 +96,9 @@ function writeRecord(dir, rec) {
 
 const SAME_BOOT = { kind: "boot_id", value: "here" };
 const OTHER_BOOT = { kind: "boot_id", value: "elsewhere" };
+// On win32 the machine's own boot is always the epoch fallback, where another
+// kind of identity proves nothing: a record from another boot needs this too.
+const NEVER_REACHED = 1e12;
 
 // ─── hostSlug (exported for the slot directory name) ──────────────────────
 
@@ -325,6 +329,31 @@ test("slotLive: the authority is asked only when something actually needs it", (
   const other = { host: MY_HOST, proc: { pid: 1, comm: "node.exe" }, boot: OTHER_BOOT, started_at: new Date().toISOString() };
   assert.equal(slotLive(other, winProbes({ bootNow: SAME_BOOT, authority: never })), false,
     "a real boot identifier disagreeing is evidence on its own, as it always was");
+});
+
+// ─── a boot probe that failed ────────────────────────────────────────────
+//
+// Without file descriptors `sysctl` cannot be spawned (nor boot_id read), and
+// bootIdentity() answers with the epoch fallback: on either side of the
+// comparison that is a probe that failed, not another boot.
+const REAL_BOOT = { kind: "kern.boottime", value: T };
+const alive = { table: null, platform: "darwin", kill: () => true, uptimeNow: 500 };
+const realRec = (over = {}) => ({ host: MY_HOST, proc: { pid: 1 }, boot: REAL_BOOT, uptime: 400, started_at: new Date().toISOString(), ...over });
+
+test("slotLive: a failed boot probe, now or when the record was written, never makes a live holder stale", () => {
+  assert.equal(slotLive(realRec(), { ...alive, bootNow: REC_BOOT }), true, "the probe failed now");
+  assert.equal(slotLive(realRec({ boot: REC_BOOT }), { ...alive, bootNow: REAL_BOOT }), true, "it failed when the slot was claimed");
+  assert.equal(slotLive(realRec(), { ...alive, bootNow: { ...REAL_BOOT, value: T + 1 } }), false, "two real identifiers still decide");
+  assert.equal(slotLive(realRec({ uptime: 600 }), { ...alive, bootNow: REC_BOOT }), false, "uptime still proves a restart");
+  assert.equal(slotLive(realRec({ started_at: "2026-01-01T00:00:00Z" }), { ...alive, bootNow: REC_BOOT }), false, "the 24-hour cap still bounds it");
+});
+
+test("lockOwnerGone: a failed boot probe never breaks a live owner's lock", () => {
+  const owner = { pid: process.pid, boot: REAL_BOOT, uptime: 0 };
+  const gone = (boot, bootNow) => lockOwnerGone({ ...owner, boot }, { processGone }, null, { bootIdentity: () => bootNow, sameBoot, uptimeSaysOtherBoot });
+  assert.equal(gone(REAL_BOOT, REC_BOOT), false);
+  assert.equal(gone(REC_BOOT, REAL_BOOT), false);
+  assert.equal(gone(REAL_BOOT, { ...REAL_BOOT, value: T + 1 }), true);
 });
 
 // ─── uptime confirms another boot for free (WP-18, second amendment) ─────
@@ -890,7 +919,7 @@ test("the lock: an owner from another boot is broken at once, even when its pid 
     const started = table && table.get(helper.pid) ? table.get(helper.pid).started : null;
     const lockDir = join(dir, ".lock");
     mkdirSync(lockDir);
-    writeFileSync(join(lockDir, "owner.json"), JSON.stringify({ pid: helper.pid, started, boot: OTHER_BOOT }), "utf8");
+    writeFileSync(join(lockDir, "owner.json"), JSON.stringify({ pid: helper.pid, started, boot: OTHER_BOOT, uptime: NEVER_REACHED }), "utf8");
 
     const r = runCli(["run", "--heavy", "--", "node", "-e", "1"], heavyEnv(home));
     assert.equal(r.status, 0, r.stderr);
@@ -898,6 +927,120 @@ test("the lock: an owner from another boot is broken at once, even when its pid 
     helper.kill();
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+// ─── out of file descriptors ────────────────────────────────────────────
+
+const OWNER_WRITE = /owner\.json$/;
+const RECORD_WRITE = /[\\/]\d+-\d+-\w+\.json$/;
+
+// A preload for the CLI: the first `times` calls of fs.`call` on a path
+// matching `match` fail with `code`, and from a failure to the next such call
+// rmSync fails too — it opens the directory it removes, so without descriptors
+// it removes nothing, while unlink and rmdir still work.
+function failing(home, code, { call = "writeFileSync", match = OWNER_WRITE, times = Infinity } = {}) {
+  const file = join(home, "failing.mjs");
+  writeFileSync(file, `
+    import fs from "node:fs";
+    import { syncBuiltinESMExports } from "node:module";
+    const { ${call}: real, rmSync } = fs;
+    const error = () => Object.assign(new Error("${code}: injected"), { code: "${code}" });
+    let left = ${times}, out = false;
+    fs.${call} = (path, ...rest) => {
+      if (${match}.test(String(path))) { out = left-- > 0; if (out) throw error(); }
+      return real(path, ...rest);
+    };
+    fs.rmSync = (...args) => { if (out) throw error(); return rmSync(...args); };
+    syncBuiltinESMExports();
+  `, "utf8");
+  return { NODE_OPTIONS: `--import=${pathToFileURL(file)}` };
+}
+
+for (const [code, match, where] of [["ENFILE", OWNER_WRITE, "the lock's owner"], ["EMFILE", RECORD_WRITE, "the slot record"]]) {
+  test(`run --heavy: ${code} writing ${where} is a refusal, and the lock is not left behind`, () => {
+    const home = tmpHome();
+    try {
+      const marker = join(home, "marker");
+      const r = runCli(["run", "--heavy", "--", "node", "-e", `require('fs').writeFileSync(${JSON.stringify(marker)}, 'x')`],
+        heavyEnv(home, failing(home, code, { match })));
+      assert.equal(r.status, 75, r.stderr);
+      assert.match(r.stderr, new RegExp(`refused — out of file descriptors \\(${code}\\)`));
+      assert.equal(existsSync(marker), false, "the command must never start without a slot");
+      assert.equal(existsSync(join(slotsDirFor(home), ".lock")), false, "the lock must not outlive the claim");
+    } finally { rmSync(home, { recursive: true, force: true }); }
+  });
+}
+
+// The holders and the peers are read before the slot is given: "could not read
+// them" must not count as "there are none".
+for (const [what, call, match] of [
+  ["the slot directory", "readdirSync", /[\\/]slots\.[^\\/]+$/],
+  ["a holder's record", "readFileSync", /holder-1\.json$/],
+  ["the peer directory", "readdirSync", /[\\/]peers\.[^\\/]+$/],
+]) {
+  test(`run --heavy: ENFILE reading ${what} is a refusal, never a free slot`, () => {
+    const home = tmpHome();
+    try {
+      const rec = join(slotsDirFor(home), "holder-1.json");
+      writeRecord(slotsDirFor(home), selfRecord("holder-1"));
+      const marker = join(home, "marker");
+      const r = runCli(["run", "--heavy", "--", "node", "-e", `require('fs').writeFileSync(${JSON.stringify(marker)}, 'x')`],
+        heavyEnv(home, { WAYPOST_HEAVY_MAX: what === "the peer directory" ? "2" : "1", ...failing(home, "ENFILE", { call, match }) }));
+      assert.equal(r.status, 75, r.stderr);
+      assert.match(r.stderr, /refused — out of file descriptors \(ENFILE\)/);
+      assert.equal(existsSync(marker), false, "the command must never start beside a holder it could not read");
+      assert.equal(existsSync(rec), true, "the holder's record stays");
+    } finally { rmSync(home, { recursive: true, force: true }); }
+  });
+}
+
+test("run --heavy --wait: a passing ENFILE is waited out, and the command runs", () => {
+  const home = tmpHome();
+  try {
+    const r = runCli(["run", "--heavy", "--wait", "10s", "--", "node", "-e", "process.exit(7)"], heavyEnv(home, failing(home, "ENFILE", { times: 1 })));
+    assert.equal(r.status, 7, r.stderr);
+    assert.match(r.stderr, /waiting — out of file descriptors \(ENFILE\)/);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test("run --heavy --wait 2s: an EMFILE that stays is refused at the deadline", () => {
+  const home = tmpHome();
+  try {
+    const start = Date.now();
+    const r = runCli(["run", "--heavy", "--wait", "2s", "--", "node", "-e", "1"], heavyEnv(home, failing(home, "EMFILE")));
+    const elapsed = Date.now() - start;
+    assert.equal(r.status, 75, r.stderr);
+    assert.match(r.stderr, /refused — out of file descriptors \(EMFILE\)/);
+    assert.ok(elapsed >= 1900, `expected ~2s, took ${elapsed}ms`);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test("run --heavy --wait: any other error still ends the wait, without leaving the lock", () => {
+  const home = tmpHome();
+  try {
+    const r = runCli(["run", "--heavy", "--wait", "10s", "--", "node", "-e", "1"], heavyEnv(home, failing(home, "EACCES")));
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /EACCES: injected/);
+    assert.equal(existsSync(join(slotsDirFor(home), ".lock")), false);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test("acquireLock: a failure past the five-minute cap leaves the lock another process took meanwhile", async () => {
+  const home = tmpHome();
+  const now = Date.now;
+  try {
+    const lockDir = join(home, ".lock");
+    const capacity = { bootIdentity: () => {
+      // The machine slept inside the lock: it was broken by its age and retaken.
+      rmSync(lockDir, { recursive: true });
+      mkdirSync(lockDir);
+      writeFileSync(join(lockDir, "owner.json"), "another process", "utf8");
+      Date.now = () => now() + 6 * 60 * 1000;
+      throw Object.assign(new Error("injected"), { code: "ENFILE" });
+    } };
+    await assert.rejects(acquireLock(home, { processTable: () => null, startTicks: () => null }, capacity), { code: "ENFILE" });
+    assert.equal(readFileSync(join(lockDir, "owner.json"), "utf8"), "another process");
+  } finally { Date.now = now; rmSync(home, { recursive: true, force: true }); }
 });
 
 test("capacity: WAYPOST_CAPACITY_PROBE is announced on stderr whenever it is honoured", () => {
@@ -934,7 +1077,7 @@ test("capacity --release: a stale record (another boot) releases without --force
   const home = tmpHome();
   try {
     const dir = slotsDirFor(home);
-    const rec = selfRecord("holder-stale", { boot: OTHER_BOOT });
+    const rec = selfRecord("holder-stale", { boot: OTHER_BOOT, uptime: NEVER_REACHED });
     writeRecord(dir, rec);
     const r = runCli(["capacity", "--release", rec.id], heavyEnv(home));
     assert.equal(r.status, 0, r.stderr);
