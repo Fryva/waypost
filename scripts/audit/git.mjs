@@ -11,7 +11,8 @@ const PASSED = [
   "TMPDIR", "TEMP", "TMP", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL",
 ];
 const MAX_OUTPUT = 1024 * 1024 * 1024;
-const NOWHERE = process.platform === "win32" ? "NUL" : "/dev/null";
+// Git for Windows takes this name too, and refuses "NUL" and os.devNull.
+const NOWHERE = "/dev/null";
 
 function start(cwd, args, { input, env }) {
   const passed = PASSED.filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]]);

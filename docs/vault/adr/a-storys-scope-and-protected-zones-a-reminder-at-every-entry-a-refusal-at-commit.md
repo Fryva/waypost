@@ -1098,7 +1098,8 @@ zones of `B`.
   trailer.separators=: interpret-trailers --parse --no-divider` **outside any
   repository and configuration**: in an empty temporary directory under
   `GIT_CEILING_DIRECTORIES`, with `GIT_CONFIG_NOSYSTEM=1`,
-  `GIT_CONFIG_GLOBAL=/dev/null` (`NUL` on Windows), and with `GIT_DIR`,
+  `GIT_CONFIG_GLOBAL=/dev/null` (on Windows too: git there takes this name
+  and refuses `NUL` and `\\.\nul`), and with `GIT_DIR`,
   `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`, every `GIT_CONFIG_KEY_<n>` and
   `GIT_CONFIG_VALUE_<n>`, and `GIT_CONFIG_SYSTEM` removed from the
   environment — so local, include and environment configuration cannot

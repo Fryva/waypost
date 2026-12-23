@@ -3,7 +3,7 @@ type: story
 id: "story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories"
 epic: "WP-26"
 title: "The scope rule in its audit closure, checked by an oracle over random histories"
-status: in-progress
+status: done
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-12-21
@@ -13,7 +13,7 @@ tags: []
 code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs", "tests/scope-oracle.test.mjs", "tests/scope-history.test.mjs", "tests/scope-history-trees.test.mjs", "tests/scope-history-oracle.test.mjs", "tests/lib-frontmatter.test.mjs", "tests/lib-node-index.test.mjs", "tests/lib-vault-facts.test.mjs", "tests/helpers/scope-repo.mjs", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs"]
 specs: []
 started_at: "2026-12-21T22:59:29.268Z"
-closed_at: null
+closed_at: "2026-12-23T01:04:42.690Z"
 plan_updated_at: "2026-12-21T22:59:29.268Z"
 ---
 
@@ -22,7 +22,7 @@ plan_updated_at: "2026-12-21T22:59:29.268Z"
 | Field | Value |
 |---|---|
 | **Epic** | [WP-26](../epic.md) |
-| **Status** | in-progress |
+| **Status** | done |
 | **Priority** | p2 |
 | **Assignee** | Ivan Morozov |
 
@@ -123,8 +123,32 @@ story.
 
 ## Final Summary
 
-<!-- Written at the done gate (waypost story close): what changed, why,
-     tests executed, risks and follow-ups. -->
+**What changed.**
+- `scripts/audit/` holds the scope rule as one function, `judge`, with all
+  it reads by: the fold, the strict reader of `protect`, the zones, git's
+  trailer parser and the history read from git. It imports nothing outside
+  itself, and a lint in the tests keeps it so.
+- `scripts/lib-frontmatter.mjs` takes a scalar's meaning from the closure,
+  so `doctor` and the rule read one status.
+- Nothing calls the rule yet: `waypost commit`, `waypost merge` and
+  `doctor` get it in this epic's next stories, so no project is judged.
+
+**Tests.**
+- A brute-force reference over 6,000 random histories, in both directions,
+  catches each of 21 broken rules; 100 histories get one verdict in memory
+  and through git.
+- `npm test` and `doctor --vault` on Node 20, 22 and 24 on Linux (CI on
+  f55fc5f), the full suite on Node 25 on macOS (828f348), and the audit's
+  own tests on the Windows VM on Node 24.
+
+**Reviews.** Four critic passes on the code and one reviewer pass against
+the criteria. The Windows run found the last fault: git there refuses `NUL`
+as a configuration file.
+
+**Risks and follow-ups.**
+- Not run: the full suite on Windows, and Node 20 and 22 there.
+- The limits of time and memory on very large ranges are in the Technical
+  Notes, with what the next stories must know of `judge`.
 
 ## Technical Notes
 
@@ -162,6 +186,11 @@ story.
   22 and 24 (2822 each), 0 failed. The run itself was red on its next step,
   `doctor --vault`: the code map lacked this story's last `code_refs`, and
   an ADR that two links name was not committed. f3c2ff1 brings both.
+- 2026-12-23, the Windows VM (Node 24.19, git 2.55, NTFS, `core.autocrlf`
+  on), a clone of f55fc5f: every range with a trailer failed, because git
+  for Windows refuses `NUL` as a configuration file. With `/dev/null` on
+  every system the audit's eight test files and the three `lib-*` pass
+  there. The full `npm test` was not run on Windows.
 - For the next stories: `recipes/` and a `pin.mjs` that starts git itself
   need words of their own in the closure lint, which today takes modules
   alone and one spawner; `judge` trusts its caller that `base` is an
