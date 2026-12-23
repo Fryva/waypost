@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-22T23:48:11.256Z
+generated_at: 2026-12-23T00:04:45.947Z
 
 ---
 
@@ -52,6 +52,7 @@ full typed neighborhood, both directions, in one call.
 | adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md | Project Memory at scale: pointers grouped in one index, volume reduced by the owner | adr | accepted |
 | adr/project-memory-one-directory-for-every-harness-measured-on-request.md | Project Memory: one directory for every harness, measured on request | adr | accepted |
 | adr/record-the-operating-system-of-a-commit-in-a-waypost-os-trailer.md | Record the operating system of a commit in a Waypost-OS trailer | adr | accepted |
+| adr/rule-compliance-is-enforced-where-waypost-has-a-control-point-not-requested-of-the-model.md | Rule compliance is enforced where Waypost has a control point, not requested of the model | adr | proposed |
 | adr/scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks.md | Scope audit recovery: break-glass, and re-adoption when the hold's record breaks | adr | proposed |
 | adr/session-and-tree-identity-the-harnesss-own-session-id-and-a-tree-id-in-the-git-dir.md | Session and tree identity: the harness's own session id and a tree id in the git dir | adr | proposed |
 | adr/setup-asks-the-running-harness-not-only-the-projects-files.md | setup asks the running harness, not only the project's files | adr | proposed |
@@ -387,10 +388,10 @@ full typed neighborhood, both directions, in one call.
 | adr/owner-assigned-team-roles-by-default-with-calibration-as-an-optional-check.md | wikilink | adr/automatic-model-strength-discovery-with-expiring-evidence-and-periodic-revalidation.md |
 | adr/owner-assigned-team-roles-by-default-with-calibration-as-an-optional-check.md | wikilink | adr/model-aware-teams-across-harness-sessions-with-one-authority-and-independent-review.md |
 | adr/owner-assigned-team-roles-by-default-with-calibration-as-an-optional-check.md | wikilink | adr/native-configuration-profiles-ranked-by-fresh-role-specific-calibration.md |
-| adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md | dead | ./rule-compliance-is-enforced-where-waypost-has-a-control-point-not-requested-of-the-model.md |
 | adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md | mdlink | adr/0005-harness-registry.md |
 | adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md | mdlink | adr/0008-token-budget.md |
 | adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md | mdlink | adr/project-memory-one-directory-for-every-harness-measured-on-request.md |
+| adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md | mdlink | adr/rule-compliance-is-enforced-where-waypost-has-a-control-point-not-requested-of-the-model.md |
 | adr/project-memory-at-scale-pointers-grouped-in-one-index-volume-reduced-by-the-owner.md | out-of-scope | ../../benchmarks/2026-12-04-memory-live-run/README.md |
 | adr/project-memory-one-directory-for-every-harness-measured-on-request.md | mdlink | adr/0001-harness-agnostic-core.md |
 | adr/project-memory-one-directory-for-every-harness-measured-on-request.md | mdlink | adr/0008-token-budget.md |
