@@ -12,7 +12,7 @@ superseded_by: null
 review_status: pending
 reviewed_at: null
 drafted_by: {"harness":"claude","provider":null,"date":"2026-11-06"}
-code_refs: ["scripts/capacity-admission.mjs", "scripts/capacity.mjs", "bin/cli/capacity.mjs", "bin/cli/run.mjs", "bin/cli/slots.mjs", "bin/cli/clean.mjs", "bin/cli/size.mjs", "bin/cli/setup.mjs", "bin/cli/auto-clean.mjs", "bin/cli/help.mjs", "scripts/lib-machine-state.mjs", "tests/disk-floor.test.mjs", "scripts/cleanup-selection.mjs", "prompts/heavy.md", "docs/cli-reference.md", ".github/workflows/ci.yml", "tests/capacity-admission.test.mjs", "tests/capacity.test.mjs", "tests/cleanup.test.mjs", "tests/cleanup-selection.test.mjs", "tests/limit.test.mjs"]
+code_refs: ["scripts/capacity-admission.mjs", "scripts/capacity-disk.mjs", "scripts/capacity.mjs", "bin/cli/capacity.mjs", "bin/cli/run.mjs", "bin/cli/slots.mjs", "bin/cli/clean.mjs", "bin/cli/size.mjs", "bin/cli/setup.mjs", "bin/cli/auto-clean.mjs", "bin/cli/help.mjs", "scripts/lib-machine-state.mjs", "tests/disk-floor.test.mjs", "scripts/cleanup-selection.mjs", "prompts/heavy.md", "docs/cli-reference.md", ".github/workflows/ci.yml", "tests/capacity-admission.test.mjs", "tests/capacity.test.mjs", "tests/cleanup.test.mjs", "tests/cleanup-selection.test.mjs", "tests/limit.test.mjs"]
 related: "heavy-work-sized-to-the-machine-waypost-capacity-a-machine-wide-slot-and-a-rule-to-check-first, memory-for-heavy-work-half-the-memory-up-to-2-gb-macos-without-claimed-pages-no-new-agents-beside-a-job, cleanup-to-a-machine-wide-limit-set-by-the-owner-idle-artifacts-oldest-first, disk-hygiene-by-discovery-a-toolchain-registry-a-machine-and-project-profile-and-cleanup-only-after-a-yes"
 guards: []
 ---
@@ -152,7 +152,25 @@ stands. On acceptance each gets an "Amended by" note pointing here.
        (`storageOf`: a network or cloud mount), or when it is RAM-backed
        (`tmpfs`, `ramfs`; detected on Linux only). It never refuses a job
        by being unreadable.
-     - Paths on one filesystem (the same `st_dev`) are read once, under the
+     - The **project root**, when the environment names one
+       (`WAYPOST_PROJECT_DIR`, then `CLAUDE_PROJECT_DIR`; the global
+       `--project <dir>` sets the first), is read whatever directory the job
+       is launched from (added 2026-11-16, WP-18: on a Windows VM a refusal
+       for a project on `Y:` was sidestepped by launching from `C:`). It is
+       required, like the working directory: a network or shared drive is
+       read, not skipped; a missing or unreadable one is "cannot start" and is
+       never read at an ancestor. Those refusals, and one for a full disk
+       under the project root or the working directory, say not to launch
+       from another directory.
+     - On Windows a letter drive whose `statfs` fails (a mapped or shared
+       drive can) is read through `System.IO.DriveInfo`, for the working
+       directory and the project root. A failed fallback stays unknown, and
+       so do a network path without a letter (`\\server\share`) and a path
+       behind a link from a local drive to a share (`C:\Mac\Home\…`): the
+       letter's free space is another disk's. Such a project is opened by its
+       drive letter instead.
+     - Paths on one filesystem (the same `st_dev`; on Windows, where every
+       network drive reports 0, the same drive) are read once, under the
        first path's role. On the owner's Mac every path is one volume, so
        admission reads one filesystem, as before.
      - All readings happen before the machine-wide slot lock.
@@ -177,8 +195,9 @@ stands. On acceptance each gets an "Amended by" note pointing here.
      role, the share and the next step:
      `disk: 48.0 GB free at /Users/frost/… (working directory), a heavy job
      needs 50.0 GB free (30.0 GB system reserve + 20.0 GB for this job) —
-     waypost clean, waypost size --global`. The `disk: <digit>` prefix is
-     kept. When the tightest filesystem is not the working directory's, the
+     waypost clean, waypost size --global — do not launch from another
+     directory to get around it; report it to the owner`. The `disk: <digit>`
+     prefix is kept. When the tightest filesystem is not the working directory's, the
      next step is `waypost size --global` alone.
    - `WAYPOST_DISK_SHARE_GB` may only **raise** the share, the same
      posture as `WAYPOST_HEAVY_MAX` only lowering the slot count; a smaller
@@ -200,7 +219,8 @@ stands. On acceptance each gets an "Amended by" note pointing here.
    - `waypost capacity` prints the disk figure next to memory, and its
      JSON carries `disk: { free, total, share, reserve, path }` for the
      tightest filesystem and `disks: [...]` with the same fields plus
-     `role` (and `error` for a skipped path) for each one read.
+     `role` for each one read; a path that was not read has `error`, and
+     `required` when it is the project root, which refuses the job.
    - The owner's setting and `WAYPOST_DISK_SHARE_GB` apply to the working
      directory's filesystem as written. On every other filesystem they are
      capped at 15 % and 20 % of its size, as the defaults are, so a small
@@ -402,8 +422,14 @@ under the same rules, that the owner's limit already authorises.
   external drive) is still admitted by disks it does not fill. DerivedData
   and `~/.gradle` live under the home directory and are covered.
 - `statfsSync` is synchronous: a hung network mount as the **working
-  directory** still hangs admission, as before; additional paths on network
-  mounts are skipped by `storageOf`, not timed out.
+  directory** or the **project root** still hangs admission; the other paths
+  on network mounts are skipped by `storageOf`, not timed out.
+- The project root is known only from the environment. A harness that exports
+  neither variable to the agent's shell (Claude Code sets
+  `CLAUDE_PROJECT_DIR` for hooks and the servers it starts) leaves a launch
+  from another directory unmeasured against the project's disk.
+- On Windows a link inside a network drive to another share is not told
+  apart: every share reports device 0, so the drive holding the link is read.
 - A network home reads the export's free space, not the user's quota; a VM
   or WSL2 virtual disk reads its virtual size, not the host's free space.
 - A shortage on a filesystem other than the working directory's has no

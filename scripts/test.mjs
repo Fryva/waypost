@@ -40,7 +40,7 @@ async function main() {
   // Only used to size --test-concurrency, not to decide whether to run: the
   // actual admission check happens inside `waypost run --heavy` itself,
   // under its lock, with the live holders it reads there.
-  const m = await measure({ env: process.env });
+  const m = await measure({ env: process.env, dir: null });
   const n = testConcurrency(m);
   const files = testFiles();
   const wait = process.env.WAYPOST_HEAVY_WAIT;

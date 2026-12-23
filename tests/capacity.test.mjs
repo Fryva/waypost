@@ -662,8 +662,8 @@ test("measure: reads WAYPOST_HEAVY_MAX from the injected env", async () => {
 // ─── real waypost capacity --json ────────────────────────────────────────
 //
 // One real run, no injected probes: checks the shape bin/waypost produces
-// and that it stays fast (compute only, nothing cached, nothing shelled that
-// could be slow) — well within a second.
+// and that it stays fast — well within a second. It runs from a local
+// directory: a network drive on Windows is read through PowerShell, in seconds.
 
 test("waypost capacity --json: real run, shape and speed", () => {
   const home = tmpHome();
@@ -672,6 +672,7 @@ test("waypost capacity --json: real run, shape and speed", () => {
     const start = Date.now();
     const r = spawnSync(process.execPath, [bin, "capacity", "--json"], {
       encoding: "utf8",
+      cwd: home,
       env: realRunEnv(home),
       timeout: 5000,
     });
@@ -756,4 +757,104 @@ test("measure: a list of disks keeps skipped entries, binds on the tightest read
   assert.equal(m.can_start, 0); assert.equal(m.disk.role, "system root"); assert.equal(m.disk_primary_short, false);
   assert.deepEqual(m.disks.map((d) => [d.role, d.error || null]), [["working directory", null], ["system root", null], ["home", "unreadable (EACCES)"]]);
   assert.match(m.reason, /^disk: 10\.0 GB free at \/ \(system root\), .* — waypost size --global$/);
+});
+
+// ─── the project's own disk and Windows drives (WP-18) ───
+import { readDisk } from "../scripts/capacity.mjs";
+test("readDisk: on win32 a failed statfs falls back to DriveInfo; a failed fallback stays unknown", () => {
+  const boom = () => { throw Object.assign(new Error("x"), { code: "EPERM" }); };
+  const stat = () => ({ dev: 0 });
+  const ok = readDisk("Y:\\proj", boom, { platform: "win32", stat, run: () => "5368709120 10737418240\r\n" });
+  assert.equal(ok.free, 5368709120); assert.equal(ok.total, 10737418240);
+  for (const run of [() => "", () => { throw new Error("no powershell"); }, () => "garbage"]) {
+    const bad = readDisk("Y:\\proj", boom, { platform: "win32", stat, run });
+    assert.ok(Number.isNaN(bad.free));
+  }
+  assert.ok(Number.isNaN(readDisk("/w", boom, { platform: "linux", run: () => "1 2" }).free), "no fallback off win32");
+});
+test("readDisks: on win32 a path behind a link to a share is unknown, never the free space of its drive letter", () => {
+  const share = (p) => p.startsWith("Y:") || p.startsWith("C:\\Mac");
+  const asked = [];
+  const deps = { platform: "win32", exists: () => true, stat: (p) => ({ dev: share(p) ? 0 : 7 }), storage: () => ({ kind: "local" }),
+    statfs: (p) => { if (share(p)) throw Object.assign(new Error("x"), { code: "EINVAL" }); return { bavail: 400, bsize: 1024 ** 3, blocks: 500 }; },
+    run: (command, args) => { asked.push(/'(.*)'/.exec(args.at(-1))[1]); return `${5 * 1024 ** 3} ${460 * 1024 ** 3}\r\n`; },
+    home: () => "C:\\Users\\u", temp: () => "C:\\Temp" };
+  const root = (dir) => readDisks("C:\\w", { ...deps, env: { SystemDrive: "C:", WAYPOST_PROJECT_DIR: dir } }).find((d) => d.role === "project root");
+  assert.deepEqual([root("C:\\Mac\\Home\\proj").required, root("C:\\Mac\\Home\\proj").error], [true, "unreadable"]);
+  assert.equal(root("Y:\\proj").free, 5 * 1024 ** 3);
+  assert.ok(Number.isNaN(readDisks("C:\\Mac\\Home\\proj", { ...deps, env: { SystemDrive: "C:" } })[0].free));
+  assert.equal(readDisks("Y:\\proj", { ...deps, env: { SystemDrive: "C:" } })[0].free, 5 * 1024 ** 3);
+  assert.deepEqual(asked, ["Y:\\", "Y:\\"]);
+});
+test("readDisks: WAYPOST_PROJECT_DIR names the project root, then CLAUDE_PROJECT_DIR", () => {
+  const deps = { platform: "linux", exists: () => true, stat: (p) => ({ dev: p.startsWith("/net") ? 9 : 1 }), home: () => "/h", temp: () => "/t",
+    statfs: () => ({ bavail: 5, bsize: 1024 ** 3, blocks: 64, type: 0xef53 }), storage: () => ({ kind: "local" }) };
+  const root = (env) => readDisks("/w", { ...deps, env }).find((d) => d.role === "project root")?.path;
+  assert.equal(root({ CLAUDE_PROJECT_DIR: "/net/claude" }), "/net/claude");
+  assert.equal(root({ CLAUDE_PROJECT_DIR: "/net/claude", WAYPOST_PROJECT_DIR: "/net/waypost" }), "/net/waypost");
+  assert.equal(root({}), undefined);
+});
+test("readDisks: the project root is read even on network storage, once per filesystem", () => {
+  const deps = {
+    env: { WAYPOST_PROJECT_DIR: "/net/proj" }, platform: "linux",
+    exists: () => true, stat: (p) => ({ dev: { "/w": 1, "/": 1, "/h": 1, "/t": 1, "/net/proj": 9 }[p] }),
+    statfs: () => ({ bavail: 5, bsize: 1024 ** 3, blocks: 64, type: 0xef53 }),
+    home: () => "/h", temp: () => "/t", storage: (p) => ({ kind: p.startsWith("/net") ? "network" : "local" }),
+  };
+  const r = readDisks("/w", deps);
+  const p = r.find((d) => d.role === "project root");
+  assert.ok(p && !p.error && p.free === 5 * 1024 ** 3);
+});
+test("readDisks: a required project root that cannot be read or is missing is reported as required, never lifted to an ancestor", () => {
+  const base = { platform: "linux", home: () => "/h", temp: () => "/t", storage: () => ({ kind: "local" }) };
+  const dev = { "/w": 1, "/": 1, "/h": 1, "/t": 1 };
+  const hostDown = readDisks("/w", { ...base, env: { WAYPOST_PROJECT_DIR: "/net/proj" }, exists: () => true,
+    stat: (p) => { if (p === "/net/proj") throw Object.assign(new Error("x"), { code: "EHOSTDOWN" }); return { dev: dev[p] }; }, statfs: () => ({ bavail: 5, bsize: 1, blocks: 9 }) });
+  assert.deepEqual(hostDown.filter((d) => d.role === "project root").map((d) => [d.required, d.error]), [[true, "unreadable (EHOSTDOWN)"]]);
+  const missing = readDisks("/w", { ...base, env: { WAYPOST_PROJECT_DIR: "/mnt/nas/proj" }, exists: (p) => p in dev, stat: (p) => ({ dev: dev[p] }), statfs: () => ({ bavail: 5, bsize: 1, blocks: 9 }) });
+  assert.deepEqual(missing.filter((d) => d.role === "project root").map((d) => [d.path, d.required, d.error]), [["/mnt/nas/proj", true, "unreadable (not found)"]]);
+  const noFree = readDisks("/w", { ...base, env: { WAYPOST_PROJECT_DIR: "/net/proj" }, exists: () => true, stat: (p) => ({ dev: p === "/net/proj" ? 9 : 1 }), statfs: (p) => { if (p === "/net/proj") throw new Error("EIO"); return { bavail: 5, bsize: 1, blocks: 9 }; } });
+  assert.deepEqual(noFree.filter((d) => d.role === "project root").map((d) => [d.required, d.error]), [[true, "unreadable"]]);
+});
+test("readDisks: a project root on the working directory's filesystem adds no second reading", () => {
+  const r = readDisks("/w", { env: { WAYPOST_PROJECT_DIR: "/w/sub" }, platform: "linux", exists: () => true, stat: () => ({ dev: 1 }),
+    statfs: () => ({ bavail: 5, bsize: 1024 ** 3, blocks: 64, type: 0xef53 }), home: () => "/w", temp: () => "/w", storage: () => ({ kind: "local" }) });
+  assert.equal(r.length, 1);
+});
+test("readDisks: on win32 two network drives with device number 0 are two filesystems, one drive is read once", () => {
+  const deps = { env: { WAYPOST_PROJECT_DIR: "Y:\\proj", SystemDrive: "C:" }, platform: "win32", exists: () => true,
+    stat: (p) => ({ dev: p.startsWith("C:") ? 7 : 0 }), statfs: (p) => ({ bavail: p.startsWith("Y:") ? 5 : 50, bsize: 1024 ** 3, blocks: 64 }),
+    home: () => "C:\\Users\\u", temp: () => "C:\\Temp", storage: () => ({ kind: "local" }) };
+  const roles = (dir) => readDisks(dir, deps).map((d) => [d.role, d.free / 1024 ** 3]);
+  assert.deepEqual(roles("X:\\other"), [["working directory", 50], ["project root", 5], ["system root", 50]]);
+  assert.deepEqual(roles("y:\\other"), [["working directory", 50], ["system root", 50]]);
+});
+const PROBE = { cores: 8, busy: 0, available: 8 * 1024 ** 3, total: 16 * 1024 ** 3 };
+test("measure: an unreadable project root refuses whatever directory the job is launched from, with no detour allowed", async () => {
+  const GiB = 1024 ** 3;
+  const disks = [{ free: 400 * GiB, total: 460 * GiB }, { role: "project root", path: "Y:\\proj", required: true, error: "unreadable" }];
+  const m = await measure({ dir: "C:\\Users\\frost", env: { WAYPOST_CAPACITY_PROBE: JSON.stringify({ ...PROBE, disks }) } });
+  assert.equal(m.can_start, 0);
+  assert.match(m.reason, /^disk: free space unknown at Y:\\proj \(project root\): unreadable — do not launch from another directory/);
+});
+test("measure: a slot, cpu or memory limit keeps its own reason when the project root is unreadable", async () => {
+  const GiB = 1024 ** 3;
+  const disks = [{ free: 400 * GiB, total: 460 * GiB }, { role: "project root", path: "/p", required: true, error: "unreadable" }];
+  for (const [limit, probe, more] of [["slots", {}, { holders: [{}], max: "1" }], ["cpu", { busy: 8 }, {}], ["memory", { available: 0 }, {}]]) {
+    const m = await measure({ dir: "/w", holders: more.holders, env: { ...(more.max ? { WAYPOST_HEAVY_MAX: more.max } : {}), WAYPOST_CAPACITY_PROBE: JSON.stringify({ ...PROBE, ...probe, disks }) } });
+    assert.equal(m.can_start, 0, limit); assert.match(m.reason, new RegExp(`^${limit}:`));
+  }
+});
+test("measure: a full or unreadable working directory's disk also says not to launch from another directory", async () => {
+  const GiB = 1024 ** 3;
+  const full = await measure({ dir: "/w", env: { WAYPOST_CAPACITY_PROBE: JSON.stringify({ ...PROBE, disks: [{ free: 10 * GiB, total: 460 * GiB }] }) } });
+  assert.equal(full.can_start, 0); assert.match(full.reason, /^disk: 10\.0 GB free at \/w \(working directory\), .* — do not launch from another directory/);
+  const unknown = await measure({ dir: "/w", env: { WAYPOST_CAPACITY_PROBE: JSON.stringify({ ...PROBE, disks: [{ free: null, total: null }] }) } });
+  assert.equal(unknown.can_start, 0); assert.match(unknown.reason, /^disk: free space unknown at \/w — do not launch from another directory/);
+});
+test("measure: a full project disk refuses and says not to launch from another directory", async () => {
+  const GiB = 1024 ** 3;
+  const disks = [{ free: 400 * GiB, total: 460 * GiB }, { role: "project root", path: "Y:\\proj", free: 40 * GiB, total: 494 * GiB }];
+  const m = await measure({ dir: "C:\\Users\\frost", env: { WAYPOST_CAPACITY_PROBE: JSON.stringify({ ...PROBE, disks }) } });
+  assert.equal(m.can_start, 0); assert.match(m.reason, /^disk: 40\.0 GB free at /); assert.match(m.reason, /\(project root\)/); assert.match(m.reason, /do not launch from another directory/);
 });
