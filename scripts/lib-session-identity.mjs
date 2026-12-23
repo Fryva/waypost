@@ -31,7 +31,7 @@ const TERMINAL_ENV = ["CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "CODEX_SESS
 // mistaken for the flag. Where this loses what tells two ids apart (a cut, or
 // letters outside ASCII: `Иван` and `Пётр` are both `_`) a hash of the original
 // ends the id, so that two sessions never become one.
-const sanitiseSessionId = (v, max = 64) => {
+export const sanitiseSessionId = (v, max = 64) => {
   const raw = String(v), id = raw.replace(/[^\w.-]+/g, "_").replace(/^\.+/, "");
   if (!id || (id.length <= max && !/[^\x00-\x7f]/.test(raw))) return id;
   return `${id.slice(0, max - 7)}-${createHash("sha256").update(raw).digest("hex").slice(0, 6)}`;

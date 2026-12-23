@@ -11,7 +11,7 @@ import * as focused from "../scripts/lib-session-identity.mjs";
 import * as sessions from "../scripts/sessions.mjs";
 
 test("session identity preserves facade and caller bindings, arity and read budget",()=>{
-  assert.deepEqual(Object.keys(focused).sort(),["idHost","pinnedSessionId","sessionId","sessionIdFlag"]);for(const name of ["pinnedSessionId","sessionId","sessionIdFlag"]){assert.equal(facade[name],focused[name]);assert.equal(focused[name].name,name);assert.equal(focused[name].length,0);}assert.equal(sessions.sessionId,focused.sessionId);assert.ok(readFileSync(new URL("../scripts/lib-session-identity.mjs",import.meta.url)).length<=5000);
+  assert.deepEqual(Object.keys(focused).sort(),["idHost","pinnedSessionId","sanitiseSessionId","sessionId","sessionIdFlag"]);for(const name of ["pinnedSessionId","sessionId","sessionIdFlag"]){assert.equal(facade[name],focused[name]);assert.equal(focused[name].name,name);assert.equal(focused[name].length,0);}assert.equal(sessions.sessionId,focused.sessionId);assert.ok(readFileSync(new URL("../scripts/lib-session-identity.mjs",import.meta.url)).length<=5000);
 });
 
 test("session identity preserves first explicit flag and terminator boundaries",()=>{

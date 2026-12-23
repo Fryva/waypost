@@ -273,6 +273,44 @@ test("acquire --force overrides a live rival, marks the result forced, and leave
   });
 });
 
+test("sessions whose ids share their first 40 characters keep separate lease files; an id of 40 or fewer keeps its file name", () => {
+  const { proj, vault } = project();
+  withProject(proj, () => {
+    const head = "opencode-" + "x".repeat(31), one = `${head}-one`, two = `${head}-two`;
+    assert.equal(head.length, 40);
+    const take = (sessionId, path, force = false) => acquire(vault, [path], { sessionId, settleMs: 0, force }).results[0];
+    const holders = (path) => readLeases(vault).filter((l) => l.path === path).map((l) => l.session).sort();
+    for (const session of [one, two]) peerFile(vault, { session });
+
+    assert.equal(take(one, "a.ts").ok, true);
+    assert.equal(take(two, "a.ts", true).over, one);
+    assert.deepEqual(holders("a.ts"), [one, two], "the forced lease leaves the other session's record on disk");
+    assert.deepEqual(release(vault, { sessionId: two }), ["a.ts"]);
+    assert.deepEqual(holders("a.ts"), [one]);
+
+    // The names written before long ids got a hash: existing leases stay the same files.
+    for (const id of ["me", head]) {
+      take(id, "b.ts");
+      const names = readdirSync(ldir(vault));
+      assert.ok(names.includes(`b.ts.dcwkfh.${id}.json`), names.join(", "));
+    }
+
+    // A long id's lease from before, under the cut name: another session's force leaves it, its own session
+    // releases it with the new one, and a stale one is taken over.
+    const old = (path, hash, session) => writeFileSync(join(ldir(vault), `${path}.${hash}.${head}.json`),
+      JSON.stringify({ path, base: "project", session, host: "otherbox", acquired_at: new Date().toISOString() }));
+    old("c.ts", "dcxc5q", one);
+    take(two, "c.ts", true);
+    assert.deepEqual(holders("c.ts"), [one, two]);
+    take(one, "c.ts", true);
+    release(vault, { sessionId: one });
+    assert.deepEqual(holders("c.ts"), [two]);
+    old("d.ts", "dcy3vz", `${head}-gone`);
+    take(two, "d.ts");
+    assert.deepEqual(holders("d.ts"), [two], "a stale one is taken over, its file with it");
+  });
+});
+
 test("`waypost lease --force` reports the override in its own words (P3-8)", () => {
   const { proj, vault } = project();
   withProject(proj, () => {

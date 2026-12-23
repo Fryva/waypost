@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-23T05:22:57.089Z
+generated_at: 2026-12-23T05:24:07.753Z
 
 ---
 
@@ -37,6 +37,7 @@ Regenerate via `waypost codemap`; edit refs via `waypost codemap set`.
 | WP-15 | Coordination stops writing and reading the old place; prune sweeps what is left | `scripts/presence.mjs`, `scripts/presence-liveness.mjs`, `scripts/presence-storage.mjs`, `scripts/sessions.mjs`, `tests/presence.test.mjs`, `tests/presence-liveness.test.mjs`, `tests/presence-storage.test.mjs`, `tests/commits.test.mjs` |
 | WP-15 | setup and bind refuse where git refuses the directory, so a worktree keeps inheriting the main binding | `bin/cli/bind.mjs`, `scripts/no-vault.mjs`, `tests/no-vault.test.mjs` |
 | WP-15 | The test suite never writes into the repository's own coordination directory | `tests/harness.test.mjs`, `tests/launcher.test.mjs`, `tests/run-budget.test.mjs`, `tests/env.mjs` |
+| WP-15 | Two sessions whose ids share the first 40 characters keep separate lease files | `scripts/presence.mjs`, `scripts/lib-session-identity.mjs`, `tests/presence.test.mjs`, `tests/lib-session-identity.test.mjs` |
 | WP-15 | waypost ask and inbox: a message to a session by id, a notice at every working command, and refusals that print the line | `bin/cli/inbox.mjs`, `scripts/peer-inbox.mjs`, `scripts/presence-places.mjs`, `bin/waypost.mjs`, `scripts/commit.mjs`, `scripts/presence.mjs`, `scripts/sessions.mjs`, `tests/inbox.test.mjs`, `scripts/brief.mjs`, `bin/cli/help.mjs`, `docs/cli-reference.md`, `skills/waypost-commit/SKILL.md`, `tests/who.test.mjs` |
 | WP-15 | waypost commit records only the paths it was given and never completes another session's merge | `scripts/commit.mjs`, `tests/commits.test.mjs` |
 | WP-15 | waypost commit refuses paths given without the double-dash separator, so a shell that drops it cannot commit the whole shared index | `scripts/commit.mjs`, `tests/commits.test.mjs` |

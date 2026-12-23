@@ -51,6 +51,7 @@ import { hostname, platform, release as osRelease, userInfo } from "node:os";
 import { fileURLToPath } from "node:url";
 import { readConfig, projectRoot, ignoreEpipe, writeFileAtomic, sessionId, gitDirs } from "./lib.mjs";
 import { noVault } from "./no-vault.mjs";
+import { sanitiseSessionId } from "./lib-session-identity.mjs";
 
 export const BEAT_INTERVAL_MS = 30_000;
 
@@ -165,8 +166,10 @@ export function clearPresence(vault, sessionId) {
 // OTHER side's record. One file per (path, session) makes that structurally
 // impossible — a race can now only produce two distinct files, which the
 // settle → re-read → tie-break protocol below is exactly built to resolve.
+// An id past 40 characters ends in a hash of the whole id; a shorter one is
+// spelled in full, as before.
 const leaseName = (key, sid) =>
-  `${key.path.replace(/[^\w.-]+/g, "_").slice(0, 80)}.${hash(key.base === "vault" ? key.path : `${key.base}:${key.path}`)}.${String(sid).replace(/[^\w.-]+/g, "_").slice(0, 40)}.json`;
+  `${key.path.replace(/[^\w.-]+/g, "_").slice(0, 80)}.${hash(key.base === "vault" ? key.path : `${key.base}:${key.path}`)}.${sanitiseSessionId(sid, 40)}.json`;
 
 function hash(s) {
   let h = 5381;
