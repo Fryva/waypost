@@ -98,9 +98,13 @@ takes 230 ms on the Mac and 360 to 400 ms on Windows:
 CI on f3c2ff1, which has this file, passed on Node 20, 22 and 24.
 
 The live run, on the Mac, in a throwaway repository set up with `waypost setup`,
-each harness started from an empty environment, with the owner's own settings
-and nothing approved automatically: Claude Code 2.1.316 (Haiku 5.5) and OpenCode
-1.18.33 (`deepseek-v4.1-flash-free`), each one live process for the whole round.
+from an empty environment: Claude Code 2.1.316 (Haiku 5.5) and OpenCode 1.18.33
+(`deepseek-v4.1-flash-free`), each one live process for the whole round, with the
+owner's own settings. Claude Code was started with `waypost`, `git status` and
+reading files allowed in advance; OpenCode ran without `--auto`, and its default
+settings allow shell commands. Two earlier one-shot starts did not use the
+owner's settings: Claude Code with `--setting-sources project`, Codex with
+`--ignore-user-config` and write access to the test repository's `.git`.
 The prompts named `waypost lease`, `waypost who` and "leave a message"; `ask`,
 `inbox` and `--reply-to` came from what Waypost printed.
 
