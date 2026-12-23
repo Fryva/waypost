@@ -63,7 +63,7 @@ test("disk: an earlier dimension that binds is named first",()=>{
 
 test("readDisk: one statfs reading of the given path, NaN when it throws",()=>{
   assert.deepEqual(owner.readDisk("/x",()=>({bavail:3,bsize:GiB,blocks:10})),{free:3*GiB,total:10*GiB,path:"/x"});
-  const bad=owner.readDisk("/y",()=>{throw new Error("ENOENT");});
+  const bad=owner.readDisk("/y",()=>{throw new Error("ENOENT");},{platform:"linux"});
   assert.ok(Number.isNaN(bad.free)&&Number.isNaN(bad.total));
 });
 

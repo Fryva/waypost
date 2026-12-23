@@ -64,8 +64,9 @@ this is not scoped to the current project.
    deleter; on another filesystem (`/`, home, a cache directory) it refuses at
    once. Either way, if it still refuses, report it: freeing more is the
    owner's call (`waypost clean`, or `waypost size --global` off the
-   repository's disk). `--beside-agents` is the owner's call, not
-   an agent's. Either:
+   repository's disk). Launching from another directory to dodge a disk
+   refusal is running outside waypost: report it. `--beside-agents` is the
+   owner's call, not an agent's. Either:
    - report the reason to whoever is waiting on it and stop, or
    - retry later, or
    - pass `--wait <Ns|Nm>` to wait for a slot instead of failing at once (it

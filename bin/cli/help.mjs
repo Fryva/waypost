@@ -183,8 +183,9 @@ PROCEDURES
                            work from anywhere [--json]
   capacity [--json]        the machine's real free resources right now: cores,
                            load, available memory, free disk on every
-                           filesystem a job writes to (working dir, /, home,
-                           temp, cargo/gradle dirs; a 30 GB system reserve +
+                           filesystem a job writes to (working dir, the project
+                           root when known, /, home, temp, cargo/gradle
+                           dirs; a 30 GB system reserve +
                            20 GB per job, capped at 15 %/20 % of each; the
                            tightest binds) and how many more heavy jobs it can take
                            (never cached) [--json for detail]

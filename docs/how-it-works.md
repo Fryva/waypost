@@ -74,6 +74,8 @@ Classification and rechecks stay in `scripts/cleanup.mjs`; removal remains in th
 CLI. All cleanup computation modules share the same no-removal ADR guards.
 `scripts/capacity-memory.mjs` owns OS-specific memory measurement and pressure
 fallbacks, using the shared default probe wrappers.
+`scripts/capacity-disk.mjs` owns free-space readings, the choice of filesystems a
+heavy job writes to and the Windows fallback for network drives.
 `scripts/capacity-probes.mjs` owns the default OS/file/command/timer wrappers;
 `scripts/capacity-boot.mjs` owns boot identifiers, authority and comparisons.
 `scripts/capacity-admission.mjs` owns pure heavy-work admission arithmetic and

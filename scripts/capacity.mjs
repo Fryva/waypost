@@ -17,10 +17,8 @@
 // pruning a stale one) lives in bin/waypost (WP-18 Decision 2), so two
 // readers racing here can never delete or clobber each other's record.
 
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync, statfsSync } from "node:fs";
-import { dirname, join, parse, resolve } from "node:path";
-import { homedir, tmpdir } from "node:os";
-import { mountTypeOf, storageOf } from "./presence-storage.mjs";
+import { readFileSync, readdirSync, realpathSync, statfsSync } from "node:fs";
+import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { processTable, processGone } from "./presence.mjs";
 import { treesOverlap } from "./lib.mjs";
@@ -291,60 +289,8 @@ export function blockingHolder(holders, { self = null, root, platform = process.
 import { canStart } from "./capacity-admission.mjs";
 export { CORES_PER_SLOT, JOB_CORE_DIVISOR, JOB_MEMORY_CAP, JOB_MEMORY_DIVISOR, JOB_DISK_CAP, JOB_DISK_DIVISOR, SYSTEM_DISK_CAP, SYSTEM_DISK_FRACTION, diskShare, systemReserve, canStart } from "./capacity-admission.mjs";
 
-// Free space on the filesystem holding `path` (the disk-space ADR): one
-// statfs reading, never cached. An unreadable filesystem reads as NaN — the
-// "cannot start" answer, never a silent pass.
-export function readDisk(path = process.cwd(), statfs = statfsSync) {
-  try {
-    const s = statfs(path);
-    return { free: Number(s.bavail) * Number(s.bsize), total: Number(s.blocks) * Number(s.bsize), path };
-  } catch { return { free: NaN, total: NaN, path }; }
-}
-
-// Every filesystem a heavy job usually writes to (the disk-space ADR,
-// amended 2026-11-15): the working directory first — always read, an
-// unreadable one is "cannot start" — then the system root, home, the temp
-// directory and the build-cache variables. An additional path is read at its
-// nearest existing ancestor, once per filesystem (st_dev), and skipped with
-// an `error` when it cannot be read, is not local storage, or is RAM-backed
-// (tmpfs/ramfs, Linux only): it never refuses a job by being unreadable.
-const RAM_FS = new Set([0x01021994, 0x858458f6]);
-export function readDisks(dir = process.cwd(), {
-  env = process.env, statfs = statfsSync, stat = statSync, exists = existsSync,
-  home = homedir, temp = tmpdir, storage = storageOf, mountType = mountTypeOf, platform = process.platform,
-} = {}) {
-  const primary = { role: "working directory", ...readDisk(dir, statfs) };
-  const seen = new Set();
-  try { seen.add(stat(dir).dev); } catch {}
-  const out = [primary];
-  const root = platform === "win32" ? (env.SystemDrive || "C:") + "\\" : "/";
-  const extra = [["system root", root], ["home", () => home()], ["temporary directory", () => temp()],
-    ...["CARGO_TARGET_DIR", "CARGO_HOME", "RUSTUP_HOME", "GRADLE_USER_HOME"].map((k) => [k, env[k] || null])];
-  for (const [role, raw] of extra) {
-    let path = null;
-    try {
-      path = typeof raw === "function" ? raw() : raw;
-      if (!path) continue;
-      path = resolve(dir, path);
-      while (!exists(path) && path !== parse(path).root) path = dirname(path);
-      // Storage before stat, so a network mount is skipped unread. On macOS
-      // /Volumes is "network" for coordination; for the disk, an external
-      // apfs/hfs/exfat volume is local, so the mount type decides there.
-      const st = storage(path);
-      const kind = st.provider === "mounted volume" && !/^(nfs|smbfs|cifs|afpfs|webdav|fuse|sshfs|9p|virtiofs)/i.test(mountType(path) || "nfs") ? "local" : st.kind;
-      if (kind !== "local") { out.push({ role, path, error: `not local storage (${kind})` }); continue; }
-      const dev = stat(path).dev;
-      if (seen.has(dev)) continue;
-      seen.add(dev);
-      const s = statfs(path);
-      if (platform === "linux" && RAM_FS.has(Number(s.type))) { out.push({ role, path, error: "RAM-backed (tmpfs)" }); continue; }
-      const d = { role, path, free: Number(s.bavail) * Number(s.bsize), total: Number(s.blocks) * Number(s.bsize) };
-      if (!(Number.isFinite(d.free) && d.total > 0)) { out.push({ role, path, error: "unreadable" }); continue; }
-      out.push(d);
-    } catch (e) { out.push({ role, path, error: `unreadable (${e.code || e.message})` }); }
-  }
-  return out;
-}
+import { readDisks } from "./capacity-disk.mjs";
+export { readDisk, readDisks } from "./capacity-disk.mjs";
 
 // Malformed or partial JSON is ignored, falling back to the real probes, so a
 // typo in the env never silently mis-measures a real machine.
@@ -355,6 +301,20 @@ function parseCapacityProbe(raw) {
     if (v && typeof v === "object" && nums.every((k) => typeof v[k] === "number")) return v;
   } catch { /* falls through to the real probes */ }
   return null;
+}
+
+// The refusal text. A required disk that cannot be read, or a full disk under
+// the project root or the working directory, says not to launch from another
+// directory; a slot, cpu or memory limit keeps its own reason (`run` prints
+// who holds the slot from it).
+const NO_DETOUR = "do not launch from another directory to get around it; report it to the owner";
+function diskReason(started, unreadable, memoryResult) {
+  const r = started.reason;
+  if (unreadable && (!r || r.startsWith("disk:"))) return `disk: free space unknown at ${unreadable.path} (${unreadable.role}): ${unreadable.error} — ${NO_DETOUR}`;
+  if (r === "disk: free space unknown") return `${r} at ${started.disk_tight?.path ?? "the working directory"} — ${NO_DETOUR}`;
+  if (r?.startsWith("disk:") && ["project root", "working directory"].includes(started.disk_tight?.role)) return `${r} — ${NO_DETOUR}`;
+  if (r?.startsWith("memory:") && /pressure critical$/.test(memoryResult.probe)) return `${r} (memory pressure critical)`;
+  return r;
 }
 
 // ─── measure ─────────────────────────────────────────────────────────────
@@ -408,6 +368,7 @@ export async function measure({
   const diskOff = env.WAYPOST_DISK_CHECK === "off";
   if (diskOff) diskResult = null;
   const holderCount = Array.isArray(holders) ? holders.length : 0;
+  const unreadable = Array.isArray(diskResult) ? diskResult.find((d) => d.required && d.error) : null;
   const started = canStart({
     cores: coresResult.cores,
     busy: busyResult.busy,
@@ -432,11 +393,9 @@ export async function measure({
     probes: { cores: coresResult.probe, busy: busyResult.probe, memory: memoryResult.probe },
     holders: holderCount,
     slots: started.slots,
-    can_start: started.can_start,
+    can_start: unreadable ? 0 : started.can_start,
     // Critical pressure zeroes memory whatever the pages say; name it, or the
     // reason reads "0.0 GB available" with nothing to explain it.
-    reason: started.reason?.startsWith("memory:") && /pressure critical$/.test(memoryResult.probe)
-      ? `${started.reason} (memory pressure critical)`
-      : started.reason,
+    reason: diskReason(started, unreadable, memoryResult),
   };
 }

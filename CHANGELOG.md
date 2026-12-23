@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Launching from another directory no longer hides a full or unreadable project disk from heavy-work admission, when the project root is known (`WAYPOST_PROJECT_DIR`, `CLAUDE_PROJECT_DIR` or `--project <dir>`): `waypost capacity` and `run --heavy` read that disk too, network and shared drives included, and refuse when it cannot be read. On Windows a mapped drive whose `statfs` fails is read through `System.IO.DriveInfo`, so a project on `Y:` is no longer refused with "free space unknown"; a `\\server\share` path, or one behind a link to a share, still is: open the project by its drive letter. Such a refusal names the path and says not to launch from elsewhere. With none of the three set, a launch from another directory is still not measured against the project's disk.
+
 - `waypost lease` reads flags in any position. `waypost lease --force <path>` ran `lease list` and exited 0, so the caller took the path for leased; `waypost lease a.ts --id foo` also leased a file named `foo`, and `waypost lease release --id foo` looked for that file and released nothing. `--id` without a session id is refused, so an empty variable cannot release the caller's own leases. A path after a bare `--` is now literal here too, as `waypost help` says; `waypost lease --json` with no path still lists (WP-15).
 
 - Two sessions whose ids share their first 40 characters no longer write one lease file for one path, where `waypost lease --force` replaced the other session's record. The file name of a longer id now ends in a hash of the whole id; an id of 40 characters or fewer keeps the name it had, and a lease written under the old name is still read, released and taken over (WP-15).
