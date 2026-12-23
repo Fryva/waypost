@@ -42,7 +42,7 @@ Each step is a commit with its tests.
 
 - [x] 1. `doctor` reads story scopes.
 - [x] 2. `waypost story scope add`: a preview, then `--write`.
-- [ ] 3. `doctor` reads zones from the files on disk.
+- [x] 3. `doctor` reads zones from the files on disk.
 - [ ] 4. `doctor` holds zones against the tracked files.
 - [ ] 5. The previous release's `doctor` on a fixture vault, in CI and in the
       release workflow; a critic and a reviewer pass.
@@ -80,10 +80,14 @@ warning quotes git's reason for the rest.
    frontmatter, a `scope` it cannot read, a file changed meanwhile; 2 for
    usage, with `--touches a b` naming `b`. A write reconciles, since a link
    in `why` is a graph edge.
-3. **Zones on disk.** `checkZones(vault, vaultFiles, artifacts)`:
-   candidates by `isAdrPath` from the walk `doctor` already does, behind a
-   test for `protect:`. An `allow` resolves among the walked names, never
-   by `existsSync`: a disk that ignores case says yes to `wp-1`.
+3. **Zones on disk.** `checkZones(vault, files)`, `files` from the walk
+   `doctor` already does: candidates by `isAdrPath`, behind a test for
+   `protect:`. An `allow` resolves among the walked names, never by
+   `existsSync`: a disk that ignores case says yes to `wp-1`. An epic is
+   there when any file lies under its folder, as the rule has it, with or
+   without `epic.md`. A `superseded` ADR is checked for one thing only,
+   whether it can be read: when it cannot, the rule does not see its
+   status either.
 4. **Zones and tracked files.** One `git ls-files --stage -z` serves every
    check: an entry that covers nothing, one inside a submodule, an `allow`
    over the audit's own zone, zones that cannot apply, a folded collision
@@ -135,7 +139,7 @@ Each names items of the ADR's Acceptance, which stays the contract.
 - [ ] On a vault without `protect` and `scope`, `doctor` gives the previous
       release's findings and starts no git process of its own for zones; its
       existing collision findings are unchanged.
-- [ ] An `allow` naming a story in either shape outside
+- [x] An `allow` naming a story in either shape outside
       `stories/<stem>.md` is reported.
 - [x] `story scope add` writes nothing when the frontmatter is broken, the
       `scope` cannot be read or the file changed since it was read.

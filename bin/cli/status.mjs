@@ -92,7 +92,7 @@ function repairFor(f) {
     gitignore: "waypost doctor --fix", "vault-git": "waypost doctor --fix", "merge-driver": "waypost doctor --fix",
     "line-endings": "waypost doctor --fix", config: "waypost setup",
     "claude-bridge": "waypost doctor --fix", "claude-import-missing": "waypost doctor --fix", "instructions-size": "waypost doctor",
-    "story-deps": "waypost ready --all", "adr-number": "waypost doctor", "adr-guard": "waypost doctor", "story-scope": "waypost doctor",
+    "story-deps": "waypost ready --all", "adr-number": "waypost doctor", "adr-guard": "waypost doctor", "adr-zone": "waypost doctor", "story-scope": "waypost doctor",
     "agent-skills": "waypost skills install", launcher: "waypost launcher --write",
   };
   return map[f.check] || null;

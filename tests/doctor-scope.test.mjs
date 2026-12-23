@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ambientEnv } from "./env.mjs";
-import { checkStoryScopes } from "../scripts/doctor-scope.mjs";
+import { checkStoryScopes, checkZones } from "../scripts/doctor-scope.mjs";
+import { walkVaultFiles } from "../scripts/doctor-artifacts.mjs";
 
 const WAYPOST = fileURLToPath(new URL("../bin/waypost.mjs", import.meta.url));
 
@@ -60,7 +61,7 @@ test("what an artifact's name or scope holds is printed escaped, in every field"
   assert.ok(found.message.startsWith(`${found.file}: `), "the report would print the name a second time");
 });
 
-test("doctor reports a story's scope, and next names its command", (t) => {
+test("doctor reports zones and scopes, and next names the command", (t) => {
   const project = vault(t, {});
   const run = (...args) => spawnSync(process.execPath, [WAYPOST, ...args], { cwd: project, encoding: "utf8", timeout: 60000,
     env: { ...ambientEnv(), WAYPOST_PROJECT_DIR: project, WAYPOST_NO_BEAT: "1" } });
@@ -69,7 +70,90 @@ test("doctor reports a story's scope, and next names its command", (t) => {
   const at = join(project, "docs", "epics", "WP-1", "stories", "story-a.md");
   mkdirSync(dirname(at), { recursive: true });
   writeFileSync(at, story("scope:\n  touches: [src/a]"));
-  const found = JSON.parse(run("doctor", "--vault", "--json").stdout).filter((f) => f.check === "story-scope");
-  assert.deepEqual(found.map((f) => [f.level, f.file]), [["issue", "epics/WP-1/stories/story-a.md"]]);
-  assert.match(run("next").stdout, /block form[^]*waypost doctor/);
+  writeFileSync(join(project, "docs", "adr", "a.md"), adr([zone({ allow: ["WP-9"] })]));
+  const found = JSON.parse(run("doctor", "--vault", "--json").stdout).filter((f) => ["story-scope", "adr-zone"].includes(f.check));
+  assert.deepEqual(found.map((f) => [f.level, f.file]), [["issue", "adr/a.md"], ["issue", "epics/WP-1/stories/story-a.md"]]);
+  // Neighbours with one command are printed as a group, so a check without its
+  // command would leave the group.
+  assert.match(run("next").stdout, /names no epic and no story.*\n.*block form.*\n    For these 2:\n    waypost doctor\n/);
+});
+
+const adr = (protect, { status = "accepted", type = "adr" } = {}) =>
+  `---\ntype: ${type}\ntitle: "A decision"\nstatus: ${status}\nprotect: ${typeof protect === "string" ? protect : JSON.stringify(protect)}\n---\n# A decision\n`;
+const zone = (more) => ({ paths: ["src/auth"], allow: [], why: "settled here", ...more });
+const zones = (t, files) => { const dir = vault(t, files); return checkZones(dir, walkVaultFiles(dir)); };
+const brief = (found) => found.map((f) => [f.level, f.message]);
+
+test("a readable zone says nothing, and a file that is no candidate is none", (t) => {
+  assert.deepEqual(zones(t, {
+    "adr/a.md": adr([zone({ allow: ["WP-1", "WP-1/story-a"] }), zone()]),
+    "adr/b.md": adr([]),
+    "adr/c.md": `---\ntype: adr\nstatus: accepted\n---\n\`\`\`\nprotect: [{"paths": []}]\n\`\`\`\n`,
+    "adr/deep/d.md": adr("broken"),
+    "specs/e.md": adr("broken"),
+    "epics/WP-1/epic.md": "---\ntype: epic\n---\n",
+    "epics/WP-1/stories/story-a.md": story("spec: null"),
+  }), []);
+});
+
+test("an ADR whose protect cannot be read is an issue at any status", (t) => {
+  for (const [body, error] of [
+    [adr("\n  - paths: [src/auth]"), /protect is not a JSON list on one line/],
+    [adr(""), /protect is not a JSON list on one line/],
+    [adr("nonsense", { status: "proposed" }), /not a JSON list/],
+    [adr("nonsense", { status: "superseded" }), /not a JSON list/],
+    [adr([zone({ paths: ["src/auth/"] })]), /"src\/auth\/" in paths: an empty segment/],
+    [adr([zone({ paths: ["src/*"] })]), /a glob character/],
+    [adr([zone()], { type: "spec" }), /type is not adr/],
+    [adr([zone()]).replace("status:", "type: adr\nstatus:"), /the key type twice/],
+    [adr([zone()]) + "x".repeat(1024 * 1024), /larger than 1 MiB/],
+    [adr([zone()]).replaceAll("\n", "\r\n").replace("type: adr", "type: spec"), /type is not adr/],
+  ]) {
+    const found = zones(t, { "adr/a.md": body });
+    assert.equal(found.length, 1);
+    assert.deepEqual([found[0].level, found[0].check, found[0].file], ["issue", "adr-zone", "adr/a.md"]);
+    assert.match(found[0].message, error);
+    assert.match(found[0].message, /a zone over every path/);
+  }
+});
+
+test("a zone without a good why is an issue, accepted or not", (t) => {
+  for (const status of ["accepted", "proposed", "Accepted  # agreed"]) {
+    assert.deepEqual(brief(zones(t, { "adr/a.md": adr([zone(), zone({ why: undefined }), zone({ why: "a\u202eb" })], { status }) })), [
+      ["issue", "adr/a.md: protect, zone 2: no why."],
+      ["issue", "adr/a.md: protect, zone 3: \\u{202e} in why, which a screen may hide or act on."],
+    ]);
+  }
+  assert.deepEqual(zones(t, { "adr/a.md": adr([zone({ why: "", allow: ["WP-9"] })], { status: "superseded" }) }), []);
+});
+
+test("an allow that lets nobody in is an issue once the ADR is accepted, a note before", (t) => {
+  const files = {
+    "epics/WP-1/epic.md": "---\ntype: epic\n---\n",
+    "epics/WP-1/stories/story-a.md": story("spec: null"),
+    "epics/WP-1/stories/story-f/README.md": story("spec: null"),
+    "epics/WP-1/story-s.md": story("spec: null"),
+    "epics/WP-2/stories/story-b.md": story("spec: null"),
+  };
+  const NONE = /names no epic and no story of its vault/;
+  for (const [entry, problem] of [
+    ["WP-1", null], ["WP-2", null], ["WP-1/story-a", null], ["WP-2/story-b", null],
+    ["WP-9", NONE], ["WP", NONE], ["", NONE], ["WP-1/", NONE], ["WP-1/story-b", NONE], ["WP-1/story-a/x", NONE], ["WP-1/story-s/x", NONE], ["WP-1/story-a.md", NONE], ["WP-1/epic", NONE],
+    ["wp-1", NONE], ["wp-1/story-a", NONE], ["WP-1/Story-A", NONE],
+    ["WP-1/story-f", /filed as epics\/WP-1\/stories\/story-f\/README\.md, and the scope rule knows a story only at/],
+    ["WP-1/story-s", /filed as epics\/WP-1\/story-s\.md/],
+    ["ВП-1", /"\\u\{412\}\\u\{41f\}-1" in allow names no epic/],
+  ]) {
+    for (const [status, level] of [["accepted", "issue"], ["proposed", "info"]]) {
+      const found = zones(t, { ...files, "adr/a.md": adr([zone({ allow: [entry] })], { status }) });
+      assert.deepEqual(found.map((f) => f.level), problem ? [level] : [], entry);
+      if (problem) assert.match(found[0].message, problem);
+    }
+  }
+});
+
+test("an ADR's own vault is the folder above its adr/", (t) => {
+  const inner = { "old/adr/a.md": adr([zone({ allow: ["WP-1"] })]), "epics/WP-1/epic.md": "---\ntype: epic\n---\n" };
+  assert.match(zones(t, inner)[0].message, /^old\/adr\/a\.md: protect, zone 1: "WP-1" in allow names no epic/);
+  assert.deepEqual(zones(t, { ...inner, "old/epics/WP-1/epic.md": "---\ntype: epic\n---\n" }), []);
 });

@@ -12,7 +12,7 @@ const OWN_PATHS = [".github/workflows", ".github/waypost", ".github/dependabot.y
 // `<vault>/adr/<name>.md`, the vault possibly the repository root.
 export const isAdrPath = (path) => /(?:^|\/)adr\/[^/]+\.md$/.test(path);
 // "" or a path that ends with a slash.
-const vaultOf = (adrPath) => adrPath.slice(0, adrPath.lastIndexOf("adr/"));
+export const vaultOf = (adrPath) => adrPath.slice(0, adrPath.lastIndexOf("adr/"));
 export const viewsOf = (adrPath) => VIEWS.map((view) => vaultOf(adrPath) + view);
 
 export const isInForce = (reading) => Boolean(reading?.error || reading?.active);
