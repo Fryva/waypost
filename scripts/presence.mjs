@@ -49,7 +49,7 @@ import {
 import { basename, join, dirname } from "node:path";
 import { hostname, platform, release as osRelease, userInfo } from "node:os";
 import { fileURLToPath } from "node:url";
-import { readConfig, projectRoot, ignoreEpipe, writeFileAtomic, sessionId, gitDirs } from "./lib.mjs";
+import { readConfig, projectRoot, ignoreEpipe, writeFileAtomic, sessionId, sessionIdFlag, gitDirs } from "./lib.mjs";
 import { noVault } from "./no-vault.mjs";
 import { sanitiseSessionId } from "./lib-session-identity.mjs";
 
@@ -332,8 +332,16 @@ function main() {
     process.exit(1);
   }
   const vault = cfg.vault_path;
-  const json = rest.includes("--json");
-  const paths = rest.filter((a) => !a.startsWith("--"));
+  // Flags stand before a bare `--`; whatever follows it is a path. The value
+  // of --id is the session, not one more path.
+  const stop = rest.indexOf("--");
+  const head = stop === -1 ? rest : rest.slice(0, stop);
+  if (head.some((a) => /^--id(=|$)/.test(a)) && !sessionIdFlag(head)) {
+    process.stderr.write("waypost lease: --id takes a session id: --id <session>\n");
+    process.exit(1);
+  }
+  const json = head.includes("--json");
+  const paths = head.filter((a, i) => !a.startsWith("--") && head[i - 1] !== "--id").concat(rest.slice(head.length + 1));
   // bin/waypost sets WAYPOST_SESSION_ID before spawning this script (G-1); the
   // fallback (derive it here, from OUR OWN parent pid) only matters when
   // presence.mjs is invoked directly, not through bin/waypost — it used to cost
@@ -351,7 +359,7 @@ function main() {
     case "lease": case "acquire": {
       if (!paths.length) { process.stderr.write("waypost lease: usage: waypost lease <path…>\n"); process.exit(1); }
       beat(vault, sid, { harness: process.env.WAYPOST_HARNESS || null });
-      const out = acquire(vault, paths, { sessionId: sid, force: rest.includes("--force") });
+      const out = acquire(vault, paths, { sessionId: sid, force: head.includes("--force") });
       if (json) { process.stdout.write(JSON.stringify(out, null, 2) + "\n"); return; }
       for (const r of out.results) {
         if (r.ok) {

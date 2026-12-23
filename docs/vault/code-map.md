@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-23T05:24:07.753Z
+generated_at: 2026-12-23T06:02:02.473Z
 
 ---
 
@@ -41,6 +41,7 @@ Regenerate via `waypost codemap`; edit refs via `waypost codemap set`.
 | WP-15 | waypost ask and inbox: a message to a session by id, a notice at every working command, and refusals that print the line | `bin/cli/inbox.mjs`, `scripts/peer-inbox.mjs`, `scripts/presence-places.mjs`, `bin/waypost.mjs`, `scripts/commit.mjs`, `scripts/presence.mjs`, `scripts/sessions.mjs`, `tests/inbox.test.mjs`, `scripts/brief.mjs`, `bin/cli/help.mjs`, `docs/cli-reference.md`, `skills/waypost-commit/SKILL.md`, `tests/who.test.mjs` |
 | WP-15 | waypost commit records only the paths it was given and never completes another session's merge | `scripts/commit.mjs`, `tests/commits.test.mjs` |
 | WP-15 | waypost commit refuses paths given without the double-dash separator, so a shell that drops it cannot commit the whole shared index | `scripts/commit.mjs`, `tests/commits.test.mjs` |
+| WP-15 | waypost lease reads flags in any position: a path after a flag is leased, and the value of --id is not a path | `bin/waypost.mjs`, `scripts/presence.mjs`, `tests/presence.test.mjs` |
 | WP-15 | waypost who names who holds a path and in which tree, and refusals point to it | `scripts/presence-places.mjs`, `bin/cli/who.mjs`, `bin/waypost.mjs`, `scripts/lib.mjs`, `scripts/presence.mjs`, `scripts/commit.mjs`, `scripts/brief.mjs`, `tests/who.test.mjs`, `bin/cli/help.mjs`, `docs/cli-reference.md`, `skills/waypost-commit/SKILL.md`, `tests/harness.test.mjs` |
 | WP-15 | when git refuses a worktree over its owner, waypost says so instead of advising bind | `scripts/no-vault.mjs`, `tests/no-vault.test.mjs` |
 | WP-16 | Evidence names a test by an anchor that doctor can check, not by a line number | `scripts/doctor-integrity.mjs`, `scripts/doctor.mjs`, `scripts/doctor-lifecycle.mjs`, `templates/`, `prompts/story.md`, `skills/waypost-story/SKILL.md`, `agents/reviewer.md`, `tests/doctor-integrity.test.mjs`, `tests/doctor-lifecycle.test.mjs` |

@@ -1,25 +1,22 @@
 #!/usr/bin/env node
 import { accountStateDir, expandHome, isLinkedWorktree, legacyDirsToMove, legacyStateDirs, machineStateDir, pinnedSessionId, sessionIdFlag, worktreeTag } from "../scripts/lib.mjs";
-import { SCRIPT_URL, asksHelp, fail, flag, importFailure, opt, positionals, printInfo, readConfig, run, withRegistryHome } from "./cli/core.mjs";
+import { SCRIPT_URL, asksHelp, fail, flag, importFailure, opt, positionals, printInfo, readConfig, run, splitAtTerminator, withRegistryHome } from "./cli/core.mjs";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 
 // ─── lease ─────────────────────────────────────────────────────────────
 //
-// AGENTS.md and this file's own help() document `waypost lease <path…>` — a path
-// as the first token, not a subcommand. presence.mjs's own CLI takes
-// `lease|acquire|release|list|watch|storage` as its first token, so a path
-// forwarded unchanged reads as an unknown subcommand. Insert the implied
-// "lease" subcommand unless the caller already named a real one, or gave only
-// flags (`waypost lease --json`, read as "list mine, as json" — there is no path
-// to lease, so there is nothing to insert "lease" in front of).
+// `waypost lease <path…>` is the documented form, but presence.mjs's own CLI
+// takes a subcommand first. The first word that is neither a flag nor the value
+// of --id decides: a subcommand moves to the front, a path gets the implied
+// "lease"; with no path at all (`waypost lease --json`) it is "list".
 const LEASE_SUBCOMMANDS = new Set(["lease", "acquire", "release", "list", "watch", "storage"]);
 function leaseArgs(rest) {
-  if (!rest.length) return ["list"];
-  if (LEASE_SUBCOMMANDS.has(rest[0])) return rest;
-  if (rest[0].startsWith("--")) return ["list", ...rest];
-  return ["lease", ...rest];
+  const { head, tail } = splitAtTerminator(rest);
+  const at = head.findIndex((a, i) => !a.startsWith("--") && head[i - 1] !== "--id");
+  if (LEASE_SUBCOMMANDS.has(head[at])) return [head[at], ...rest.filter((_, i) => i !== at)];
+  return [at === -1 && !tail.length ? "list" : "lease", ...rest];
 }
 
 // Working commands beat presence automatically; lookups do not. Best-effort,
