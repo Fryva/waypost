@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-23T05:24:07.917Z
+generated_at: 2026-12-23T06:02:02.638Z
 
 ---
 
@@ -88,6 +88,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-15/stories/story-waypost-ask-and-inbox-a-message-to-a-session-by-id-a-notice-at-every-working-command-and-refusals-that-print-the-line.md | waypost ask and inbox: a message to a session by id, a notice at every working command, and refusals that print the line | story | in-progress |
 | epics/WP-15/stories/story-waypost-commit-records-only-the-paths-it-was-given-and-never-completes-another-sessions-merge.md | waypost commit records only the paths it was given and never completes another session's merge | story | done |
 | epics/WP-15/stories/story-waypost-commit-refuses-paths-given-without-the-double-dash-separator-so-a-shell-that-drops-it-cannot-commit-the-whole-shared-index.md | waypost commit refuses paths given without the double-dash separator, so a shell that drops it cannot commit the whole shared index | story | in-progress |
+| epics/WP-15/stories/story-waypost-lease-reads-flags-in-any-position-a-path-after-a-flag-is-leased-and-the-value-of-id-is-not-a-path.md | waypost lease reads flags in any position: a path after a flag is leased, and the value of --id is not a path | story | done |
 | epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it.md | waypost who names who holds a path and in which tree, and refusals point to it | story | done |
 | epics/WP-15/stories/story-when-git-refuses-a-worktree-over-its-owner-waypost-says-so-instead-of-advising-bind.md | when git refuses a worktree over its owner, waypost says so instead of advising bind | story | done |
 | epics/WP-16/epic.md | Decisions that check themselves | epic | planned |
@@ -449,6 +450,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-waypost-ask-and-inbox-a-message-to-a-session-by-id-a-notice-at-every-working-command-and-refusals-that-print-the-line.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-waypost-commit-records-only-the-paths-it-was-given-and-never-completes-another-sessions-merge.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-waypost-commit-refuses-paths-given-without-the-double-dash-separator-so-a-shell-that-drops-it-cannot-commit-the-whole-shared-index.md |
+| epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-waypost-lease-reads-flags-in-any-position-a-path-after-a-flag-is-leased-and-the-value-of-id-is-not-a-path.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-when-git-refuses-a-worktree-over-its-owner-waypost-says-so-instead-of-advising-bind.md |
 | epics/WP-15/epic.md | mdlink | adr/0010-coordination-follows-the-repository.md |
@@ -474,6 +476,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-15/stories/story-waypost-ask-and-inbox-a-message-to-a-session-by-id-a-notice-at-every-working-command-and-refusals-that-print-the-line.md | mdlink | epics/WP-15/epic.md |
 | epics/WP-15/stories/story-waypost-commit-records-only-the-paths-it-was-given-and-never-completes-another-sessions-merge.md | mdlink | epics/WP-15/epic.md |
 | epics/WP-15/stories/story-waypost-commit-refuses-paths-given-without-the-double-dash-separator-so-a-shell-that-drops-it-cannot-commit-the-whole-shared-index.md | mdlink | epics/WP-15/epic.md |
+| epics/WP-15/stories/story-waypost-lease-reads-flags-in-any-position-a-path-after-a-flag-is-leased-and-the-value-of-id-is-not-a-path.md | mdlink | epics/WP-15/epic.md |
 | epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it.md | mdlink | adr/find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step.md |
 | epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it.md | mdlink | epics/WP-15/epic.md |
 | epics/WP-15/stories/story-when-git-refuses-a-worktree-over-its-owner-waypost-says-so-instead-of-advising-bind.md | mdlink | epics/WP-15/epic.md |

@@ -475,6 +475,66 @@ test("`waypost lease <path>` and `waypost lease --json` both work in the documen
   assert.ok(Array.isArray(rows) && rows.some((r) => r.path === "adr/x.md" && r.mine));
 });
 
+// A project, its CLI run as session "me", and what is leased as `session path`.
+function leaseCli() {
+  const { proj, vault } = project();
+  const cli = (args, status) => {
+    const r = spawnSync(process.execPath, [Waypost, "lease", ...args], {
+      encoding: "utf8", cwd: proj, env: { ...ambientEnv(), WAYPOST_PROJECT_DIR: proj, WAYPOST_HOME: REPO, WAYPOST_SESSION_ID: "me" },
+    });
+    assert.equal(r.status, status, r.stdout + r.stderr);
+    return r;
+  };
+  const run = (...args) => cli(args, 0).stdout;
+  const refused = (...args) => cli(args, 1).stderr;
+  const held = () => JSON.parse(run("list", "--json")).map((l) => `${l.session} ${l.path}`).sort();
+  return { proj, vault, run, refused, held };
+}
+
+test("`waypost lease --force <path>` leases the path: a flag before it does not turn the command into a list", () => {
+  const { proj, vault, run, held } = leaseCli();
+  withProject(proj, () => {
+    peerFile(vault, { session: "remote", seq: 1 });
+    peers(vault, { self: "me" });
+    leaseFile(vault, { path: "a.ts", session: "remote" });
+  });
+  assert.match(run("--force", "a.ts"), /^leased\s+a\.ts {2}\(forced over remote\)$/m);
+  assert.equal(JSON.parse(run("--json", "b.ts")).results[0].path, "b.ts");
+  assert.deepEqual(held(), ["me a.ts", "me b.ts", "remote a.ts"]);
+
+  // A subcommand after a flag is still that subcommand, not a file of its name.
+  assert.equal(JSON.parse(run("--json", "list")).length, 3);
+  assert.match(run("--id", "me", "release", "b.ts"), /^released\s+b\.ts$/m);
+  assert.deepEqual(held(), ["me a.ts", "remote a.ts"]);
+});
+
+test("the value of `--id` is a session, not a path, for `waypost lease` and `waypost lease release`", () => {
+  const { run, refused, held } = leaseCli();
+  run("a.ts", "--id", "foo");
+  run("--id", "foo", "b.ts");
+  run("c.ts");
+  assert.deepEqual(held(), ["foo a.ts", "foo b.ts", "me c.ts"]);
+  assert.deepEqual(JSON.parse(run("--id", "foo", "--json")).filter((l) => l.mine).map((l) => l.path), ["a.ts", "b.ts"],
+    "an id and no path: a list, as that session");
+
+  // An empty variable is not "no id": it must not release this session's own.
+  for (const id of [["--id", ""], ["--id"], ["--id=foo"]]) assert.match(refused("release", ...id), /--id <session>/);
+  assert.deepEqual(held(), ["foo a.ts", "foo b.ts", "me c.ts"]);
+
+  assert.match(run("release", "a.ts", "--id", "foo"), /^released\s+a\.ts$/m);
+  assert.deepEqual(held(), ["foo b.ts", "me c.ts"]);
+  assert.match(run("release", "--id", "foo"), /^released\s+b\.ts$/m);
+  assert.deepEqual(held(), ["me c.ts"]);
+});
+
+test("paths after a bare `--` are literal for `waypost lease`, whatever they look like", () => {
+  const { run, held } = leaseCli();
+  run("--", "--force", "list", "--id", "x.ts");
+  assert.deepEqual(held(), ["me --force", "me --id", "me list", "me x.ts"]);
+  run("release", "--", "--force");
+  assert.deepEqual(held(), ["me --id", "me list", "me x.ts"]);
+});
+
 test("lease list groups adjacent owners without losing flags, duplicates or singleton rows", () => {
   const { proj, vault } = project();
   const owner = "codex-owner-with-a-long-session-identity";
