@@ -118,7 +118,7 @@ story.
       brute-force reference, and each deliberately broken rule is caught. — evidence: tests/scope-oracle.test.mjs#"whenever the rule passes, the owner's intent holds"
 - [x] The closure lint passes on every file of `scripts/audit/` and fails
       on each seeded violation; a test fails on a second copy of the rule. — evidence: tests/scope-closure.test.mjs#"the closure lint catches each seeded violation"
-- [ ] `npm test` passes on Node 20, 22 and 24.
+- [x] `npm test` passes on Node 20, 22 and 24 — evidence: https://github.com/Fryva/waypost/actions/runs/51178889434
 - [x] A critic pass on the code. — evidence: four, in the Technical Notes
 
 ## Final Summary
@@ -157,7 +157,11 @@ story.
   verdict in the code. Eight sentences of the Acceptance were held by no
   test; each has one now, seen to fail on its broken rule. The check that
   a clone is complete took time quadratic in the range (2 s for 10,000
-  commits), now linear. Open: `npm test` on Node 20, 22 and 24.
+  commits), now linear.
+- 2026-12-23, CI on 0d85f0d (Linux): `npm test` passes on Node 20 (2818),
+  22 and 24 (2822 each), 0 failed. The run itself was red on its next step,
+  `doctor --vault`: the code map lacked this story's last `code_refs`, and
+  an ADR that two links name was not committed. f3c2ff1 brings both.
 - For the next stories: `recipes/` and a `pin.mjs` that starts git itself
   need words of their own in the closure lint, which today takes modules
   alone and one spawner; `judge` trusts its caller that `base` is an
