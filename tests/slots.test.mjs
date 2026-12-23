@@ -16,7 +16,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync, spawn } from "node:child_process";
 import { dirname, join, basename } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { hostname, tmpdir } from "node:os";
 import {
   mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, utimesSync, realpathSync,
@@ -29,6 +29,7 @@ import {
 } from "../scripts/capacity.mjs";
 import { machineStateDir } from "../scripts/lib.mjs";
 import { hostSlug, processTable, startTicks } from "../scripts/presence.mjs";
+import { acquireLock } from "../scripts/machine-lock.mjs";
 import { ambientEnv } from "./env.mjs";
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -898,6 +899,97 @@ test("the lock: an owner from another boot is broken at once, even when its pid 
     helper.kill();
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+// ─── out of file descriptors ────────────────────────────────────────────
+
+const OWNER_WRITE = /owner\.json$/;
+const RECORD_WRITE = /[\\/]\d+-\d+-\w+\.json$/;
+
+// A preload for the CLI: the first `times` writes of a file matching `match`
+// fail with `code`, and from a failure to the next such write rmSync fails too
+// — it opens the directory it removes, so without descriptors it removes
+// nothing, while unlink and rmdir still work.
+function failingWrites(home, code, { match = OWNER_WRITE, times = Infinity } = {}) {
+  const file = join(home, "failing-writes.mjs");
+  writeFileSync(file, `
+    import fs from "node:fs";
+    import { syncBuiltinESMExports } from "node:module";
+    const { writeFileSync, rmSync } = fs;
+    const error = () => Object.assign(new Error("${code}: injected"), { code: "${code}" });
+    let left = ${times}, out = false;
+    fs.writeFileSync = (path, ...rest) => {
+      if (${match}.test(String(path))) { out = left-- > 0; if (out) throw error(); }
+      return writeFileSync(path, ...rest);
+    };
+    fs.rmSync = (...args) => { if (out) throw error(); return rmSync(...args); };
+    syncBuiltinESMExports();
+  `, "utf8");
+  return { NODE_OPTIONS: `--import=${pathToFileURL(file)}` };
+}
+
+for (const [code, match, where] of [["ENFILE", OWNER_WRITE, "the lock's owner"], ["EMFILE", RECORD_WRITE, "the slot record"]]) {
+  test(`run --heavy: ${code} writing ${where} is a refusal, and the lock is not left behind`, () => {
+    const home = tmpHome();
+    try {
+      const marker = join(home, "marker");
+      const r = runCli(["run", "--heavy", "--", "node", "-e", `require('fs').writeFileSync(${JSON.stringify(marker)}, 'x')`],
+        heavyEnv(home, failingWrites(home, code, { match })));
+      assert.equal(r.status, 75, r.stderr);
+      assert.match(r.stderr, new RegExp(`refused — out of file descriptors \\(${code}\\)`));
+      assert.equal(existsSync(marker), false, "the command must never start without a slot");
+      assert.equal(existsSync(join(slotsDirFor(home), ".lock")), false, "the lock must not outlive the claim");
+    } finally { rmSync(home, { recursive: true, force: true }); }
+  });
+}
+
+test("run --heavy --wait: a passing ENFILE is waited out, and the command runs", () => {
+  const home = tmpHome();
+  try {
+    const r = runCli(["run", "--heavy", "--wait", "10s", "--", "node", "-e", "process.exit(7)"], heavyEnv(home, failingWrites(home, "ENFILE", { times: 1 })));
+    assert.equal(r.status, 7, r.stderr);
+    assert.match(r.stderr, /waiting — out of file descriptors \(ENFILE\)/);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test("run --heavy --wait 2s: an EMFILE that stays is refused at the deadline", () => {
+  const home = tmpHome();
+  try {
+    const start = Date.now();
+    const r = runCli(["run", "--heavy", "--wait", "2s", "--", "node", "-e", "1"], heavyEnv(home, failingWrites(home, "EMFILE")));
+    const elapsed = Date.now() - start;
+    assert.equal(r.status, 75, r.stderr);
+    assert.match(r.stderr, /refused — out of file descriptors \(EMFILE\)/);
+    assert.ok(elapsed >= 1900, `expected ~2s, took ${elapsed}ms`);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test("run --heavy --wait: any other error still ends the wait, without leaving the lock", () => {
+  const home = tmpHome();
+  try {
+    const r = runCli(["run", "--heavy", "--wait", "10s", "--", "node", "-e", "1"], heavyEnv(home, failingWrites(home, "EACCES")));
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /EACCES: injected/);
+    assert.equal(existsSync(join(slotsDirFor(home), ".lock")), false);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test("acquireLock: a failure past the five-minute cap leaves the lock another process took meanwhile", async () => {
+  const home = tmpHome();
+  const now = Date.now;
+  try {
+    const lockDir = join(home, ".lock");
+    const capacity = { bootIdentity: () => {
+      // The machine slept inside the lock: it was broken by its age and retaken.
+      rmSync(lockDir, { recursive: true });
+      mkdirSync(lockDir);
+      writeFileSync(join(lockDir, "owner.json"), "another process", "utf8");
+      Date.now = () => now() + 6 * 60 * 1000;
+      throw Object.assign(new Error("injected"), { code: "ENFILE" });
+    } };
+    await assert.rejects(acquireLock(home, { processTable: () => null, startTicks: () => null }, capacity), { code: "ENFILE" });
+    assert.equal(readFileSync(join(lockDir, "owner.json"), "utf8"), "another process");
+  } finally { Date.now = now; rmSync(home, { recursive: true, force: true }); }
 });
 
 test("capacity: WAYPOST_CAPACITY_PROBE is announced on stderr whenever it is honoured", () => {
