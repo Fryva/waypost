@@ -3,19 +3,19 @@ type: story
 id: "story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one"
 epic: "WP-26"
 title: "Doctor checks zones and story scopes, and waypost story scope add writes one"
-status: planned
+status: in-progress
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-23
 external_refs: {}
 tags: []
-code_refs: ["scripts/doctor-scope.mjs (planned)", "scripts/story-scope.mjs (planned)", "scripts/doctor.mjs", "scripts/story-section.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "tests/doctor-scope.test.mjs (planned)", "tests/story-scope.test.mjs (planned)"]
+code_refs: ["scripts/doctor-scope.mjs", "scripts/story-scope.mjs", "scripts/doctor.mjs", "scripts/audit/reader.mjs", "scripts/audit/zones.mjs", "bin/cli/artifacts.mjs", "bin/cli/help.mjs", "bin/cli/status.mjs", "docs/cli-reference.md", "docs/how-it-works.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", "tests/doctor-scope.test.mjs", "tests/story-scope.test.mjs"]
 specs: []
 blocked_by: ["WP-26/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories"]
-started_at: null
+started_at: "2026-12-23T02:36:16.918Z"
 closed_at: null
-plan_updated_at: null
+plan_updated_at: "2026-12-23T02:36:16.918Z"
 ---
 
 # Doctor checks zones and story scopes, and waypost story scope add writes one
@@ -23,7 +23,7 @@ plan_updated_at: null
 | Field | Value |
 |---|---|
 | **Epic** | [WP-26](../epic.md) |
-| **Status** | planned |
+| **Status** | in-progress |
 | **Priority** | p2 |
 | **Assignee** | Ivan Morozov |
 
@@ -38,17 +38,81 @@ refuses on it.
 
 ## Decomposition
 
-- [ ] `scripts/doctor-scope.mjs`, called beside the guards in
-      `scripts/doctor.mjs`: every check of §5's `doctor` row.
-- [ ] `scripts/story-scope.mjs`: the shape and reading of `scope`.
-- [ ] `waypost story scope add`, a preview, then `--write`.
-- [ ] The previous release's `doctor` on a fixture vault.
+Each step is a commit with its tests.
+
+- [x] 1. `doctor` reads story scopes.
+- [ ] 2. `waypost story scope add`: a preview, then `--write`.
+- [ ] 3. `doctor` reads zones from the files on disk.
+- [ ] 4. `doctor` holds zones against the tracked files.
+- [ ] 5. The previous release's `doctor` on a fixture vault, in CI and in the
+      release workflow; a critic and a reviewer pass.
 
 ## Implementation Plan
 
-<!-- Written at the work-start gate (waypost story plan), AFTER studying the
-     codebase. When a spec covers this story, this is a thin route through the
-     spec's contracts: which contracts, in what order, which files. -->
+From a `waypost-planner` pass at 835b884, checked against the code.
+
+**Bytes and strings.** The closure takes a path as git's bytes, `doctor`
+as text from the disk. `readCandidate` and `readFrontmatter` get
+`readFileSync(path)` with no encoding; `foldPath` gets only what `git
+ls-files --stage -z` prints, read as latin1; `fold`, `prefixProblem`,
+`nameProblem` and `escapeText` get only text. Mixing them gives wrong
+text with no error. Without git the checks of file content run, and one
+warning quotes git's reason for the rest.
+
+1. **Story scopes.** `scripts/story-scope.mjs`, over the closure alone:
+   `whyProblem(why)`, for both kinds of `why`, and `readScope(bytes)` ->
+   null, `{ touches, why }` or `{ error, foreign }`.
+   `scripts/doctor-scope.mjs`: `checkStoryScopes(artifacts)`, called after
+   the guards in `scripts/doctor.mjs` in a `try` of its own, as they are.
+   The reader takes `repeatedKey` from the closure. A `scope:` is a project's
+   own field unless it is an object, on one line or in block form, that
+   names `touches` or `why`.
+   `bin/cli/status.mjs` maps both labels to `waypost doctor`.
+2. **`waypost story scope add <story> --touches <path> [--touches <path>]…
+   --why "<text>" [--write]`.** `<story>` is a path or `<epic>/<stem>`;
+   `--touches` counts from the repository root. It branches off at the top
+   of `handleStory`, before `claimForStory`. `withScope(bytes, scope)`
+   changes one line of the frontmatter and no other byte (LF, CRLF, BOM).
+   New paths join the old ones, a new `why` replaces the old. Exit 0 for a
+   preview, a write and no change; 1 for no such story, broken
+   frontmatter, a `scope` it cannot read, a file changed meanwhile; 2 for
+   usage, with `--touches a b` naming `b`. A write reconciles, since a link
+   in `why` is a graph edge.
+3. **Zones on disk.** `checkZones(vault, vaultFiles, artifacts)`:
+   candidates by `isAdrPath` from the walk `doctor` already does, behind a
+   test for `protect:`. An `allow` resolves among the walked names, never
+   by `existsSync`: a disk that ignores case says yes to `wp-1`.
+4. **Zones and tracked files.** One `git ls-files --stage -z` serves every
+   check: an entry that covers nothing, one inside a submodule, an `allow`
+   over the audit's own zone, zones that cannot apply, a folded collision
+   under an entry, a path not valid UTF-8. With no candidate and no pin on
+   disk git does not start. `zones.mjs` exports `vaultOf`, `PIN` and
+   `ownPathsOf(tree)`, which `zonesOf` uses too.
+5. **The previous release.** `git clone --shared` of this repository at
+   `v0.17.0`, named and not computed: the next release knows both keys and
+   would prove nothing. Without the tag the test fails in CI, naming
+   `fetch-depth: 0`, and is skipped elsewhere. Both workflows run `npm
+   test`, so both get `fetch-depth: 0`.
+
+**Levels.**
+
+| Finding | `accepted` | `proposed` |
+|---|---|---|
+| A candidate the reader cannot read, a bad `why` | issue | issue |
+| An `allow` that names nothing, or a story the rule never looks at | issue | info |
+| An entry that covers no tracked file or lies in a submodule, an `allow` over the own zone, zones that cannot apply, a folded collision | warn | info |
+| A tracked path not valid UTF-8 | warn | none |
+| A malformed story `scope`, block form included | issue, at any story status | |
+| A `scope:` that is a project's own field | info | |
+
+**An upgrade adds nothing** to a project with neither key: every finding
+stands behind one of them or behind the pin. One test counts the git
+processes (none), another holds the new findings against the previous
+release's on one vault. A prototype cost 11 ms on 6,000 files, and about
+45 ms where a zone exists.
+
+**Where.** In a git worktree: the installed `waypost` runs this checkout,
+so a half-saved `doctor.mjs` would break every session.
 
 ## Acceptance Criteria
 
@@ -62,10 +126,19 @@ Each names items of the ADR's Acceptance, which stays the contract.
 - [ ] **CLI**: `--touches a b` reports `b` as an error; `story scope add`
       previews, writes with `--write`, and leaves the session's claim as it
       was.
-- [ ] A `scope` in block form gets the finding block-form `guards` has.
+- [x] A `scope` in block form gets the finding block-form `guards` has.
 - [ ] **Compatibility**: the previous release's `doctor` on a fixture vault
-      with `protect` and `scope` finds no issue, in CI too.
+      with `protect` and `scope` finds no issue, in CI and in the release
+      workflow too.
+- [ ] On a vault without `protect` and `scope`, `doctor` gives the previous
+      release's findings and starts no git process of its own for zones; its
+      existing collision findings are unchanged.
+- [ ] An `allow` naming a story in either shape outside
+      `stories/<stem>.md` is reported.
+- [ ] `story scope add` writes nothing when the frontmatter is broken, the
+      `scope` cannot be read or the file changed since it was read.
 - [ ] `npm test` passes on Node 20, 22 and 24.
+- [ ] A critic pass on the code.
 
 ## Final Summary
 
@@ -80,6 +153,16 @@ Each names items of the ADR's Acceptance, which stays the contract.
 - **Compatibility** needs the previous release's tag, and CI checks out
   without tags: `fetch-depth: 0`, which the ADR puts in the adoption
   commit, comes forward here.
+- This repository already holds a candidate, the scope ADR itself, at
+  `proposed`: `doctor` here starts git, and says nothing.
+- Only the bound vault is checked, while the rule reads the whole
+  repository: a clean `doctor` does not prove there are no zones.
+  `docs/how-it-works.md` says so.
+- What `doctor` prints of zones is escaped, so a Cyrillic path prints as
+  `\u{…}`: the ADR's contract, against look-alike letters.
+- In the ADR, aligned with step 2 and step 5: `story-section.mjs` and
+  `core.mjs` need no change, and the previous release is a shared clone,
+  not a `git worktree` in the `.git` every session uses.
 - A story at `epics/<id>/story-*.md`, outside `stories/`, never satisfies
   an `allow` (§3); `doctor` says so.
 
@@ -95,4 +178,4 @@ Each names items of the ADR's Acceptance, which stays the contract.
 
 ---
 
-*Last updated: 2026-12-21*
+*Last updated: 2026-12-23*

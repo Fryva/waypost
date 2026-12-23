@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-23T01:04:44.935Z
+generated_at: 2026-12-23T05:22:56.990Z
 
 ---
 
@@ -25,7 +25,6 @@ generated_at: 2026-12-23T01:04:44.935Z
 - [ ] [[epics/WP-22/stories/story-each-machine-replies-in-its-own-users-language|WP-22: Each machine replies in its own user's language]] #p2 #blocked
 - [ ] [[epics/WP-22/stories/story-global-rules-reach-every-installed-harness-and-doctor-refuses-a-machine-where-they-do-not|WP-22: Global rules reach every installed harness, and doctor refuses a machine where they do not]] #p2
 - [ ] [[epics/WP-22/stories/story-the-owners-global-files-on-every-machine-migrate-into-the-one-source|WP-22: The owner's global files on every machine migrate into the one source]] #p2 #blocked
-- [ ] [[epics/WP-26/stories/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one|WP-26: Doctor checks zones and story scopes, and waypost story scope add writes one]] #p2
 - [ ] [[epics/WP-26/stories/story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant|WP-26: The audit workflow and the signing recipes as code, with a test per invariant]] #p2 #blocked
 - [ ] [[epics/WP-26/stories/story-the-scope-rule-its-closure-waypost-commit-and-scope-check|WP-26: waypost commit, merge and scope check refuse on the scope rule]] #p2 #blocked
 
@@ -45,6 +44,7 @@ generated_at: 2026-12-23T01:04:44.935Z
 - [ ] [[epics/WP-20/stories/story-participant-identity-and-owner-approved-model-policy|WP-20: Participant identity and automatic model strength discovery]] #p1
 - [ ] [[epics/WP-20/stories/story-quota-exhaustion-redistributes-leadership-and-independent-review-safely|WP-20: Quota exhaustion redistributes leadership and independent review safely]] #p1
 - [ ] [[epics/WP-21/stories/story-execute-paired-token-economy-smoke-under-the-owner-allocation|WP-21: Execute paired token economy smoke under the owner allocation]] #p2
+- [ ] [[epics/WP-26/stories/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one|WP-26: Doctor checks zones and story scopes, and waypost story scope add writes one]] #p2
 
 ## Review
 

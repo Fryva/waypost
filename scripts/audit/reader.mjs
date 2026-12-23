@@ -11,8 +11,9 @@ const MAX_SIZE = 1024 * 1024;
 
 const quote = (value) => (typeof value === "string" ? `"${escapeText(value)}"` : "an entry");
 
-// JSON.parse keeps the last of two equal keys. `json` has already parsed.
-function repeatedKey(json) {
+// A key that one object of `json` holds twice, or null: JSON.parse keeps the last
+// of the two. `json` has already parsed.
+export function repeatedKey(json) {
   const open = [];
   for (const [token, colon] of json.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?|[{}[\]]/g)) {
     if (token === "{") open.push(new Set());

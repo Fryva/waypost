@@ -8,7 +8,7 @@ created: 2026-12-01
 updated: 2026-12-11
 external_refs: {}
 tags: []
-code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs", "tests/scope-oracle.test.mjs", "tests/scope-history.test.mjs", "tests/scope-history-trees.test.mjs", "tests/scope-history-oracle.test.mjs", "tests/lib-frontmatter.test.mjs", "tests/lib-node-index.test.mjs", "tests/lib-vault-facts.test.mjs", "tests/helpers/scope-repo.mjs", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs", "scripts/doctor-scope.mjs (planned)", "scripts/story-scope.mjs (planned)", "scripts/doctor.mjs", "scripts/story-section.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "tests/doctor-scope.test.mjs (planned)", "tests/story-scope.test.mjs (planned)", "scripts/scope.mjs (planned)", "scripts/scope-local.mjs (planned)", "scripts/commit-scope.mjs (planned)", "scripts/commit.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "tests/scope-cli.test.mjs (planned)", "tests/scope-commit.test.mjs (planned)", "tests/scope-merge.test.mjs (planned)"]
+code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs", "tests/scope-oracle.test.mjs", "tests/scope-history.test.mjs", "tests/scope-history-trees.test.mjs", "tests/scope-history-oracle.test.mjs", "tests/lib-frontmatter.test.mjs", "tests/lib-node-index.test.mjs", "tests/lib-vault-facts.test.mjs", "tests/helpers/scope-repo.mjs", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs", "scripts/doctor-scope.mjs", "scripts/story-scope.mjs", "scripts/doctor.mjs", "bin/cli/artifacts.mjs", "bin/cli/status.mjs", "docs/how-it-works.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", "tests/doctor-scope.test.mjs", "tests/story-scope.test.mjs", "scripts/scope.mjs (planned)", "scripts/scope-local.mjs (planned)", "scripts/commit-scope.mjs (planned)", "scripts/commit.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "tests/scope-cli.test.mjs (planned)", "tests/scope-commit.test.mjs (planned)", "tests/scope-merge.test.mjs (planned)"]
 review_status: pending
 reviewed_at: null
 ---
@@ -54,7 +54,7 @@ rule-compliance work, which waits for this ADR.
 
 | Story | Status | Description |
 |-------|--------|-------------|
-| `story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories` | in-progress | the rule, the fold, the reader, the trailer parser and the plumbing in `scripts/audit/`, and the oracle |
+| `story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories` | done | the rule, the fold, the reader, the trailer parser and the plumbing in `scripts/audit/`, and the oracle |
 | `story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one` | planned | `doctor`'s zone and scope checks, `story scope add` |
 | `story-the-scope-rule-its-closure-waypost-commit-and-scope-check` | planned | `commit`, `merge`, `scope check`, `scope audit` |
 | `story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant` | planned | `scope-audit.yml` (R1–R6), `pin.mjs`, the review, the signing recipes (S1–S12), the live runbook |

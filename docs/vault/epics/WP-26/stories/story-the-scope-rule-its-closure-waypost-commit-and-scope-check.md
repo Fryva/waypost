@@ -7,7 +7,7 @@ status: planned
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-23
 external_refs: {}
 tags: []
 code_refs: ["scripts/scope.mjs (planned)", "scripts/scope-local.mjs (planned)", "scripts/commit-scope.mjs (planned)", "scripts/commit.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "tests/scope-cli.test.mjs (planned)", "tests/scope-commit.test.mjs (planned)", "tests/scope-merge.test.mjs (planned)"]
@@ -80,6 +80,8 @@ and is not repeated here.
 - [ ] The commands' half of **Zones**, **Story** (a missing claim names
       `--story`) and **Trailer keys** holds.
 - [ ] **The audit's own zone** holds locally, in `commit` and `scope check`.
+- [ ] A zone of a `proposed` ADR refuses nothing: `commit` and `scope check`
+      say what it would refuse, as a note.
 - [ ] **Text**: printed ids, paths and `why` are escaped.
 - [ ] **CLI**: `scope check` exits 0, 2, 3 and 4 as the ADR says;
       `scope audit --keys` never passes while signatures are not verified.
