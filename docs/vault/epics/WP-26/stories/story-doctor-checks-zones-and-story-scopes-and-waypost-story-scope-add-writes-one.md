@@ -41,7 +41,7 @@ refuses on it.
 Each step is a commit with its tests.
 
 - [x] 1. `doctor` reads story scopes.
-- [ ] 2. `waypost story scope add`: a preview, then `--write`.
+- [x] 2. `waypost story scope add`: a preview, then `--write`.
 - [ ] 3. `doctor` reads zones from the files on disk.
 - [ ] 4. `doctor` holds zones against the tracked files.
 - [ ] 5. The previous release's `doctor` on a fixture vault, in CI and in the
@@ -73,7 +73,9 @@ warning quotes git's reason for the rest.
    `--touches` counts from the repository root. It branches off at the top
    of `handleStory`, before `claimForStory`. `withScope(bytes, scope)`
    changes one line of the frontmatter and no other byte (LF, CRLF, BOM).
-   New paths join the old ones, a new `why` replaces the old. Exit 0 for a
+   New paths join the old ones, a new `why` replaces the old, a comment
+   after the value stays; a scope with any other key is refused, since that
+   key would be lost. Exit 0 for a
    preview, a write and no change; 1 for no such story, broken
    frontmatter, a `scope` it cannot read, a file changed meanwhile; 2 for
    usage, with `--touches a b` naming `b`. A write reconciles, since a link
@@ -123,7 +125,7 @@ Each names items of the ADR's Acceptance, which stays the contract.
       UTF-8 is a warning.
 - [ ] **Text**: a `why` with control, bidi, tag or variation characters is a
       `doctor` issue; what `doctor` prints is escaped.
-- [ ] **CLI**: `--touches a b` reports `b` as an error; `story scope add`
+- [x] **CLI**: `--touches a b` reports `b` as an error; `story scope add`
       previews, writes with `--write`, and leaves the session's claim as it
       was.
 - [x] A `scope` in block form gets the finding block-form `guards` has.
@@ -135,7 +137,7 @@ Each names items of the ADR's Acceptance, which stays the contract.
       existing collision findings are unchanged.
 - [ ] An `allow` naming a story in either shape outside
       `stories/<stem>.md` is reported.
-- [ ] `story scope add` writes nothing when the frontmatter is broken, the
+- [x] `story scope add` writes nothing when the frontmatter is broken, the
       `scope` cannot be read or the file changed since it was read.
 - [ ] `npm test` passes on Node 20, 22 and 24.
 - [ ] A critic pass on the code.

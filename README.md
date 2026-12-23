@@ -185,6 +185,7 @@ honest.
 | `waypost brief` | a short orientation packet for the start of a session |
 | `waypost draft <kind> "<title>" [--write]` | create an artifact (`epic`/`story` take a leading id) |
 | `waypost story plan\|close <path> [--write]` | move a story through its lifecycle |
+| `waypost story scope add <story> --touches <path> --why "…" [--write]` | record which paths a story means to touch, and why |
 | `waypost kanban` / `graph` / `codemap` | rebuild one view |
 | `waypost graph --for <path>` | just one artifact's neighbourhood, not the whole graph |
 | `waypost search "<text>"` | search the vault, returning pointers rather than whole files |

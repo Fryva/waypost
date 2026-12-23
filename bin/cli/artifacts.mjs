@@ -1,5 +1,6 @@
 // Waypost CLI: artifacts.
-import { isInsideVault, storyRefOf, writeFileAtomic } from "../../scripts/lib.mjs";
+import { isInsideVault, storyPathOf, storyRefOf, writeFileAtomic } from "../../scripts/lib.mjs";
+import { noVault } from "../../scripts/no-vault.mjs";
 import { ROOT, SCRIPT, SCRIPT_URL, fail, flag, opt, positionals, readConfig, runJson } from "./core.mjs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -81,10 +82,72 @@ function reconcileAfterWrite() {
 
 // ─── story gates ───────────────────────────────────────────────────────
 
+const SCOPE_USAGE = `usage: waypost story scope add <story> --touches <path> [--touches <path>]… --why "<text>" [--write]
+       <story> is a path or <epic>/<stem>; a --touches path counts from the repository root
+`;
+
+function refuseScope(why) {
+  process.stderr.write(`waypost story scope: ${why}; nothing written\n${SCOPE_USAGE}`);
+  process.exit(2);
+}
+
+// Read strictly, not by opt() and positionals(): they pass over a word they do
+// not know, and here that word is a path the scope would silently leave out.
+function parseScopeAdd([verb, story, ...rest], shown) {
+  if (verb !== "add") refuseScope(verb ? `unknown "${shown(verb)}"` : "say what to do: add");
+  if (!story || story.startsWith("--")) refuseScope("the story comes first");
+  const out = { story, touches: [], why: null, write: false };
+  for (let i = 0; i < rest.length; i++) {
+    const [, name, inline] = rest[i].match(/^(--[\w-]+)(?:=([^]*))?$/) ?? [];
+    if (rest[i] === "--write") { out.write = true; continue; }
+    if (!name) refuseScope(`unexpected "${shown(rest[i])}": each path takes its own --touches, and a why of several words its quotes`);
+    if (name !== "--touches" && name !== "--why") refuseScope(`unknown option ${shown(rest[i])}`);
+    const value = inline ?? rest[++i];
+    if (value === undefined || (inline === undefined && value.startsWith("--"))) refuseScope(`${name} needs a value`);
+    if (name === "--touches") out.touches.push(process.platform === "win32" ? value.replaceAll("\\", "/") : value);
+    else if (out.why === null) out.why = value;
+    else refuseScope("--why twice");
+  }
+  if (!out.touches.length) refuseScope("no --touches");
+  return out;
+}
+
+async function scopeAdd(args) {
+  const [{ scopeProblem, withScope }, { escapeText }] = await Promise.all([import(SCRIPT_URL("story-scope")), import(SCRIPT_URL("audit/text"))]);
+  const { story, write, ...scope } = parseScopeAdd(args, escapeText);
+  const problem = scopeProblem(scope);
+  if (problem) refuseScope(problem);
+  const vault = readConfig()?.vault_path;
+  if (!vault) fail(noVault());
+  const ref = storyRefOf(story, vault);
+  // A path stays the file it names: two story shapes may share one reference.
+  const path = ref && (ref === story ? storyPathOf(ref, vault) : resolve(story));
+  if (!path) fail(`no story "${escapeText(story)}" in the vault; nothing written`);
+  const read = readFileSync(path);
+  const { error, bytes, before, after } = withScope(read, scope);
+  if (error) fail(`${path}: scope: ${error}; nothing written`);
+  if (bytes.equals(read)) { process.stdout.write(`unchanged ${path}\n`); return; }
+  const change = `${before === null ? "" : `  - ${escapeText(before)}\n`}  + ${escapeText(after)}\n`;
+  if (!write) {
+    process.stdout.write(`would write ${path}\n${change}(preview only — re-run with --write to apply)\n`);
+    return;
+  }
+  const { withTeamArtifactGate } = await import(SCRIPT_URL("team-legacy"));
+  withTeamArtifactGate(vault, path, "scope", () => {
+    if (!readFileSync(path).equals(read)) throw new Error(`${path} changed since it was read — re-run; nothing written`);
+    writeFileAtomic(path, bytes, { sweep: false });
+  });
+  process.stdout.write(`scope  ${path}\n${change}`);
+  // A [[link]] in the why is an edge of the graph.
+  reconcileAfterWrite();
+}
+
 async function handleStory(args) {
+  // Not a lifecycle gate: it leaves the session's claim as it is.
+  if (args[0] === "scope") return scopeAdd(args.slice(1));
   const [mode, storyPath] = positionals(args);
   if (!["plan", "close"].includes(mode) || !storyPath) {
-    fail("story <plan|close> <story-path> [--write]");
+    fail("story <plan|close> <story-path> [--write]   |   story scope add <story> --touches <path> --why \"<text>\"");
   }
   const out = runJson("story-section", [mode, storyPath]);
   if (!flag(args, "--write")) {

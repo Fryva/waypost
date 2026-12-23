@@ -14,7 +14,7 @@ const WAYPOST = join(dirname(dirname(fileURLToPath(import.meta.url))), "bin", "w
 // One per place that advises `bind` or `setup`, and no arguments at all.
 const COMMANDS = [["who", "a.md"], ["lease", "a.md"], ["sessions"], ["ready"], ["brief", "--no-install"], ["search", "x"],
   ["graph", "--for", "x"], ["scaffold"], ["skills", "install"], ["agents", "model", "default", "m"], ["draft", "story", "E-1", "t"],
-  ["story", "plan", "a.md"], ["reconcile"], ["graph"], ["graph", "--json"], ["kanban"], ["kanban", "--json"], ["codemap"], ["codemap", "--json"],
+  ["story", "plan", "a.md"], ["story", "scope", "add", "E-1/a", "--touches", "x", "--why", "y"], ["reconcile"], ["graph"], ["graph", "--json"], ["kanban"], ["kanban", "--json"], ["codemap"], ["codemap", "--json"],
   ["team", "status"], ["handoff", "prepare", "--packet", "x.json"], ["handoff", "transfer", "gc", "--config", "x", "--store", "x", "--keep", "x"],
   ["doctor"], ["doctor", "--vault"], ["next"], ["status"], []];
 

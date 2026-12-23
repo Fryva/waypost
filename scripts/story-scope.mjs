@@ -18,6 +18,17 @@ export function whyProblem(why) {
   return hidden === undefined ? null : `${escapeText(hidden)} in why, which a screen may hide or act on`;
 }
 
+function touchesProblem(touches) {
+  if (!Array.isArray(touches) || !touches.length) return "touches is not a non-empty list";
+  for (const path of touches) {
+    const problem = prefixProblem(path);
+    if (problem) return `${typeof path === "string" ? `"${escapeText(path)}"` : "an entry"} in touches: ${problem}`;
+  }
+  return null;
+}
+
+export const scopeProblem = ({ touches, why }) => touchesProblem(touches) ?? whyProblem(why);
+
 // A story's bytes -> null when it declares no scope; { touches, why }, with
 // `why` as written; or { error }, and `foreign` beside it when the field is not
 // Waypost's but one the project keeps for itself.
@@ -43,10 +54,35 @@ export function readScope(bytes) {
   const twice = repeatedKey(json);
   if (twice !== null) return { error: `the key "${escapeText(twice)}" twice` };
   const { touches, why } = scope;
-  if (!Array.isArray(touches) || !touches.length) return { error: "touches is not a non-empty list" };
-  for (const path of touches) {
-    const problem = prefixProblem(path);
-    if (problem) return { error: `${typeof path === "string" ? `"${escapeText(path)}"` : "an entry"} in touches: ${problem}` };
+  const problem = touchesProblem(touches);
+  return problem ? { error: problem } : { touches, why };
+}
+
+// A story's bytes with `touches` joined to its scope and `why` in place of the
+// old one -> { bytes, before, after }, the two being the line as it was (null:
+// there was none) and as it is; or { error }. No other byte changes, and none at
+// all when the scope says this already. The scope given has no `scopeProblem`.
+export function withScope(bytes, { touches, why }) {
+  const front = readFrontmatter(bytes), old = readScope(bytes);
+  const error = old?.error ?? (front ? front.problem : "the file has no frontmatter");
+  if (error) return { error };
+  const paths = [...new Set([...(old?.touches ?? []), ...touches])];
+  if (old?.why === why && paths.length === old.touches.length) return { bytes };
+  const value = `scope: {"touches": [${paths.map((path) => JSON.stringify(path)).join(", ")}], "why": ${JSON.stringify(why)}}`;
+  // One character per byte, so what is not touched is written back as it was.
+  const lines = bytes.toString("latin1").split(/(?<=\n)/);
+  const end = lines.findIndex((line, i) => i > 0 && line.startsWith("---"));
+  const at = lines.findIndex((line, i) => i < end && line.startsWith("scope:"));
+  const [ending] = lines[end - 1].match(/\r?\n$/);
+  let before = null, after = value;
+  if (at !== -1) {
+    before = Buffer.from(lines[at], "latin1").toString("utf8").trimEnd();
+    const raw = before.slice("scope:".length).trim();
+    const json = old ? scalarOf(raw) : raw.match(/^(?:null|~)?/)[0];
+    if (old && Object.keys(JSON.parse(json)).some((key) => key !== "touches" && key !== "why")) return { error: "it holds a key besides touches and why, which this would drop" };
+    const comment = raw.slice(json.length).trim();
+    if (comment) after += ` ${comment}`;
   }
-  return { touches, why };
+  lines.splice(at === -1 ? end : at, at === -1 ? 0 : 1, Buffer.from(after + ending).toString("latin1"));
+  return { bytes: Buffer.from(lines.join(""), "latin1"), before, after };
 }
