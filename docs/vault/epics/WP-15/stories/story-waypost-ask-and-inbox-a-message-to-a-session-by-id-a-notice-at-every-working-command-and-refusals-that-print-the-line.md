@@ -61,7 +61,7 @@ notice at its next working command, and answers.
 ## Acceptance Criteria
 
 - [x] the tests listed in the ADR under "Stage 2" pass — evidence: tests/inbox.test.mjs
-- [ ] an `ask` line pasted in `powershell.exe` 5.1 and `pwsh` 7 from an `npm pack` build reaches its recipient intact; recorded here
+- [x] an `ask` line pasted in `powershell.exe` 5.1 and `pwsh` 7 from an `npm pack` build reaches its recipient intact; recorded here — evidence: Technical Notes
 - [ ] the live run of the ADR in Claude Code, Codex and OpenCode is recorded here
 - [x] the notice's cost at exit with 0 and 200 messages, here and on a mount, is recorded; a p95 over 50 ms on a mount went to the owner — evidence: Technical Notes, 6.0 ms at worst
 
@@ -81,7 +81,8 @@ filled with `это мой файл, it's ready: я жду  два пробел�
 quoted as the line says, was run as PowerShell parses it (`Invoke-Expression`),
 through `waypost.ps1` and again through `waypost.cmd`: both messages were stored
 intact, shown by `waypost inbox`, answered with `--reply-to`, and the answer
-read and acknowledged. `pwsh` 7 is not installed there: not run.
+read and acknowledged. The same in PowerShell 7.7.1, run from its unpacked
+release archive with a pack of f3c2ff1, with the same result.
 `tests/inbox.test.mjs` 15 passed and 2 skipped, `who` 19 and
 `lib-session-identity` 9 passed there.
 
@@ -94,8 +95,26 @@ takes 230 ms on the Mac and 360 to 400 ms on Windows:
 | Windows 11, local disk | 2.7 / 3.2 | 2.7 / 3.6 |
 | Windows 11, `\\Mac\…` mount | 4.4 / 5.1 | 5.4 / 6.0 |
 
-`tests/inbox.test.mjs` also passes on Node 24.24.0 on the Mac, 17 of 17; Node 20
-and 22 wait for the first CI run that has this file.
+CI on f3c2ff1, which has this file, passed on Node 20, 22 and 24.
+
+The live run, on the Mac, in a throwaway repository set up with `waypost setup`,
+each harness started from an empty environment, with the owner's own settings
+and nothing approved automatically: Claude Code 2.1.316 (Haiku 5.5) and OpenCode
+1.18.33 (`deepseek-v4.1-flash-free`), each one live process for the whole round.
+The prompts named `waypost lease`, `waypost who` and "leave a message"; `ask`,
+`inbox` and `--reply-to` came from what Waypost printed.
+
+| Holder | Asker | What happened |
+|---|---|---|
+| Claude Code | OpenCode | refused by the lease, ran `who`, used the printed `ask` line; the holder saw the notice at `lease list`, released, replied; the asker saw its notice, read and acknowledged |
+| OpenCode | Claude Code | the same; the holder answered `not yet: …` and kept the lease; the asker read it, acknowledged and did not force |
+| Codex | — | not run: `codex exec` 0.179.0 stopped at the account's usage limit, which resets on 2026-12-27 |
+
+Seen on the way: a holder that is a one-shot `claude -p` has ended by the time
+it is asked, so its lease is taken over and `ask` says it will probably never
+be read, both as designed, but `waypost lease` prints only `leased` and not that
+it took the path over; without automatic approval OpenCode ended its turn when
+the owner's global rules sent it to a file outside the repository.
 
 Known and left: concurrent senders can overshoot the limits by a few messages
 (21 of 20); on a case-insensitive disk `Dev` and `dev` share one presence
