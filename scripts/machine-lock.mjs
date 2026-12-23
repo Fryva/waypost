@@ -27,7 +27,8 @@ export function lockOwnerGone(owner, presence, table, capacity) {
   if (owner.boot && capacity) {
     const bootNow = capacity.bootIdentity();
     if (!capacity.sameBoot(owner.boot, bootNow)) {
-      const drifting = owner.boot.kind === "epoch" && bootNow.kind === "epoch";
+      // The epoch on one side only is a probe that failed, not another boot.
+      const drifting = owner.boot.kind === "epoch" || bootNow.kind === "epoch";
       if (!drifting) return true;
       // uptime settles "another boot" for free; nothing here may spawn, so an
       // owner uptime cannot settle is KEPT, and the lock's own five-minute

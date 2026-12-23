@@ -187,9 +187,11 @@ export function slotLive(rec, {
   if (!processStillThere(rec, { table, platform, tasklist, now, kill })) return false;
   if (sameBoot(rec.boot, bootNow)) return true;
 
-  // A mismatch. On anything but the epoch fallback that is a real identifier
-  // disagreeing, and it decides on its own, as it always has.
-  if (!isEpoch(rec.boot) || !isEpoch(bootNow)) return false;
+  // A mismatch. Between two real identifiers it decides on its own, as it
+  // always has. The epoch on either side is no such evidence: where the other
+  // side has a real one, the probe itself failed (no file descriptors to spawn
+  // sysctl with), and that must not make a live holder stale.
+  if (!rec.boot || (!isEpoch(rec.boot) && !isEpoch(bootNow))) return false;
 
   // Free, and certain in the one direction it answers: a record claimed at a
   // higher uptime than now's is from another boot, whatever the authority is
@@ -204,6 +206,8 @@ export function slotLive(rec, {
   return !pastCap(rec, now);
 }
 
+const outOfDescriptors = (e) => e.code === "ENFILE" || e.code === "EMFILE";
+
 // ─── holders ─────────────────────────────────────────────────────────────
 //
 // Every record in the slot directory (<machineStateDir>/slots.<hostSlug>/),
@@ -214,11 +218,13 @@ export function slotLive(rec, {
 // directories earlier versions kept under older state roots (bin/waypost
 // legacySlotsDirs()), so an older Waypost's live holder still counts. A record
 // reached twice (one directory under two spellings) counts once.
+// Out of file descriptors is thrown, not skipped: a holder that could not be
+// read is not a free slot.
 export function readHolders({ dir, dirs = [], ...probes } = {}) {
   const files = [];
   for (const d of [dir, ...dirs].filter(Boolean)) {
     let names = [];
-    try { names = readdirSync(d); } catch { continue; }
+    try { names = readdirSync(d); } catch (e) { if (outOfDescriptors(e)) throw e; continue; }
     for (const name of names) files.push([d, name]);
   }
   if (!files.length) return { live: [], stale: [] };
@@ -240,7 +246,7 @@ export function readHolders({ dir, dirs = [], ...probes } = {}) {
     if (!name.endsWith(".json")) continue; // skips .lock and any stray entry
     const file = join(d, name);
     let rec;
-    try { rec = JSON.parse(readFileSync(file, "utf8")); } catch { continue; }
+    try { rec = JSON.parse(readFileSync(file, "utf8")); } catch (e) { if (outOfDescriptors(e)) throw e; continue; }
     if (!rec || !rec.id || !rec.proc) continue;
     if (ids.has(rec.id)) continue;
     ids.add(rec.id);

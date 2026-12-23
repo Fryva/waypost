@@ -43,11 +43,11 @@ async function handleCapacity(args) {
   }
 
   const dir = slotsDir(presence);
-  let holders;
+  let holders, peers;
   try { holders = capacity.readHolders({ dir, dirs: legacySlotsDirs(presence), authority: bootAuthority(capacity) }); }
   catch { holders = { live: [], stale: [] }; }
+  try { peers = readPeers({ authority: bootAuthority(capacity) }).live; } catch { peers = []; }
 
-  const peers = readPeers({ authority: bootAuthority(capacity) }).live;
   const stalls = readStallRecords(presence.hostSlug());
 
   let m;
