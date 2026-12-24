@@ -1570,6 +1570,7 @@ test("waypost prompt heavy prints the procedure", () => {
   assert.match(text, /waypost capacity/);
   assert.match(text, /waypost run --heavy/);
   assert.match(text, /exit 75|75\b/);
+  assert.match(text, /--no-fail-fast/, "one red test does not hide the suites after it");
   assert.ok(!/\/projectstore:/.test(text), "names no upstream slash command");
 });
 

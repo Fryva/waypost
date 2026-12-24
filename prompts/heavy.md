@@ -38,6 +38,12 @@ this is not scoped to the current project.
    it, runs with stdio inherited, and releases the slot on exit — whatever
    the exit code.
 
+   **A full test run goes to the end.** Where the runner stops at the first
+   red suite, pass the flag that keeps it going —
+   `cargo test --no-fail-fast`, `./gradlew test --continue` — so one failure
+   does not hide the suites after it and cost another full run. The exit code
+   still reports the failure.
+
    A job that stops using CPU, writing output and starting processes for 5
    minutes is killed (exit **124**), and a block on stderr names the command
    and what was idle. **On 124, read that block** (a command can return 124
