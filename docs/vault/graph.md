@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-23T11:05:28.098Z
+generated_at: 2026-12-24T06:47:54.185Z
 
 ---
 
@@ -107,6 +107,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-17/stories/story-waypost-clean-a-classified-plan-removal-after-a-yes-the-setup-audit.md | waypost clean: a classified plan, removal after a yes, the setup audit | story | done |
 | epics/WP-17/stories/story-waypost-size-the-read-only-scan-project-and-global.md | The toolchain registry and a tool-agnostic waypost size | story | done |
 | epics/WP-18/epic.md | Heavy work sized to the machine | epic | planned |
+| epics/WP-18/stories/story-a-heavy-job-launched-outside-any-project-is-measured-against-the-disk-of-the-project-this-session-last-worked-in.md | A heavy job launched outside any project is measured against the disk of the project this session last worked in | story | done |
 | epics/WP-18/stories/story-a-heavy-job-started-while-waypost-team-peers-run-sees-them-and-does-not-start-beside-them.md | A heavy job started while waypost team peers run sees them and does not start beside them | story | done |
 | epics/WP-18/stories/story-a-heavy-job-that-stalls-is-detected-killed-with-diagnostics-and-reported-to-the-agent.md | A heavy job that stalls is detected, killed with diagnostics and reported to the agent | story | done |
 | epics/WP-18/stories/story-a-live-holder-started-through-a-differently-cased-path-still-reads-as-live-on-windows.md | A live holder started through a differently cased path still reads as live on Windows | story | done |
@@ -521,6 +522,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-17/stories/story-waypost-clean-a-classified-plan-removal-after-a-yes-the-setup-audit.md | mdlink | epics/WP-17/epic.md |
 | epics/WP-17/stories/story-waypost-size-the-read-only-scan-project-and-global.md | mdlink | adr/disk-hygiene-by-discovery-a-toolchain-registry-a-machine-and-project-profile-and-cleanup-only-after-a-yes.md |
 | epics/WP-17/stories/story-waypost-size-the-read-only-scan-project-and-global.md | mdlink | epics/WP-17/epic.md |
+| epics/WP-18/epic.md | epic-contains | epics/WP-18/stories/story-a-heavy-job-launched-outside-any-project-is-measured-against-the-disk-of-the-project-this-session-last-worked-in.md |
 | epics/WP-18/epic.md | epic-contains | epics/WP-18/stories/story-a-heavy-job-started-while-waypost-team-peers-run-sees-them-and-does-not-start-beside-them.md |
 | epics/WP-18/epic.md | epic-contains | epics/WP-18/stories/story-a-heavy-job-that-stalls-is-detected-killed-with-diagnostics-and-reported-to-the-agent.md |
 | epics/WP-18/epic.md | epic-contains | epics/WP-18/stories/story-a-live-holder-started-through-a-differently-cased-path-still-reads-as-live-on-windows.md |
@@ -534,6 +536,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-18/epic.md | epic-contains | epics/WP-18/stories/story-waypost-capacity-the-machines-real-free-resources-measured-by-each-os.md |
 | epics/WP-18/epic.md | epic-contains | epics/WP-18/stories/story-waypost-run-heavy-a-machine-wide-slot-for-heavy-work.md |
 | epics/WP-18/epic.md | mdlink | adr/heavy-work-sized-to-the-machine-waypost-capacity-a-machine-wide-slot-and-a-rule-to-check-first.md |
+| epics/WP-18/stories/story-a-heavy-job-launched-outside-any-project-is-measured-against-the-disk-of-the-project-this-session-last-worked-in.md | mdlink | epics/WP-18/epic.md |
 | epics/WP-18/stories/story-a-heavy-job-started-while-waypost-team-peers-run-sees-them-and-does-not-start-beside-them.md | mdlink | epics/WP-18/epic.md |
 | epics/WP-18/stories/story-a-heavy-job-that-stalls-is-detected-killed-with-diagnostics-and-reported-to-the-agent.md | mdlink | adr/a-heavy-job-that-stops-using-cpu-is-killed-with-its-diagnostics-and-the-agent-is-told.md |
 | epics/WP-18/stories/story-a-heavy-job-that-stalls-is-detected-killed-with-diagnostics-and-reported-to-the-agent.md | mdlink | epics/WP-18/epic.md |

@@ -16,7 +16,7 @@ function parseHeavyMax(raw) {
 
 // Disk (disk-space ADR), per filesystem: reserve min(30 GiB, 15 %) + a share
 // per job and holder, min(20 GiB, 20 %). The owner's `floor` and the env
-// raise apply as written on the first (working dir), capped elsewhere.
+// raise apply as written on the working dir and the project, capped elsewhere.
 export const JOB_DISK_CAP = 20 * GB;
 export const JOB_DISK_DIVISOR = 5;
 export const SYSTEM_DISK_CAP = 30 * GB;
@@ -49,7 +49,7 @@ export function canStart({ cores, busy, available, total, holders = 0, max = nul
 
   // Tightest: the smallest margin.
   const list = (disks?.length ? disks : disk ? [disk] : []).filter((d, i) => !i || d.total > 0 && d.free >= 0).map((d, i) => {
-    const cap = (v, f) => i === 0 ? v : Math.min(v, d.total * f);
+    const cap = (v, f) => i === 0 || d.required ? v : Math.min(v, d.total * f);
     const share = cap(diskShare(d.total, diskRaise, floor?.share), 1 / JOB_DISK_DIVISOR);
     const reserve = floor ? cap(floor.reserve, SYSTEM_DISK_FRACTION) : systemReserve(d.total);
     const known = share > 0 && Number.isFinite(share + reserve + d.free);

@@ -226,7 +226,9 @@ that the Bash tool honours it and the shell snapshot does not rewrite PATH.
 4. Harnesses for adapters first: Claude Code, Codex, OpenCode?
 5. Move `WAYPOST_BESIDE_HEAVY`, `--beside-agents` and `WAYPOST_DISK_CHECK=off`
    behind the owner gate, or keep them as documented residual risk?
-6. Close the WP-18 project-root gap with a session-to-root record?
+6. Close the WP-18 project-root gap with a session-to-root record? Answered
+   by the owner on 2026-12-24: yes; the rules are in the disk-space ADR,
+   Decision 1, "The session's project".
 
 ## Acceptance
 

@@ -147,8 +147,10 @@ async function main() {
   // would make two live worktrees write one presence record and one lease
   // name; qualify it by the worktree, once, deterministically (ADR-0010).
   // An explicit --id means what it says.
-  process.env.WAYPOST_SESSION_ID = pinnedSessionId(!sessionIdFlag(process.argv) && isLinkedWorktree() ? `-wt${worktreeTag()}` : "");
+  const own = sessionIdFlag(process.argv) ? null : pinnedSessionId();
+  process.env.WAYPOST_SESSION_ID = pinnedSessionId(own && isLinkedWorktree() ? `-wt${worktreeTag()}` : "");
   await heartbeat(cmd);
+  if (own) (await import(SCRIPT_URL("session-project"))).recordSessionProject(own);
   // At exit, so a refused command says it too (ADR "Find and ask", §3).
   if (!silent && !process.env.WAYPOST_HEAVY_SLOT && !QUIET_COMMANDS.has(cmd) && cmd !== "inbox" && !flag(rest, "--json")) {
     try { process.on("exit", (await import(SCRIPT_URL("peer-inbox"))).notice); } catch { /* advisory */ }

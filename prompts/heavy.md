@@ -65,7 +65,8 @@ this is not scoped to the current project.
    once. Either way, if it still refuses, report it: freeing more is the
    owner's call (`waypost clean`, or `waypost size --global` off the
    repository's disk). Launching from another directory to dodge a disk
-   refusal is running outside waypost: report it. `--beside-agents` is the
+   refusal is running outside waypost: report it. From a directory in no
+   project, the disk of the project this session last worked in is read too. `--beside-agents` is the
    owner's call, not an agent's. Either:
    - report the reason to whoever is waiting on it and stop, or
    - retry later, or
