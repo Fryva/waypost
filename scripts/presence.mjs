@@ -340,6 +340,12 @@ function main() {
     process.stderr.write("waypost lease: --id takes a session id: --id <session>\n");
     process.exit(1);
   }
+  // An option ignored here would leave its value to be taken for a path.
+  const stray = head.find((a, i) => a.startsWith("-") && !["--json", "--force", "--id"].includes(a) && head[i - 1] !== "--id");
+  if (stray && sub !== "watch") {
+    process.stderr.write(`waypost lease: unknown option ${stray} (a path of that name: ./${stray})\n`);
+    process.exit(1);
+  }
   const json = head.includes("--json");
   const paths = head.filter((a, i) => !a.startsWith("--") && head[i - 1] !== "--id").concat(rest.slice(head.length + 1));
   // bin/waypost sets WAYPOST_SESSION_ID before spawning this script (G-1); the
@@ -360,6 +366,7 @@ function main() {
       if (!paths.length) { process.stderr.write("waypost lease: usage: waypost lease <path…>\n"); process.exit(1); }
       beat(vault, sid, { harness: process.env.WAYPOST_HARNESS || null });
       const out = acquire(vault, paths, { sessionId: sid, force: head.includes("--force") });
+      if (out.results.some((r) => !r.ok)) process.exitCode = 1;
       if (json) { process.stdout.write(JSON.stringify(out, null, 2) + "\n"); return; }
       for (const r of out.results) {
         if (r.ok) {
@@ -376,7 +383,6 @@ function main() {
       if (out.storage.kind !== "local") {
         process.stdout.write(`\n(${out.storage.provider}: waited ${out.settle_ms}ms for the write to settle; another device's lease can still be up to ~${Math.round(out.storage.lag_ms / 1000)}s behind)\n`);
       }
-      if (out.results.some((r) => !r.ok)) process.exitCode = 1;
       return;
     }
     case "release": {

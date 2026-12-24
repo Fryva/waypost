@@ -488,7 +488,7 @@ function leaseCli() {
   const run = (...args) => cli(args, 0).stdout;
   const refused = (...args) => cli(args, 1).stderr;
   const held = () => JSON.parse(run("list", "--json")).map((l) => `${l.session} ${l.path}`).sort();
-  return { proj, vault, run, refused, held };
+  return { proj, vault, cli, run, refused, held };
 }
 
 test("`waypost lease --force <path>` leases the path: a flag before it does not turn the command into a list", () => {
@@ -533,6 +533,36 @@ test("paths after a bare `--` are literal for `waypost lease`, whatever they loo
   assert.deepEqual(held(), ["me --force", "me --id", "me list", "me x.ts"]);
   run("release", "--", "--force");
   assert.deepEqual(held(), ["me --id", "me list", "me x.ts"]);
+});
+
+test("`waypost lease --json` exits 1 when a path is refused, as the text form does", () => {
+  const { proj, vault, run, cli, held } = leaseCli();
+  withProject(proj, () => {
+    peerFile(vault, { session: "remote", seq: 1 });
+    peers(vault, { self: "me" });
+    leaseFile(vault, { path: "a.ts", session: "remote" });
+  });
+  cli(["a.ts"], 1);
+  const { results } = JSON.parse(cli(["a.ts", "b.ts", "--json"], 1).stdout);
+  assert.deepEqual(results.map((r) => [r.path, r.ok]).sort(), [["a.ts", false], ["b.ts", true]]);
+  assert.equal(JSON.parse(run("b.ts", "--json")).results[0].ok, true);
+  assert.deepEqual(held(), ["me b.ts", "remote a.ts"]);
+});
+
+test("`waypost lease` refuses an option it does not know instead of leasing its value", () => {
+  const { run, refused, held } = leaseCli();
+  run("mine.ts");
+  for (const args of [["--harness", "codex"], ["a.ts", "--harness", "codex"], ["-f", "a.ts"], ["a.ts", "--json=true"],
+    ["release", "--all"], ["list", "--mine"]]) {
+    const option = args.find((a) => a.startsWith("-"));
+    assert.ok(refused(...args).includes(`unknown option ${option}`), args.join(" "));
+  }
+  assert.deepEqual(held(), ["me mine.ts"]);
+  // Both spellings of such a path: PowerShell drops a bare `--` on the way.
+  run("--", "-f");
+  assert.match(refused("-g"), /\.\/-g\)/);
+  run("./-g");
+  assert.deepEqual(held(), ["me -f", "me -g", "me mine.ts"]);
 });
 
 test("lease list groups adjacent owners without losing flags, duplicates or singleton rows", () => {
