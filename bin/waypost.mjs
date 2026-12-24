@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { accountStateDir, expandHome, isLinkedWorktree, legacyDirsToMove, legacyStateDirs, machineStateDir, pinnedSessionId, sessionIdFlag, worktreeTag } from "../scripts/lib.mjs";
-import { SCRIPT_URL, asksHelp, fail, flag, importFailure, opt, positionals, printInfo, readConfig, refuseLostId, run, splitAtTerminator, withRegistryHome } from "./cli/core.mjs";
+import { SCRIPT_URL, asksHelp, fail, flag, importFailure, opt, positionals, printInfo, readConfig, refuseLostId, run, sessionArgs, splitAtTerminator, withRegistryHome } from "./cli/core.mjs";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
@@ -146,9 +146,8 @@ async function main() {
   // constant WAYPOST_SESSION_ID, a Claude session driving two worktrees)
   // would make two live worktrees write one presence record and one lease
   // name; qualify it by the worktree, once, deterministically (ADR-0010).
-  // An explicit --id means what it says.
-  const own = sessionIdFlag(process.argv) ? null : pinnedSessionId();
-  process.env.WAYPOST_SESSION_ID = pinnedSessionId(own && isLinkedWorktree() ? `-wt${worktreeTag()}` : "");
+  const ids = sessionArgs(args), own = sessionIdFlag(ids) ? null : pinnedSessionId("", ids);
+  process.env.WAYPOST_SESSION_ID = pinnedSessionId(own && isLinkedWorktree() ? `-wt${worktreeTag()}` : "", ids);
   await heartbeat(cmd);
   if (own) (await import(SCRIPT_URL("session-project"))).recordSessionProject(own);
   // At exit, so a refused command says it too (ADR "Find and ask", §3).

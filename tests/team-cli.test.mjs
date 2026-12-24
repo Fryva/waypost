@@ -1,5 +1,5 @@
 // Children spawned from this file never move a developer's real machine state.
-import "./env.mjs";
+import { ambientEnv } from "./env.mjs";
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, realpathSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -38,6 +38,26 @@ function fixture({ storyStatus } = {}) {
  ok('create',join('vault',task),'--','--id','fixture-team','--policy','policy.json','--confirm-local');
  return { root, run, runCli, ok, taskPath };
 }
+
+// `--id` is the session for every other command.
+test('`team create --id` names the team: the caller keeps its own session and claim', () => {
+ const f=fixture(), story=join(f.root,'vault/epics/FX/stories/story-mine.md');
+ mkdirSync(dirname(story),{recursive:true});
+ writeFileSync(story,'---\ntype: story\nid: story-mine\nepic: FX\ntitle: Mine\nstatus: in-progress\n---\n');
+ const as=(session,...args)=>spawnSync(process.execPath,[cli,...args],{cwd:f.root,encoding:'utf8',env:{...ambientEnv(),WAYPOST_PROJECT_DIR:f.root,WAYPOST_SESSION_ID:session}});
+ const create=(session,team)=>as(session,'team','create',story,'--id',team,'--policy','policy.json','--confirm-local');
+ const claim=as('lead','sessions','--claim',story); assert.equal(claim.status,0,claim.stderr);
+ // Another session is refused, even when it names the team after the holder.
+ for(const team of ['a-team','lead']){const r=create('other',team);assert.equal(r.status,1,r.stdout);assert.match(r.stderr,/foreign-story-claim-requires-handoff/);}
+ const made=create('lead','a-team'); assert.equal(made.status,0,made.stderr);
+ assert.equal(JSON.parse(made.stdout).result.team,'a-team');
+ const seen=()=>readdirSync(join(f.root,'vault/.projectstore/presence')).sort();
+ assert.deepEqual(seen(),['lead.json','other.json']);
+ // `join` names no team with it: there it is the session, as everywhere else.
+ const joined=as('lead','team','join','a-team','--id','member','--model','model.json','--credential','m.json'); assert.equal(joined.status,0,joined.stderr);
+ const [participant]=Object.values(JSON.parse(as('lead','team','status','a-team').stdout).teams[0].participants);
+ assert.equal(participant.session,'member'); assert.deepEqual(seen(),['lead.json','member.json','other.json']);
+});
 
 test('real CLI refuses team-bound story writes before lifecycle, authority, claims or views change', () => {
  // No Git fixture: all coordination, including authority and claims, is under
