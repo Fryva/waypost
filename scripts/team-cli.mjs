@@ -442,7 +442,8 @@ export async function main(argv = process.argv.slice(2)) {
   if (mode === 'create') {
     cred = ownerCredential(resolve(opt('--owner-credential') || defaultOwner));
     const task = taskKey(target, cfg); team = opt('--id') || 'team-' + randomUUID();
-    const foreign = claimsOf(cfg.vault_path).filter(x => x.session !== sessionId() && x.story && task.endsWith(x.story.split('/').at(-1) + '.md'));
+    // sessionId([]): `--id` is the team here, not the session.
+    const foreign = claimsOf(cfg.vault_path).filter(x => x.session !== sessionId([]) && x.story && task.endsWith(x.story.split('/').at(-1) + '.md'));
     if (foreign.length) throw new Error('foreign-story-claim-requires-handoff');
     command = { type: 'create', team, task, owner_hash: cred.token_hash, ...(argv.includes('--native-policy-bootstrap')?{native_policy_bootstrap:true}:{quota_policy:{protocol:1,automatic_redistribution:true}}), policy: opt('--policy') ? json(resolve(opt('--policy'))) : bootPolicy(at) };
   } else if (mode === 'join') {
@@ -484,7 +485,7 @@ export async function main(argv = process.argv.slice(2)) {
     confirmedLocal: flag('--confirm-local'),
     authorize: state => {if(authorizeActor(state,team,cred)!==actor)throw new Error('authority-actor-changed');},
     validateNew: (_state,c) => {
-      if(c.type==='create' && claimsOf(cfg.vault_path).some(x=>x.session!==sessionId() && x.story && c.task.endsWith(x.story.split('/').at(-1)+'.md')))throw new Error('foreign-story-claim-requires-handoff');
+      if(c.type==='create' && claimsOf(cfg.vault_path).some(x=>x.session!==sessionId([]) && x.story && c.task.endsWith(x.story.split('/').at(-1)+'.md')))throw new Error('foreign-story-claim-requires-handoff');
     },
   }));
 }

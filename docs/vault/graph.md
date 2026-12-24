@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-24T16:26:01.108Z
+generated_at: 2026-12-24T17:44:27.829Z
 
 ---
 
@@ -92,6 +92,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-15/stories/story-waypost-lease-reads-flags-in-any-position-a-path-after-a-flag-is-leased-and-the-value-of-id-is-not-a-path.md | waypost lease reads flags in any position: a path after a flag is leased, and the value of --id is not a path | story | done |
 | epics/WP-15/stories/story-waypost-lease-refuses-an-option-where-id-expects-a-session-so-an-empty-variable-never-leases-under-the-name-of-a-flag.md | waypost lease refuses an option where --id expects a session, so an empty variable never leases under the name of a flag | story | done |
 | epics/WP-15/stories/story-waypost-lease-refuses-an-unknown-option-and-lease-json-exits-1-when-a-path-is-refused.md | waypost lease refuses an unknown option, and lease --json exits 1 when a path is refused | story | done |
+| epics/WP-15/stories/story-waypost-team-create-id-names-the-team-not-the-session-that-runs-it.md | waypost team create --id names the team, not the session that runs it | story | done |
 | epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it.md | waypost who names who holds a path and in which tree, and refusals point to it | story | done |
 | epics/WP-15/stories/story-when-git-refuses-a-worktree-over-its-owner-waypost-says-so-instead-of-advising-bind.md | when git refuses a worktree over its owner, waypost says so instead of advising bind | story | done |
 | epics/WP-16/epic.md | Decisions that check themselves | epic | planned |
@@ -459,6 +460,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-waypost-lease-reads-flags-in-any-position-a-path-after-a-flag-is-leased-and-the-value-of-id-is-not-a-path.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-waypost-lease-refuses-an-option-where-id-expects-a-session-so-an-empty-variable-never-leases-under-the-name-of-a-flag.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-waypost-lease-refuses-an-unknown-option-and-lease-json-exits-1-when-a-path-is-refused.md |
+| epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-waypost-team-create-id-names-the-team-not-the-session-that-runs-it.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it.md |
 | epics/WP-15/epic.md | epic-contains | epics/WP-15/stories/story-when-git-refuses-a-worktree-over-its-owner-waypost-says-so-instead-of-advising-bind.md |
 | epics/WP-15/epic.md | mdlink | adr/0010-coordination-follows-the-repository.md |
@@ -488,6 +490,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-15/stories/story-waypost-lease-reads-flags-in-any-position-a-path-after-a-flag-is-leased-and-the-value-of-id-is-not-a-path.md | mdlink | epics/WP-15/epic.md |
 | epics/WP-15/stories/story-waypost-lease-refuses-an-option-where-id-expects-a-session-so-an-empty-variable-never-leases-under-the-name-of-a-flag.md | mdlink | epics/WP-15/epic.md |
 | epics/WP-15/stories/story-waypost-lease-refuses-an-unknown-option-and-lease-json-exits-1-when-a-path-is-refused.md | mdlink | epics/WP-15/epic.md |
+| epics/WP-15/stories/story-waypost-team-create-id-names-the-team-not-the-session-that-runs-it.md | mdlink | epics/WP-15/epic.md |
 | epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it.md | mdlink | adr/find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step.md |
 | epics/WP-15/stories/story-waypost-who-names-who-holds-a-path-and-in-which-tree-and-refusals-point-to-it.md | mdlink | epics/WP-15/epic.md |
 | epics/WP-15/stories/story-when-git-refuses-a-worktree-over-its-owner-waypost-says-so-instead-of-advising-bind.md | mdlink | epics/WP-15/epic.md |

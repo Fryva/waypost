@@ -136,6 +136,12 @@ function refuseLostId(args) {
   process.exit(["ask", "inbox"].includes(args[0]) ? 2 : 1); // their own grammar's exit
 }
 
+// The words where an explicit `--id` names the session. In `team create <story>
+// --id <team>` it names the team, so there are none.
+function sessionArgs(args) {
+  return args[0] === "team" && args[1] === "create" ? [] : args;
+}
+
 function flag(args, name) {
   const { head } = splitAtTerminator(args);
   return head.includes(name) || head.some((a) => a === `${name}=true`);
@@ -344,4 +350,4 @@ function bootAuthority(capacity) {
   return BOOT_AUTHORITY;
 }
 
-export { importFailure, printInfo, INHERITED_SESSION_ID, INHERITED_HARNESS, INHERITED_PROC, ROOT, SCRIPT, SCRIPT_URL, VERSION, fail, run, runJson, projectRoot, configPath, readConfig, VALUED, splitAtTerminator, refuseLostId, flag, opt, asksHelp, positionals, withRegistryHome, registryReadFailed, detectedHarnesses, runningHarness, passThrough, GB, tildeHome, warnedCleanNowProbed, lastCleanNowHonored, cleanNow, warnIfProbed, BOOT_AUTHORITY, bootAuthority };
+export { importFailure, printInfo, INHERITED_SESSION_ID, INHERITED_HARNESS, INHERITED_PROC, ROOT, SCRIPT, SCRIPT_URL, VERSION, fail, run, runJson, projectRoot, configPath, readConfig, VALUED, splitAtTerminator, refuseLostId, sessionArgs, flag, opt, asksHelp, positionals, withRegistryHome, registryReadFailed, detectedHarnesses, runningHarness, passThrough, GB, tildeHome, warnedCleanNowProbed, lastCleanNowHonored, cleanNow, warnIfProbed, BOOT_AUTHORITY, bootAuthority };
