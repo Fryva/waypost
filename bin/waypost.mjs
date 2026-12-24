@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { accountStateDir, expandHome, isLinkedWorktree, legacyDirsToMove, legacyStateDirs, machineStateDir, pinnedSessionId, sessionIdFlag, worktreeTag } from "../scripts/lib.mjs";
-import { SCRIPT_URL, asksHelp, fail, flag, importFailure, opt, positionals, printInfo, readConfig, run, splitAtTerminator, withRegistryHome } from "./cli/core.mjs";
+import { SCRIPT_URL, asksHelp, fail, flag, importFailure, opt, positionals, printInfo, readConfig, refuseLostId, run, splitAtTerminator, withRegistryHome } from "./cli/core.mjs";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
@@ -117,6 +117,7 @@ async function main() {
   let [cmd = "", ...rest] = args;
   if (asksHelp(cmd, rest)) cmd = "help";
   if (await printInfo(cmd)) return;
+  refuseLostId(args);
   if (cmd) await migrateStateIfNeeded();
   // The harness process first (ADR-0007 amendment): the scripts this command
   // spawns beat as well, and from inside them the nearest ancestor is this very

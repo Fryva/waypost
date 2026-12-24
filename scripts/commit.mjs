@@ -319,7 +319,7 @@ function main() {
   // An unknown flag is refused for the same reason: `-a` out of git habit, or a
   // path that starts with "-", would otherwise also commit the whole index.
   const stray = args.filter((a, i) => !(VALUED_FLAGS.includes(args[i - 1]) || VALUED_FLAGS.includes(a)
-    || BOOLEAN_FLAGS.includes(a) || a.startsWith("--id=") || a.startsWith("--task=")));
+    || BOOLEAN_FLAGS.includes(a) || a.startsWith("--task=")));
   if (stray.length) {
     die(`${stray.map((s) => `'${s}'`).join(" ")}: not an option of waypost commit, and paths are taken only after "--"; nothing was committed.\n`
       + `       waypost commit -m "<what>" [--story <id>] [--all] -- <paths>. A message with spaces needs quotes.\n`

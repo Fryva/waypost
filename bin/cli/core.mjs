@@ -1,5 +1,5 @@
 // Waypost CLI: core.
-import { bindingInfo, readConfig as readConfigLib } from "../../scripts/lib.mjs";
+import { bindingInfo, readConfig as readConfigLib, sessionIdFlag } from "../../scripts/lib.mjs";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -122,6 +122,18 @@ const VALUED = new Set(["--harness", "--layout", "--lang", "--only", "--id",
 function splitAtTerminator(args) {
   const i = args.indexOf("--");
   return i === -1 ? { head: args, tail: [] } : { head: args.slice(0, i), tail: args.slice(i + 1) };
+}
+
+// The entry reads `--id` for every command, before any of them checks its
+// arguments. `--id $SID` with SID empty would act as this very session
+// (`sessions --release` drops its own claim), or as one named after the next
+// option; `--id=x` is read by nobody, unless it is the text of a message.
+function refuseLostId(args) {
+  const { head } = splitAtTerminator(args);
+  const lost = (v = "") => v.startsWith("-") || !sessionIdFlag(["--id", v.trim()]);
+  if (!head.some((a, i) => (a === "--id" ? lost(head[i + 1]) : a.startsWith("--id=") && !["-m", "--message"].includes(head[i - 1])))) return;
+  process.stderr.write("waypost: --id needs an id as the next word: --id <id>; nothing was done\n");
+  process.exit(["ask", "inbox"].includes(args[0]) ? 2 : 1); // their own grammar's exit
 }
 
 function flag(args, name) {
@@ -332,4 +344,4 @@ function bootAuthority(capacity) {
   return BOOT_AUTHORITY;
 }
 
-export { importFailure, printInfo, INHERITED_SESSION_ID, INHERITED_HARNESS, INHERITED_PROC, ROOT, SCRIPT, SCRIPT_URL, VERSION, fail, run, runJson, projectRoot, configPath, readConfig, VALUED, splitAtTerminator, flag, opt, asksHelp, positionals, withRegistryHome, registryReadFailed, detectedHarnesses, runningHarness, passThrough, GB, tildeHome, warnedCleanNowProbed, lastCleanNowHonored, cleanNow, warnIfProbed, BOOT_AUTHORITY, bootAuthority };
+export { importFailure, printInfo, INHERITED_SESSION_ID, INHERITED_HARNESS, INHERITED_PROC, ROOT, SCRIPT, SCRIPT_URL, VERSION, fail, run, runJson, projectRoot, configPath, readConfig, VALUED, splitAtTerminator, refuseLostId, flag, opt, asksHelp, positionals, withRegistryHome, registryReadFailed, detectedHarnesses, runningHarness, passThrough, GB, tildeHome, warnedCleanNowProbed, lastCleanNowHonored, cleanNow, warnIfProbed, BOOT_AUTHORITY, bootAuthority };

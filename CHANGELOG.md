@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Every command refuses `--id` without an id after it: nothing, an empty value or an option in its place, and `--id=<id>`, which nothing read. With `SID` empty, `waypost sessions --release --id $SID` dropped the caller's own claim, `--end` ended its session, and an option that followed was recorded as a live session of that name. The refusal comes before anything is recorded (WP-15).
+
 - `waypost lease --id $SID --json <path>` with `SID` empty took `--json` for the session id, exited 0 and leased the path to a session of that name, which then refused the caller's own commit. An option where `--id` expects a session is now refused (WP-15).
 
 - `waypost lease <path> --json` exits 1 when a path is refused, as the text form does; it exited 0, so a script took the path for leased. `waypost lease` refuses an option it does not know: `waypost lease --harness codex` leased a file named `codex`. A path that starts with `-` is written `./-name`, or goes after `--` (WP-15).
