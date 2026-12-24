@@ -804,6 +804,7 @@ test("readDisks: the project root is read even on network storage, once per file
   const r = readDisks("/w", deps);
   const p = r.find((d) => d.role === "project root");
   assert.ok(p && !p.error && p.free === 5 * 1024 ** 3);
+  assert.equal(p.required, true, "the owner's setting and the refusal text go by it");
 });
 test("readDisks: a required project root that cannot be read or is missing is reported as required, never lifted to an ancestor", () => {
   const base = { platform: "linux", home: () => "/h", temp: () => "/t", storage: () => ({ kind: "local" }) };
@@ -854,7 +855,7 @@ test("measure: a full or unreadable working directory's disk also says not to la
 });
 test("measure: a full project disk refuses and says not to launch from another directory", async () => {
   const GiB = 1024 ** 3;
-  const disks = [{ free: 400 * GiB, total: 460 * GiB }, { role: "project root", path: "Y:\\proj", free: 40 * GiB, total: 494 * GiB }];
+  const disks = [{ free: 400 * GiB, total: 460 * GiB }, { role: "project root", path: "Y:\\proj", required: true, free: 40 * GiB, total: 494 * GiB }];
   const m = await measure({ dir: "C:\\Users\\frost", env: { WAYPOST_CAPACITY_PROBE: JSON.stringify({ ...PROBE, disks }) } });
   assert.equal(m.can_start, 0); assert.match(m.reason, /^disk: 40\.0 GB free at /); assert.match(m.reason, /\(project root\)/); assert.match(m.reason, /do not launch from another directory/);
 });

@@ -6,6 +6,7 @@ import { appendCleanLog } from "./remove.mjs";
 import { EX_TEMPFAIL, REASON_PRINT_MS, WAIT_POLL_MS, claimSlot, delay, parseDuration, recordAuthority, recordJob, shellQuote, signalNumber, slotWhere, slotsDir } from "./slots.mjs";
 import { DEFAULT_STALL_MS, SAMPLE_MS, Watch, diagnostics, killJob, redact, sample, scopeOf, treeLines } from "../../scripts/watchdog.mjs";
 import { readStallSetting, writeStallRecord } from "../../scripts/stall-record.mjs";
+import { settleSessionProject } from "../../scripts/session-project.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants as fsConstants, readFileSync, statSync, writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
@@ -306,12 +307,15 @@ async function handleRun(args) {
   // never changes while this process waits, and nothing may spawn inside
   // claimSlot's own lock either way.
   const where = slotWhere(process.cwd());
+  // Settled once as well: a command of this session in another project must not
+  // change the disk a waiting job is measured against.
+  const session = settleSessionProject(process.cwd());
   let cleanedForDisk = false;
   let deleterGraceUntil = 0;
 
   for (;;) {
     let claim;
-    try { claim = await claimSlot(dir, argv, capacity, presence, where, { agents: true, beside: besideAgents }); }
+    try { claim = await claimSlot(dir, argv, capacity, presence, where, { agents: true, beside: besideAgents, session }); }
     catch (e) {
       // Out of file descriptors, the machine's or this process's, passes on its
       // own: "not now", like a busy slot. Anything else still ends the command.

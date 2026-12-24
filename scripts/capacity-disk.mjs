@@ -5,6 +5,7 @@ import { posix, win32 } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { mountTypeOf, storageOf } from "./presence-storage.mjs";
+import { sessionProject } from "./session-project.mjs";
 
 // Free space on the filesystem holding `path` (the disk-space ADR): one
 // statfs reading, never cached. An unreadable filesystem reads as NaN — the
@@ -54,6 +55,7 @@ const RAM_FS = new Set([0x01021994, 0x858458f6]);
 export function readDisks(dir = process.cwd(), {
   env = process.env, statfs = statfsSync, stat = statSync, exists = existsSync,
   home = homedir, temp = tmpdir, storage = storageOf, mountType = mountTypeOf, platform = process.platform, run = driveInfoRun,
+  session = sessionProject,
 } = {}) {
   const { dirname, parse, resolve } = platform === "win32" ? win32 : posix;
   // Windows reports device 0 for every network drive: the drive tells them apart.
@@ -68,8 +70,10 @@ export function readDisks(dir = process.cwd(), {
   // The project's own disk, whatever directory the job is launched from: a
   // launch directory elsewhere must not lift a refusal. Required — unreadable
   // is "cannot start" — and a network or shared drive is read, not skipped.
-  const projectDir = env.WAYPOST_PROJECT_DIR || env.CLAUDE_PROJECT_DIR || null;
-  if (projectDir) extra.unshift(["project root", projectDir, true]);
+  // With none named, the project this session last worked in (session-project.mjs).
+  const named = env.WAYPOST_PROJECT_DIR || env.CLAUDE_PROJECT_DIR || null;
+  const last = named ? null : session(dir, { env });
+  if (named || last) extra.unshift([named ? "project root" : "this session's project", named || last, true]);
   for (const [role, raw, required] of extra) {
     let path = null;
     try {
@@ -78,7 +82,12 @@ export function readDisks(dir = process.cwd(), {
       path = resolve(dir, path);
       // The project root is never read at an ancestor: a missing or unmounted
       // project directory is unreadable, not "the disk above it".
-      if (required && !exists(path)) { out.push({ role, path, required, error: "unreadable (not found)" }); continue; }
+      if (required && !exists(path)) {
+        let why = "not found";
+        try { stat(path); } catch (e) { if (e.code && e.code !== "ENOENT") why = e.code; }
+        out.push({ role, path, required, error: `unreadable (${why})` });
+        continue;
+      }
       while (!exists(path) && path !== parse(path).root) path = dirname(path);
       // Storage before stat, so a network mount is skipped unread. On macOS
       // /Volumes is "network" for coordination; for the disk, an external
@@ -92,7 +101,7 @@ export function readDisks(dir = process.cwd(), {
       const s = required ? readDisk(path, statfs, { platform, run, stat }) : statfs(path);
       if (required) {
         if (!(Number.isFinite(s.free) && s.total > 0)) { out.push({ role, path, required, error: "unreadable" }); continue; }
-        out.push({ role, path, free: s.free, total: s.total });
+        out.push({ role, path, required, free: s.free, total: s.total });
         continue;
       }
       if (platform === "linux" && RAM_FS.has(Number(s.type))) { out.push({ role, path, error: "RAM-backed (tmpfs)" }); continue; }

@@ -76,6 +76,8 @@ CLI. All cleanup computation modules share the same no-removal ADR guards.
 fallbacks, using the shared default probe wrappers.
 `scripts/capacity-disk.mjs` owns free-space readings, the choice of filesystems a
 heavy job writes to and the Windows fallback for network drives.
+`scripts/session-project.mjs` records, per harness session, the project of its
+last Waypost command, which that choice reads when no project root is named.
 `scripts/capacity-probes.mjs` owns the default OS/file/command/timer wrappers;
 `scripts/capacity-boot.mjs` owns boot identifiers, authority and comparisons.
 `scripts/capacity-admission.mjs` owns pure heavy-work admission arithmetic and
@@ -532,7 +534,8 @@ decisions get accepted.
   `CLAUDE_PLUGIN_ROOT`, the directory above `scripts/`). `bin/waypost` always uses
   the tree it belongs to and sets this for its own children.
 - `WAYPOST_SESSION_ID`, `WAYPOST_HARNESS`, `WAYPOST_PROVIDER` — session identity and labels.
-- `WAYPOST_NO_BEAT=1` — disable the automatic presence heartbeat.
+- `WAYPOST_NO_BEAT=1` — disable the automatic presence heartbeat and the record of
+  the session's project (`scripts/session-project.mjs`).
 - `WAYPOST_NO_OFFER=1` — never show the one-line offer to connect other projects
   (`waypost setup --projects`).
 - Bind config: `.waypost/projectstore.json` (legacy `.claude/projectstore.json`);

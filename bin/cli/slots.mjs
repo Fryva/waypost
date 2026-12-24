@@ -107,10 +107,11 @@ function slotWhere(dir) {
 // and the claim goes on.
 // `disk: false` — the commands that free space or only measure it (clean,
 // size --global, setup --audit) are never refused for lack of it.
-async function claimSlot(dir, argv, capacity, presence, where = null, { agents = false, beside = false, disk = true } = {}) {
+// `session` — how readDisks finds the session's project, settled by `run --heavy`.
+async function claimSlot(dir, argv, capacity, presence, where = null, { agents = false, beside = false, disk = true, session } = {}) {
   // The disk is read before the lock: a statfs on a hung mount must not hold
   // the machine-wide lock (the disk-space ADR).
-  const reading = !disk ? undefined : typeof capacity.readDisks === "function" ? capacity.readDisks(process.cwd())
+  const reading = !disk ? undefined : typeof capacity.readDisks === "function" ? capacity.readDisks(process.cwd(), { session })
     : typeof capacity.readDisk === "function" ? capacity.readDisk(process.cwd()) : undefined;
   const lockDir = await acquireLock(dir, presence, capacity);
   if (!lockDir) {

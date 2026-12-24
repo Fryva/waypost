@@ -318,7 +318,9 @@ function diskReason(started, unreadable, memoryResult) {
   const r = started.reason;
   if (unreadable && (!r || r.startsWith("disk:"))) return `disk: free space unknown at ${unreadable.path} (${unreadable.role}): ${unreadable.error} — ${NO_DETOUR}`;
   if (r === "disk: free space unknown") return `${r} at ${started.disk_tight?.path ?? "the working directory"} — ${NO_DETOUR}`;
-  if (r?.startsWith("disk:") && ["project root", "working directory"].includes(started.disk_tight?.role)) return `${r} — ${NO_DETOUR}`;
+  // The refusal's automatic cleanup works in the launch directory's repository.
+  if (r?.startsWith("disk:") && started.disk_tight?.required) return `${r} — a launch from the project tries its automatic cleanup first — ${NO_DETOUR}`;
+  if (r?.startsWith("disk:") && started.disk_tight?.role === "working directory") return `${r} — ${NO_DETOUR}`;
   if (r?.startsWith("memory:") && /pressure critical$/.test(memoryResult.probe)) return `${r} (memory pressure critical)`;
   return r;
 }

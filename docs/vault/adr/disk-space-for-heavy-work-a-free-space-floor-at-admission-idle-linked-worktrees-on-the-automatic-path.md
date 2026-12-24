@@ -12,7 +12,7 @@ superseded_by: null
 review_status: pending
 reviewed_at: null
 drafted_by: {"harness":"claude","provider":null,"date":"2026-11-06"}
-code_refs: ["scripts/capacity-admission.mjs", "scripts/capacity-disk.mjs", "scripts/capacity.mjs", "bin/cli/capacity.mjs", "bin/cli/run.mjs", "bin/cli/slots.mjs", "bin/cli/clean.mjs", "bin/cli/size.mjs", "bin/cli/setup.mjs", "bin/cli/auto-clean.mjs", "bin/cli/help.mjs", "scripts/lib-machine-state.mjs", "tests/disk-floor.test.mjs", "scripts/cleanup-selection.mjs", "prompts/heavy.md", "docs/cli-reference.md", ".github/workflows/ci.yml", "tests/capacity-admission.test.mjs", "tests/capacity.test.mjs", "tests/cleanup.test.mjs", "tests/cleanup-selection.test.mjs", "tests/limit.test.mjs"]
+code_refs: ["scripts/capacity-admission.mjs", "scripts/capacity-disk.mjs", "scripts/session-project.mjs", "scripts/capacity.mjs", "bin/cli/capacity.mjs", "bin/cli/run.mjs", "bin/cli/slots.mjs", "bin/cli/clean.mjs", "bin/cli/size.mjs", "bin/cli/setup.mjs", "bin/cli/auto-clean.mjs", "bin/cli/help.mjs", "scripts/lib-machine-state.mjs", "tests/disk-floor.test.mjs", "scripts/cleanup-selection.mjs", "prompts/heavy.md", "docs/cli-reference.md", ".github/workflows/ci.yml", "tests/capacity-admission.test.mjs", "tests/capacity.test.mjs", "tests/cleanup.test.mjs", "tests/cleanup-selection.test.mjs", "tests/limit.test.mjs"]
 related: "heavy-work-sized-to-the-machine-waypost-capacity-a-machine-wide-slot-and-a-rule-to-check-first, memory-for-heavy-work-half-the-memory-up-to-2-gb-macos-without-claimed-pages-no-new-agents-beside-a-job, cleanup-to-a-machine-wide-limit-set-by-the-owner-idle-artifacts-oldest-first, disk-hygiene-by-discovery-a-toolchain-registry-a-machine-and-project-profile-and-cleanup-only-after-a-yes"
 guards: []
 ---
@@ -162,6 +162,39 @@ stands. On acceptance each gets an "Amended by" note pointing here.
        never read at an ancestor. Those refusals, and one for a full disk
        under the project root or the working directory, say not to launch
        from another directory.
+     - **The session's project** (added 2026-12-24; that Waypost remembers
+       it is the owner's decision, the rules here are the author's
+       proposal): when the environment names no root and the launch
+       directory is in no project, the project of this harness session's
+       last Waypost command is read in its place, under the same rules.
+       - "In a project" means a `.git` or a Waypost binding in the directory
+         or above it. The home directory itself never counts, so a
+         repository of dotfiles does not hide the launch.
+       - The record is one small file per session in the machine state
+         directory (`session-projects.<host>/`): the root, its main worktree
+         when the root is a linked one, and a time. It holds for 24 hours; a
+         new session sweeps the expired ones.
+       - Every command of a harness session writes it, lookups included: a
+         session may have asked only `capacity` before it launches
+         elsewhere. `--project B` counts as a command in B. Not written by
+         `help`, `version`, `team-mcp` and `team-mcp-config`, under
+         `WAYPOST_NO_BEAT`, inside a heavy job, or with `--id`, which names a
+         session for one command.
+       - The key is the session id without its worktree tag. It must come
+         from the harness or the terminal: one derived from a process id is
+         another one for the next command.
+       - **Why the last project.** The first of a session is wrong once the
+         session moves on. Every project of the day would let one full disk
+         refuse all day what never touches it, and nothing would drop one.
+         With the last, a refused command has just recorded its own project,
+         so a detour right after it meets the same disk.
+       - A recorded root that no longer exists gives way to its main
+         worktree (an agent's worktree is removed after landing), and is
+         skipped when that is gone too. One that exists or cannot be looked
+         at, but cannot be read, refuses.
+       - `run --heavy` settles the record once, before it waits: the session
+         moving to another project does not change what a waiting job is
+         measured against. Whether its root still exists is asked each time.
      - On Windows a letter drive whose `statfs` fails (a mapped or shared
        drive can) is read through `System.IO.DriveInfo`, for the working
        directory and the project root. A failed fallback stays unknown, and
@@ -198,7 +231,8 @@ stands. On acceptance each gets an "Amended by" note pointing here.
      waypost clean, waypost size --global — do not launch from another
      directory to get around it; report it to the owner`. The `disk: <digit>`
      prefix is kept. When the tightest filesystem is not the working directory's, the
-     next step is `waypost size --global` alone.
+     next step is `waypost size --global`; for the project's disk, also a
+     launch from the project, which tries the automatic cleanup first.
    - `WAYPOST_DISK_SHARE_GB` may only **raise** the share, the same
      posture as `WAYPOST_HEAVY_MAX` only lowering the slot count; a smaller
      or invalid value changes nothing.
@@ -220,9 +254,11 @@ stands. On acceptance each gets an "Amended by" note pointing here.
      JSON carries `disk: { free, total, share, reserve, path }` for the
      tightest filesystem and `disks: [...]` with the same fields plus
      `role` for each one read; a path that was not read has `error`, and
-     `required` when it is the project root, which refuses the job.
+     `required` marks the project's, whose `error` refuses the job.
    - The owner's setting and `WAYPOST_DISK_SHARE_GB` apply to the working
-     directory's filesystem as written. On every other filesystem they are
+     directory's filesystem and to the project's (named or the session's) as
+     written, so launching from outside the project lifts neither (the
+     project's added 2026-12-24). On every other filesystem they are
      capped at 15 % and 20 % of its size, as the defaults are, so a small
      volume under `CARGO_TARGET_DIR` never refuses every job.
    - A `run --heavy` refused for a measured shortage on the **working
@@ -235,7 +271,9 @@ stands. On acceptance each gets an "Amended by" note pointing here.
      the owner's limit allows, not what the floor needs: with no limit set
      it frees nothing. The job's environment is restored after it
      (`WAYPOST_PROJECT_DIR`). A shortage only on another filesystem is
-     refused at once: the repository's cleanup frees nothing there.
+     refused at once: the cleanup works in the launch directory's
+     repository. For the project's disk the refusal says that a launch from
+     the project tries that cleanup first.
    - `WAYPOST_DISK_CHECK=off` is the owner's switch, like
      `WAYPOST_BESIDE_HEAVY=1`: CI sets it, because a hosted runner is
      disposable and has about 25–30 GB free, near the floor. Unlike
@@ -422,18 +460,41 @@ under the same rules, that the owner's limit already authorises.
   external drive) is still admitted by disks it does not fill. DerivedData
   and `~/.gradle` live under the home directory and are covered.
 - `statfsSync` is synchronous: a hung network mount as the **working
-  directory** or the **project root** still hangs admission; the other paths
+  directory** or the **project root** still hangs admission, and so does the
+  session's recorded project, for a launch from a healthy directory; the other
+  paths
   on network mounts are skipped by `storageOf`, not timed out.
-- The project root is known only from the environment. A harness that exports
-  neither variable to the agent's shell (Claude Code sets
-  `CLAUDE_PROJECT_DIR` for hooks and the servers it starts) leaves a launch
-  from another directory unmeasured against the project's disk.
+- The project root is known from the environment or from the session's own
+  earlier commands. Unmeasured against the project's disk: a session that ran
+  no Waypost command in the project, or has no id of its own; a job launched
+  from inside another project, which is taken for the one being built; and
+  the owner's own terminal, where no record is kept.
+- **The session's project can refuse a job that does not write to it.** A
+  simulator boot or a machine-wide scan started from the home directory is
+  refused while the last project's disk is full or unreadable, for up to 24
+  hours. One command through `\\server\share` does the same until a command
+  runs through the drive letter. The way out is `--project <dir>` naming the
+  job's own project, or any Waypost command there; a job of no project waits
+  for the owner.
+- **The record is a session's word, not a control.** A made-up id (`--id`, an
+  own `WAYPOST_SESSION_ID`), an unset one, or a Waypost command in another
+  project lifts it, as `WAYPOST_DISK_CHECK=off` lifts the whole check. Two
+  sessions with one id share a record, and the later command wins: a tmux
+  pane of the same number on two servers, a harness started from another
+  one's shell, one `WAYPOST_SESSION_ID` exported for several worktrees (the
+  case ADR-0010 added the tag for; here the tag is dropped on purpose, since
+  one session does work in several). Claude Code's subagents share their
+  session's id, so a subagent's command in another project moves the record.
+- A harness described only in the project's own `.waypost/harnesses/` is not
+  recognised outside the project: the id carries another prefix there, and no
+  record is found.
 - On Windows a link inside a network drive to another share is not told
   apart: every share reports device 0, so the drive holding the link is read.
 - A network home reads the export's free space, not the user's quota; a VM
   or WSL2 virtual disk reads its virtual size, not the host's free space.
 - A shortage on a filesystem other than the working directory's has no
-  automatic cleanup: the refusal points at `waypost size --global`.
+  automatic cleanup: the refusal points at `waypost size --global`, and for
+  the project's disk at a launch from the project.
 - A share raised by `WAYPOST_DISK_SHARE_GB` is not written into the slot
   record, so the next admission reserves the default share for that job.
 - On a checkout shared with a VM over a network mount, the working
@@ -527,7 +588,22 @@ agent worktrees, each with its own full build output).
   tightest filesystem (smallest margin) and the one that binds the count
   coincide whenever admission refuses; they may differ only in the count
   of further jobs, which is accepted.
+- 2026-12-24, the owner: Waypost remembers the session's project root for a
+  launch with no root named.
+- 2026-12-24, fresh-context `waypost-critic` on "The session's project":
+  **revise**, no blockers. Six findings, all taken: the owner's setting holds
+  for the project's disk from outside too; a removed worktree gives way to
+  the main one; an unreadable root is not a missing one; the wrong refusals
+  and the cleanup sentences; whose rules these are and why the last project;
+  the ways a record is lost or shared. Optional, taken: settled once for
+  `--wait`, nothing written inside a heavy job, wording.
+- 2026-12-24, fresh-context `waypost-reviewer` on the implementation: do not
+  close. A worktree removed while `run --heavy --wait` waited refused the job
+  until its deadline (the settled path was kept, not the record): fixed, with
+  tests for it, for the reading of the record by the commands and for the
+  `required` mark. The refusal now gives the access error instead of "not
+  found", and two more limits are listed.
 
 ---
 
-*Last updated: 2026-11-15*
+*Last updated: 2026-12-24*

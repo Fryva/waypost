@@ -30,6 +30,7 @@ import {
 import { machineStateDir } from "../scripts/lib.mjs";
 import { hostSlug, processTable, processGone, startTicks } from "../scripts/presence.mjs";
 import { acquireLock, lockOwnerGone } from "../scripts/machine-lock.mjs";
+import { claimSlot } from "../bin/cli/slots.mjs";
 import { ambientEnv } from "./env.mjs";
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -1022,6 +1023,19 @@ test("run --heavy --wait: any other error still ends the wait, without leaving t
     assert.equal(r.status, 1, r.stderr);
     assert.match(r.stderr, /EACCES: injected/);
     assert.equal(existsSync(join(slotsDirFor(home), ".lock")), false);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test("claimSlot: the disk is read before the machine-wide lock, so a hung mount never holds it", async () => {
+  const home = tmpHome();
+  try {
+    const seen = [];
+    const step = (name) => seen.push([name, existsSync(join(home, ".lock"))]);
+    const session = () => null;
+    const capacity = { bootIdentity: () => ({ kind: "test", value: 1 }), authorityOnce: () => () => null,
+      readDisks: (_, o) => { step("disk"); assert.equal(o.session, session); return []; }, readHolders: () => { step("holders"); throw new Error("stop here"); } };
+    await assert.rejects(claimSlot(home, ["true"], capacity, { processTable: () => null, startTicks: () => null, hostSlug }, null, { session }), /stop here/);
+    assert.deepEqual(seen, [["disk", false], ["holders", true]]);
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 

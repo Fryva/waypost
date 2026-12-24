@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-24T15:02:25.730Z
+generated_at: 2026-12-24T15:20:57.885Z
 
 ---
 
@@ -96,6 +96,7 @@ generated_at: 2026-12-24T15:02:25.730Z
 - [x] [[epics/WP-18/stories/story-disk-admission-reads-every-filesystem-a-job-writes-to-not-only-the-working-directorys|WP-18: Disk admission reads every filesystem a job writes to, not only the working directory's]] #p2 #done
 - [x] [[epics/WP-18/stories/story-disk-admission-measures-the-projects-own-disk-and-reads-network-drives-so-no-launch-directory-bypasses-a-refusal|WP-18: Disk admission measures the disk of a known project root, network drives included, from any launch directory]] #p2 #done
 - [x] [[epics/WP-18/stories/story-a-heavy-job-that-stalls-is-detected-killed-with-diagnostics-and-reported-to-the-agent|WP-18: A heavy job that stalls is detected, killed with diagnostics and reported to the agent]] #p2 #done
+- [x] [[epics/WP-18/stories/story-a-heavy-job-launched-outside-any-project-is-measured-against-the-disk-of-the-project-this-session-last-worked-in|WP-18: A heavy job launched outside any project is measured against the disk of the project this session last worked in]] #p2 #done
 - [x] [[epics/WP-19/stories/story-ps-in-the-c-locale-so-the-process-table-exists-on-any-host|WP-19: ps in the C locale, so the process table exists on any host]] #p1 #done
 - [x] [[epics/WP-19/stories/story-an-empty-team-authority-on-a-network-share-does-not-block-commits-from-another-machine|WP-19: An empty team authority on a network share does not block commits from another machine]] #p2 #done
 - [x] [[epics/WP-19/stories/story-same-named-machines-keep-each-others-live-records|WP-19: Same-named machines keep each other's live records]] #p2 #done

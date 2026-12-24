@@ -49,6 +49,16 @@ test("disk: 460 GB disk — the first job at 50 GB free, a second beside it at 7
   assert.match(r.reason,/needs 70\.0 GB free \(30\.0 GB system reserve \+ 20\.0 GB for 1 running heavy job\(s\) \+ 20\.0 GB for this job\)/);
 });
 
+test("disk: the owner's setting and a raised share hold for the project's disk from any launch directory",()=>{
+  const at=(extra,more)=>leaf.canStart({...roomy,...more,disks:[{free:400*GiB,total:460*GiB},{role:"project root",path:"/p",free:130*GiB,total:460*GiB,...extra}]});
+  for(const more of [{floor:{reserve:100*GiB,share:50*GiB}},{diskRaise:"120"}]){
+    const inside=leaf.canStart({...roomy,...more,disk:{free:130*GiB,total:460*GiB}}),outside=at({required:true},more);
+    assert.equal(inside.can_start,0);assert.equal(outside.can_start,0);
+    assert.equal(outside.disk_tight.reserve+outside.disk_tight.share,inside.disk_tight.reserve+inside.disk_tight.share);
+    assert.equal(at({},more).can_start>0,true,"any other filesystem stays capped");
+  }
+});
+
 test("disk: unreadable is cannot start; not measured binds nothing",()=>{
   const r=leaf.canStart({...roomy,disk:{free:NaN,total:NaN}});
   assert.equal(r.can_start,0);assert.equal(r.reason,"disk: free space unknown");
