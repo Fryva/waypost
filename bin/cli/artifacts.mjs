@@ -1,5 +1,5 @@
 // Waypost CLI: artifacts.
-import { isInsideVault, storyPathOf, storyRefOf, writeFileAtomic } from "../../scripts/lib.mjs";
+import { isInsideVault, pathUnder, realPath, storyPathOf, storyRefOf, writeFileAtomic } from "../../scripts/lib.mjs";
 import { noVault } from "../../scripts/no-vault.mjs";
 import { ROOT, SCRIPT, SCRIPT_URL, fail, flag, opt, positionals, readConfig, runJson } from "./core.mjs";
 import { spawnSync } from "node:child_process";
@@ -123,21 +123,21 @@ async function scopeAdd(args) {
   // A path stays the file it names: two story shapes may share one reference.
   const path = ref && (ref === story ? storyPathOf(ref, vault) : resolve(story));
   if (!path) fail(`no story "${escapeText(story)}" in the vault; nothing written`);
-  const read = readFileSync(path);
+  const read = readFileSync(path), shown = escapeText(pathUnder(path, vault) ?? pathUnder(realPath(path), realPath(vault)));
   const { error, bytes, before, after } = withScope(read, scope);
-  if (error) fail(`${path}: scope: ${error}; nothing written`);
-  if (bytes.equals(read)) { process.stdout.write(`unchanged ${path}\n`); return; }
+  if (error) fail(`${shown}: scope: ${error}; nothing written`);
+  if (bytes.equals(read)) { process.stdout.write(`unchanged ${shown}\n`); return; }
   const change = `${before === null ? "" : `  - ${escapeText(before)}\n`}  + ${escapeText(after)}\n`;
   if (!write) {
-    process.stdout.write(`would write ${path}\n${change}(preview only — re-run with --write to apply)\n`);
+    process.stdout.write(`would write ${shown}\n${change}(preview only — re-run with --write to apply)\n`);
     return;
   }
   const { withTeamArtifactGate } = await import(SCRIPT_URL("team-legacy"));
   withTeamArtifactGate(vault, path, "scope", () => {
-    if (!readFileSync(path).equals(read)) throw new Error(`${path} changed since it was read — re-run; nothing written`);
+    if (!readFileSync(path).equals(read)) throw new Error(`${shown} changed since it was read — re-run; nothing written`);
     writeFileAtomic(path, bytes, { sweep: false });
   });
-  process.stdout.write(`scope  ${path}\n${change}`);
+  process.stdout.write(`scope  ${shown}\n${change}`);
   // A [[link]] in the why is an edge of the graph.
   reconcileAfterWrite();
 }

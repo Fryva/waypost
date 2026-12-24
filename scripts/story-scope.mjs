@@ -29,6 +29,31 @@ function touchesProblem(touches) {
 
 export const scopeProblem = ({ touches, why }) => touchesProblem(touches) ?? whyProblem(why);
 
+// What belongs to the first `scope:` line besides itself, though the line-based
+// reader sees none of it: lines indented under it or listed, across blank ones
+// and comments.
+function linesUnder(bytes) {
+  const lines = bytes.toString("utf8").split("\n"), under = [];
+  for (const line of lines.slice(lines.findIndex((l) => l.startsWith("scope:")) + 1)) {
+    if (/^\s*(?:#|$)/.test(line)) continue;
+    if (!/^(?:\s|-(?:\s|$))/.test(line)) break;
+    under.push(line);
+  }
+  return under;
+}
+
+// An object as written, without what its strings and the lists and objects inside
+// it hold: the keys left are its own.
+function ownLevel(text) {
+  let depth = 0, out = "";
+  for (const [token, string, colon] of text.matchAll(/("(?:[^"\\]|\\[^])*(?:"|$)|'[^']*')(\s*:)?|[^]/g)) {
+    if (token === "}" || token === "]") depth--;
+    if (depth < 2) out += string && !colon ? "0" : token;
+    if (token === "{" || token === "[") depth++;
+  }
+  return out;
+}
+
 // A story's bytes -> null when it declares no scope; { touches, why }, with
 // `why` as written; or { error }, and `foreign` beside it when the field is not
 // Waypost's but one the project keeps for itself.
@@ -36,16 +61,17 @@ export function readScope(bytes) {
   const front = readFrontmatter(bytes);
   const found = (front?.entries ?? []).filter(([key]) => key === "scope").map(([, raw]) => raw.trim());
   if (!found.length) return null;
-  const [raw] = found, isBare = /^(?:(?:null|~)(?=\s|$))?\s*(?:#|$)/.test(raw);
-  // The first such line of the file is that entry; what is indented under it, or
-  // listed, belongs to it, though the line-based reader sees none of that.
-  const [written] = bytes.toString("utf8").match(/^scope:.*(?:\r?\n(?:[ \t]+\S|-[ \t]).*)*/m);
-  if (isBare && !written.includes("\n") && found.length === 1) return null;
-  const isOurs = (isBare || raw.startsWith("{")) && /\b(?:touches|why)["']?\s*:/.test(written);
-  if (!isOurs && found.length === 1) {
+  if (found.length > 1) return { error: "the key scope twice" };
+  const [raw] = found, isBare = /^(?:(?:null|~)(?=\s|$))?\s*(?:#|$)/.test(raw), under = linesUnder(bytes);
+  if (isBare && !under.length) return null;
+  const [indent] = isBare ? under[0].match(/^\s*/) : [""];
+  const value = (isBare ? under.map((line) => line.replace(indent, "")) : [raw, ...under]).join("\n");
+  // Waypost's own is an object with `touches`: without it nothing is scoped.
+  const isOurs = value.startsWith("{") ? /[{,]\s*["']?touches["']?\s*:/.test(ownLevel(value))
+    : isBare && /^["']?touches["']?\s*:/m.test(value);
+  if (!isOurs) {
     return { error: 'not {"touches": ["<path>"], "why": "<text>"}: taken for a field of the project\'s own', foreign: true };
   }
-  if (found.length > 1) return { error: "the key scope twice" };
   const shape = isBare ? "written in block form, which the line-based frontmatter reader sees as empty — write it as a JSON object on one line" : front.problem;
   if (shape) return { error: shape };
   const json = scalarOf(raw);
@@ -73,7 +99,10 @@ export function withScope(bytes, { touches, why }) {
   const lines = bytes.toString("latin1").split(/(?<=\n)/);
   const end = lines.findIndex((line, i) => i > 0 && line.startsWith("---"));
   const at = lines.findIndex((line, i) => i < end && line.startsWith("scope:"));
-  const [ending] = lines[end - 1].match(/\r?\n$/);
+  if (at === -1 && lines.slice(0, end).some((line) => /^(?:"scope"|'scope'|scope)\s*:/.test(line))) {
+    return { error: "its key is in quotes or has a space before the colon, which the line-based frontmatter reader does not see — write it as scope:" };
+  }
+  const [ending] = lines[at === -1 ? end - 1 : at].match(/\r?\n$/);
   let before = null, after = value;
   if (at !== -1) {
     before = Buffer.from(lines[at], "latin1").toString("utf8").trimEnd();

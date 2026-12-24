@@ -18,7 +18,10 @@ jobs:
       contents: write  # the GitHub Release below
       id-token: write   # lets npm attach build provenance to the release
     steps:
+      # The whole history with its tags: a test runs the previous release's doctor.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v5
         with:

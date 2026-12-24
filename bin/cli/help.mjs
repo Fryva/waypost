@@ -58,7 +58,8 @@ VAULT
                            kinds: adr spec epic story research concept meeting runbook
   story <plan|close> <p>   story lifecycle gate; --write applies
   story scope add <story>  record the paths a story means to touch, and why
-                           --touches <path>… --why "<text>"; --write applies
+                           --touches <path> for each, --why "<text>";
+                           --write applies
   kanban | graph | codemap regenerate one derived view (--json to preview only)
   graph --for <path>       one artifact's typed neighbourhood, instead of
                            reading a graph that grows with the vault

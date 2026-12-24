@@ -22,7 +22,7 @@ export { checkCodeRefs, checkEvidenceAnchors, checkEpicSize, checkSupersedes, ch
 import { checkGuards } from "./doctor-guards.mjs";
 export { checkGuards, projectFiles, GUARD_FILE_MAX, GUARD_FILES_MAX } from "./doctor-guards.mjs";
 import { checkStoryScopes, checkZones } from "./doctor-scope.mjs";
-export { checkStoryScopes, checkZones } from "./doctor-scope.mjs";
+import { escapeText } from "./audit/text.mjs";
 // waypost — doctor.mjs
 // Deterministic, no-LLM diagnostics engine. Exports individual check functions
 // plus group runners; consumed by `waypost doctor` and by reconcile.
@@ -161,9 +161,9 @@ export function runVaultChecks(cfg) {
   try { findings.push(...checkGuards(artifacts, projectRoot())); }
   catch (e) { findings.push(finding("vault", "warn", "adr-guard", `guards not evaluated: ${e.message}`)); }
   try { findings.push(...checkZones(cfg.vault_path, vaultFiles, projectRoot())); }
-  catch (e) { findings.push(finding("vault", "warn", "adr-zone", `protected zones not evaluated: ${e.message}`)); }
+  catch (e) { findings.push(finding("vault", "warn", "adr-zone", `protected zones not evaluated: ${escapeText(e.message)}`)); }
   try { findings.push(...checkStoryScopes(artifacts)); }
-  catch (e) { findings.push(finding("vault", "warn", "story-scope", `story scopes not evaluated: ${e.message}`)); }
+  catch (e) { findings.push(finding("vault", "warn", "story-scope", `story scopes not evaluated: ${escapeText(e.message)}`)); }
   return findings;
 }
 

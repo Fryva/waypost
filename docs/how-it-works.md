@@ -335,16 +335,17 @@ written, with the reader the rule will use:
 - against the files git tracks, a warning: an entry that covers none, or lies
   inside a submodule; two paths in a zone that are one name to a disk that
   ignores case; an `allow` over the audit's own zone (the workflows, once
-  `.github/waypost/pin` is tracked); a vault the project's repository does not
-  hold, whose zones do not apply there; a path that is not valid UTF-8, which
-  lies in every zone.
+  `.github/waypost/pin` is tracked); a vault or an ADR the project's checkout
+  does not track, whose zones do not apply; a path that is not valid UTF-8,
+  which lies in every zone.
 
 Before the ADR is `accepted` the last two groups are notes at most, and a `superseded`
-ADR is checked only for being readable. Only the bound vault is read, while the
-rule reads the whole repository, so a clean `doctor` does not prove there are no
-zones. Paths and reasons print escaped, `\u{…}` for every character outside
-ASCII, so two that look alike never print alike. A project with neither field
-sees no finding, and git is not started for it.
+ADR is checked only for being readable. Only the bound vault is read, and no file
+in it whose name begins with a dot or is not valid UTF-8, while the rule reads the whole repository: a
+clean `doctor` does not prove there are no zones. Paths and reasons print
+escaped, `\u{…}` for every character outside ASCII, so two that look alike never
+print alike. A project with neither field and no pin sees no finding, unless an
+ADR cannot be read from the disk, and git is not started for it.
 
 ## Context spend (ADR-0008)
 

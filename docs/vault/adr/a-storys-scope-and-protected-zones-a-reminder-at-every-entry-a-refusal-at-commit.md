@@ -12,7 +12,7 @@ superseded_by: null
 review_status: pending
 reviewed_at: null
 drafted_by: {"harness":"claude","provider":null,"date":"2026-11-07"}
-code_refs: ["scripts/commit.mjs", "package.json", "scripts/doctor.mjs", "scripts/lib-frontmatter.mjs", "scripts/lib.mjs", "scripts/story-section.mjs", "scripts/team-integration.mjs", "bin/cli/artifacts.mjs", "bin/cli/core.mjs", "agents/reviewer.md", "docs/cli-reference.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/waypost/allowed_signers (planned)", "scripts/scope.mjs (planned)", "scripts/lib-controls.mjs (planned)", "scripts/hooks.mjs (planned)", "tests/scope-rule.test.mjs (planned)", ".github/workflows/scope-audit.yml (planned)", ".github/waypost/pin (planned)", ".github/waypost/pin.mjs (planned)", "scripts/audit (planned)"]
+code_refs: ["scripts/commit.mjs", "package.json", "scripts/doctor.mjs", "scripts/lib-frontmatter.mjs", "scripts/lib.mjs", "scripts/story-scope.mjs", "scripts/doctor-scope.mjs", "scripts/team-integration.mjs", "bin/cli/artifacts.mjs", "agents/reviewer.md", "docs/cli-reference.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/waypost/allowed_signers (planned)", "scripts/scope.mjs (planned)", "scripts/lib-controls.mjs (planned)", "scripts/hooks.mjs (planned)", "tests/scope-rule.test.mjs", ".github/workflows/scope-audit.yml (planned)", ".github/waypost/pin (planned)", ".github/waypost/pin.mjs (planned)", "scripts/audit"]
 related: "ADR-0001 (harness-agnostic core), ADR-0006 (commit protocol; amended here), ADR-0007 (presence and leases), ADR-0008 (token budget), ADR-0009 (artifact integrity), ADR-0010 (coordination follows the repository), ADR-0011 (guards), solo-entry ADR (task trailer), rule-compliance ADR (proposed; shared hook host), scope audit recovery ADR (proposed; break-glass and re-adoption, split out at revision 51)"
 protect: [{"paths": ["scripts/audit"], "allow": [], "why": "the code the CI audit runs changes only with the owner's approval"}]
 guards: []
@@ -3319,8 +3319,8 @@ revisions.
   runbook (unpack into an empty directory, `git ls-tree -r -z` and
   `cat-file` of the tagged commit, `cmp` both ways).
 - `lib-frontmatter.mjs`: the scalar step exported for the strict reader.
-- `story-section.mjs`, `bin/cli/artifacts.mjs`, `bin/cli/core.mjs`: `story
-  scope add`.
+- `story-scope.mjs`, `bin/cli/artifacts.mjs`: `story scope add`.
+- `doctor-scope.mjs`: `doctor`'s checks of zones and story scopes.
 - `lib-frontmatter.mjs`: bracket-aware comment cut.
 - `agents/reviewer.md`, `docs/cli-reference.md` (preconditions checklist,
   GitHub recipe with `hold open`, `hold release`, `hold abandon` and
@@ -4504,8 +4504,9 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   line, a type with its `.` replaced (`sk-ssh-ed25519@opensshXcom`) —
   unreadable, and a comment led by a space — read, in the closure, CI
   and the recipe alike.
-- **Compatibility**: the previous release, checked out with `git worktree add`
-  at its tag (`fetch-depth: 0`), runs its `doctor` on a fixture vault with
+- **Compatibility**: `v0.17.0`, the release before both keys, checked out in
+  a shared clone (`fetch-depth: 0`; a `git worktree add` would write into the
+  `.git` other sessions use), runs its `doctor` on a fixture vault with
   `protect` and `scope` built in a temporary directory — no issue,
   `graph.md` unchanged.
 - **Hook** (its own story): on both `files` and `reftable` ref formats —

@@ -32,7 +32,11 @@ test("a story without a scope declares none", () => {
 test("a scope that cannot be read says why, and is never taken for none", () => {
   for (const [bytes, error] of [
     [story("scope:", '  touches: ["src/a"]', "  why: x"), /block form/],
-    [story("scope: # agreed", "  why: x"), /block form/],
+    [story("scope: # agreed", "  touches: [src/a]"), /block form/],
+    [story("scope:", "", '  touches: ["src/a"]'), /block form/],
+    [story("scope:", "   ", "# agreed", "  # by both", "  touches: [src/a]"), /block form/],
+    [story("scope:", "  team: a", "  # none", "", '  "touches": [src/a]'), /block form/],
+    [story("scope:", '  {touches: ["src/a"]}'), /block form/],
     [Buffer.from(story("scope:", "  touches:", "    - src/a").toString().replaceAll("\n", "\r\n")), /block form/],
     [flow('{touches: ["src/a"], why: "x"}'), /not a JSON object on one line/],
     [flow('{"touches": ["src/a"], "why": "x"'), /not a JSON object on one line/],
@@ -41,7 +45,7 @@ test("a scope that cannot be read says why, and is never taken for none", () => 
     [flow('{"touches": ["src/a"], "touches": ["src"], "why": "x"}'), /the key "touches" twice/],
     [story(`scope: ${JSON.stringify(GOOD)}`, `scope: ${JSON.stringify(GOOD)}`), /the key scope twice/],
     [story("scope:", `scope: ${JSON.stringify(GOOD)}`), /the key scope twice/],
-    [flow({ why: "x" }), /touches is not a non-empty list/],
+    [flow('{"why": "a \\"quoted\\", touches: b", "touches": {"a": [1]}}'), /touches is not a non-empty list/],
     [flow({ touches: [], why: "x" }), /touches is not a non-empty list/],
     [flow({ touches: "src/a", why: "x" }), /touches is not a non-empty list/],
     [flow({ touches: [1], why: "x" }), /an entry in touches: not a string/],
@@ -59,8 +63,11 @@ test("a scope that cannot be read says why, and is never taken for none", () => 
 });
 
 test("a field the project keeps for itself is told apart from a broken scope", () => {
-  for (const bytes of [flow("backend only"), flow("backend, why: speed"), flow('"touches: the API"'), flow('["src/a"]'), flow("{}"), flow({ team: "a" }),
-    story("scope:", "  - backend"), story("scope:", "- backend"), story("scope: |", "  why: all of it")]) {
+  for (const bytes of [flow("backend only"), flow("backend, touches: all"), flow('"touches: the API"'), flow('["src/a"]'), flow("{}"), flow({ team: "a" }),
+    story("scope:", "  - backend"), story("scope:", "- backend"), story("scope: |", "  touches: all of it"),
+    story("scope:", "  - backend (touches: all)", "  - api"), story("scope:", "  - touches: all"), story("scope:", "  # touches: see the epic", "  team: a"),
+    story("scope:", '  summary: "this touches: the API"'), story("scope:", "  api:", "    touches: all"), flow('{summary: "auth, touches: the API"}'),
+    flow({ api: { touches: ["src/a"] }, all: [{ touches: [] }] }), flow({ in: ["a"], why: "speed" }), story("scope:", "  in: a", "  why: speed")]) {
     assert.equal(readScope(bytes)?.foreign, true, String(bytes));
   }
 });
@@ -99,6 +106,8 @@ test("a scope is one line of the frontmatter, and every other byte stays", () =>
       }
     }
   }
+  const mixed = withScope(Buffer.from("---\nscope:\ntype: story\r\n---\n"), NEW);
+  assert.equal(String(mixed.bytes), `---\n${LINE}\ntype: story\r\n---\n`);
   const bare = withScope(Buffer.from("---\ntype: story\n---"), NEW);
   assert.equal(String(bare.bytes), `---\ntype: story\n${LINE}\n---`);
 });
@@ -118,7 +127,9 @@ test("a story whose scope or frontmatter cannot be read is left alone", () => {
     [Buffer.from("---\ntype: story\n"), /no closing ---/],
     [Buffer.from("---\ntype: story\nscope:\n----\n"), /not a whole line/],
     [flow("backend only"), /field of the project's own/],
-    [story("scope:", "  why: x"), /block form/],
+    [story("scope:", "", "  touches: [src/old]"), /block form/],
+    [story(`"scope": ${JSON.stringify(GOOD)}`), /key is in quotes/],
+    [story(`scope : ${JSON.stringify(GOOD)}`), /a space before the colon/],
     [flow({ touches: ["../a"], why: "x" }), /segment/],
     [flow({ touches: ["src/a"], why: "x", owner: "b" }), /a key besides touches and why/],
   ]) {
@@ -219,8 +230,10 @@ syncBuiltinESMExports();`);
   assert.equal(text(), block);
 });
 
-test("what a scope held is printed escaped", (t) => {
-  const { run, path } = project(t);
+test("a story is found by its reference in any script, and what is printed of it is escaped", (t) => {
+  const { ok, run, path } = project(t);
+  writeFileSync(join(dirname(path), "story-cr\u00e8me.md"), "---\ntype: story\n---\n");
+  assert.match(ok("story", "scope", "add", "WP-1/story-cr\u00e8me", "--touches", "src/a", "--why", "x"), /^would write epics\/WP-1\/stories\/story-cr\\u\{e8\}me\.md\n/);
   writeFileSync(path, '---\ntype: story\nscope: {"touches": ["src/a"], "why": "a\u202eb"}\n---\n');
   const out = run(["story", "scope", "add", "WP-1/story-export", "--touches", "src/b", "--why", "x"]).stdout;
   assert.ok(out.includes("a\\u{202e}b") && !out.includes("\u202e"), out);

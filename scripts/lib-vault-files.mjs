@@ -108,7 +108,8 @@ export function storyRefOf(pathOrRef, vault) {
       if (story) return `${m[1]}/${story.slug}`;
     }
   }
-  if (!/^[\w.-]+\/[\w.-]+$/.test(raw)) return null;
+  // Letters of any script: a title gives a story its name.
+  if (!/^[\p{L}\p{M}\p{N}_.-]+\/[\p{L}\p{M}\p{N}_.-]+$/u.test(raw)) return null;
   if (!vault) return raw;
   return storyPathOf(raw, vault) ? raw : null;
 }

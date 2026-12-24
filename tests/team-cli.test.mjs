@@ -53,17 +53,18 @@ test('real CLI refuses team-bound story writes before lifecycle, authority, clai
   };
   walk(dir); return files;
  };
- for (const [operation, storyStatus] of [['plan','planned'],['close','in-progress']]) {
+ const scope=path=>['scope','add',path,'--touches','src/a','--why','x'];
+ for (const [operation, storyStatus, args=path=>[operation,path]] of [['plan','planned'],['close','in-progress'],['scope','planned',scope]]) {
   const f=fixture({storyStatus}),vault=join(f.root,'vault');
   // Existing bytes make an accidental reconciliation observable, rather than
   // merely checking an artifact after it was refused.
   for (const name of ['kanban.md','graph.md','code-map.md']) writeFileSync(join(vault,name),'retained '+name+'\n');
   const before=snapshot(vault);
-  const preview=f.runCli('story',operation,f.taskPath);
+  const preview=f.runCli('story',...args(f.taskPath));
   assert.equal(preview.status,0,preview.stderr);
-  assert.match(preview.stdout,/"changed": true/, 'exercise a real transition, not the no-op early return');
+  assert.match(preview.stdout,/"changed": true|^would write /, 'exercise a real transition, not the no-op early return');
   assert.deepEqual(snapshot(vault),before,'preview does not mutate the vault');
-  const refused=f.runCli('story',operation,f.taskPath,'--write');
+  const refused=f.runCli('story',...args(f.taskPath),'--write');
   assert.equal(refused.status,1,refused.stderr);
   assert.match(refused.stderr,new RegExp('team-bound-artifact-use-team-workflow:fixture-team:'+operation));
   assert.deepEqual(snapshot(vault),before,'refusal precedes every vault/coordination write');
