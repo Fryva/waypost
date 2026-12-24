@@ -608,7 +608,8 @@ passed.
   "accept after edits": without the id on both sides a clock move past two
   minutes still deleted a live record; Codex's sandbox hid the holders; older
   copies, the evidence for a new id per boot and the runbook were missing. All
-  taken, the first two in code. The owner has not approved the amendment yet.
+  taken, the first two in code. The owner approved the
+  amendment on 2026-12-24.
 
 ## References
 
