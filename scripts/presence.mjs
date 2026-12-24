@@ -49,7 +49,7 @@ import {
 import { basename, join, dirname } from "node:path";
 import { hostname, platform, release as osRelease, userInfo } from "node:os";
 import { fileURLToPath } from "node:url";
-import { readConfig, projectRoot, ignoreEpipe, writeFileAtomic, sessionId, sessionIdFlag, gitDirs } from "./lib.mjs";
+import { readConfig, projectRoot, ignoreEpipe, writeFileAtomic, sessionId, gitDirs } from "./lib.mjs";
 import { noVault } from "./no-vault.mjs";
 import { sanitiseSessionId } from "./lib-session-identity.mjs";
 
@@ -336,10 +336,6 @@ function main() {
   // of --id is the session, not one more path.
   const stop = rest.indexOf("--");
   const head = stop === -1 ? rest : rest.slice(0, stop);
-  if (head.some((a) => /^--id(=|$)/.test(a)) && !sessionIdFlag(head)) {
-    process.stderr.write("waypost lease: --id takes a session id: --id <session>\n");
-    process.exit(1);
-  }
   // An option ignored here would leave its value to be taken for a path.
   const stray = head.find((a, i) => a.startsWith("-") && !["--json", "--force", "--id"].includes(a) && head[i - 1] !== "--id");
   if (stray && sub !== "watch") {

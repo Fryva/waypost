@@ -1,16 +1,15 @@
 #!/usr/bin/env node
 import { accountStateDir, expandHome, isLinkedWorktree, legacyDirsToMove, legacyStateDirs, machineStateDir, pinnedSessionId, sessionIdFlag, worktreeTag } from "../scripts/lib.mjs";
-import { SCRIPT_URL, asksHelp, fail, flag, importFailure, opt, positionals, printInfo, readConfig, run, splitAtTerminator, withRegistryHome } from "./cli/core.mjs";
+import { SCRIPT_URL, asksHelp, fail, flag, importFailure, opt, positionals, printInfo, readConfig, refuseLostId, run, splitAtTerminator, withRegistryHome } from "./cli/core.mjs";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 
 // ─── lease ─────────────────────────────────────────────────────────────
 //
-// `waypost lease <path…>` is the documented form, but presence.mjs's own CLI
-// takes a subcommand first. The first word that is neither a flag nor the value
-// of --id decides: a subcommand moves to the front, a path gets the implied
-// "lease"; with no path at all (`waypost lease --json`) it is "list".
+// presence.mjs takes a subcommand first; `waypost lease <path…>` has none. The
+// first word that is neither a flag nor the value of --id decides: a subcommand
+// moves to the front, a path gets "lease", no path (`lease --json`) is "list".
 const LEASE_SUBCOMMANDS = new Set(["lease", "acquire", "release", "list", "watch", "storage"]);
 function leaseArgs(rest) {
   const { head, tail } = splitAtTerminator(rest);
@@ -117,6 +116,7 @@ async function main() {
   let [cmd = "", ...rest] = args;
   if (asksHelp(cmd, rest)) cmd = "help";
   if (await printInfo(cmd)) return;
+  refuseLostId(args);
   if (cmd) await migrateStateIfNeeded();
   // The harness process first (ADR-0007 amendment): the scripts this command
   // spawns beat as well, and from inside them the nearest ancestor is this very

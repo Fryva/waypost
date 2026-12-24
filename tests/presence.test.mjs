@@ -518,13 +518,47 @@ test("the value of `--id` is a session, not a path, for `waypost lease` and `way
     "an id and no path: a list, as that session");
 
   // An empty variable is not "no id": it must not release this session's own.
-  for (const id of [["--id", ""], ["--id"], ["--id=foo"]]) assert.match(refused("release", ...id), /--id <session>/);
+  for (const id of [["--id", ""], ["--id"], ["--id=foo"]]) assert.match(refused("release", ...id), /--id <id>/);
+  // Unquoted, it leaves the next option in its place: `--id $SID --json d.ts`.
+  for (const args of [["--id", "--json", "d.ts"], ["d.ts", "--id", "--force"], ["release", "--id", "--json"], ["list", "--id", "--json"]]) {
+    assert.match(refused(...args), /--id <id>/, args.join(" "));
+  }
   assert.deepEqual(held(), ["foo a.ts", "foo b.ts", "me c.ts"]);
 
   assert.match(run("release", "a.ts", "--id", "foo"), /^released\s+a\.ts$/m);
   assert.deepEqual(held(), ["foo b.ts", "me c.ts"]);
   assert.match(run("release", "--id", "foo"), /^released\s+b\.ts$/m);
   assert.deepEqual(held(), ["me c.ts"]);
+});
+
+// `--id $SID` with SID empty. The id is read before any command checks its
+// arguments, so this used to act as the caller, or as a session named `--json`.
+test("every command refuses `--id` without an id, before it records or releases anything", () => {
+  const { proj, vault } = project();
+  const cli = (...args) => spawnSync(process.execPath, [Waypost, ...args], {
+    encoding: "utf8", cwd: proj, timeout: 20_000, env: { ...ambientEnv(), WAYPOST_PROJECT_DIR: proj, WAYPOST_HOME: REPO, WAYPOST_SESSION_ID: "me" },
+  });
+  assert.equal(cli("sessions", "--claim", "WP-1/story-a").status, 0);
+  const mine = () => JSON.parse(readFileSync(join(pdir(vault), "me.json"), "utf8")).claim?.story;
+  assert.equal(mine(), "WP-1/story-a");
+  for (const args of [["sessions", "--release", "--id"], ["sessions", "--release", "--id", ""], ["sessions", "--release", "--id", "--json"],
+    ["sessions", "--release", "--id=foo"], ["sessions", "--release", "--id="], ["sessions", "--end", "--id"],
+    ["sessions", "--release", "--id=my session"], ["sessions", "--release", "--id", " "], ["watch", "--id=my session"],
+    ["sessions", "--id", "foo", "--release", "--id"], ["lease", "--id", "--json", "a.ts"], ["commit", "-m", "x", "--id", "--all"],
+    ["inbox", "--id", "--ack-all"], ["team", "create", "t.md", "--id", "--policy", "p"], ["--id", "--json"]]) {
+    const r = cli(...args);
+    // `ask` and `inbox` exit 2 on anything outside their grammar (ADR "Find and ask").
+    assert.equal(r.status, args[0] === "inbox" ? 2 : 1, args.join(" ") + "\n" + r.stdout + r.stderr);
+    assert.match(r.stderr, /--id <id>/, args.join(" "));
+    assert.equal(mine(), "WP-1/story-a", args.join(" "));
+    assert.deepEqual(readdirSync(pdir(vault)), ["me.json"], args.join(" "));
+  }
+  // The same word as plain text is not the option.
+  for (const args of [["search", "--", "--id"], ["commit", "-m", "--id=foo"], ["commit", "-m", "x --id"]]) {
+    assert.doesNotMatch(cli(...args).stderr, /--id <id>/, args.join(" "));
+  }
+  assert.equal(cli("sessions", "--release").status, 0);
+  assert.equal(mine(), undefined);
 });
 
 test("paths after a bare `--` are literal for `waypost lease`, whatever they look like", () => {
