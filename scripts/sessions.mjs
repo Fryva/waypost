@@ -24,9 +24,7 @@
 // the same 24h threshold — the normal path ADR-0007 describes for stale
 // presence, as opposed to hand-deleting another session's file.
 //
-// CLI: node sessions.mjs [--touch] [--claim <story>] [--release]
-//                        [--prune] [--id <id>] [--json]
-//      no flag = list the sessions active in the last 30 minutes.
+// CLI: USAGE below; no flag = list the sessions active in the last 30 minutes.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -99,11 +97,18 @@ export function parseDuration(s) {
   return ms > 0 ? ms : null;
 }
 
+const BARE = ["--touch", "--release", "--end", "--prune", "--json"], VALUED = ["--claim", "--older-than", "--id"];
+const USAGE = "usage: waypost sessions [--touch] [--claim <story> | --release | --end] [--prune [--older-than <span>]] [--id <id>] [--json]";
+
 function main() {
   ignoreEpipe();
   const args = process.argv.slice(2);
   const cfg = readConfig();
   if (!cfg || !cfg.vault_path) die(noVault());
+  // Skipped in silence, `--release --session foo` released this session's own claim.
+  const stray = args.find((a, i) => ![...BARE, ...VALUED].includes(a) && (a.startsWith("-") || !VALUED.includes(args[i - 1])));
+  if (stray !== undefined) die(`${JSON.stringify(stray)} is not something it knows; the command was not run\n${USAGE}`);
+  if (args.includes("--claim") && (args.includes("--release") || args.includes("--end"))) die(`--claim goes with neither --release nor --end; the command was not run\n${USAGE}`);
   const vault = cfg.vault_path;
   const sid = sessionId();
   const json = args.includes("--json");

@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `waypost sessions` refuses an option or a word it does not know. `waypost sessions --release --session foo` exited 0 and dropped the caller's own claim, `--end --session foo` ended the caller's own session, and `--prune --older-than=6h` pruned at the default 24 h. `--claim` together with `--release` or `--end` is refused too: it left the caller with no claim (WP-15).
+
 - `waypost team create <story> --id <team>` takes `--id` for the team only. It was read as the session too, so the command refused the lead's own claimed story with `foreign-story-claim-requires-handoff` and recorded a live session named after the team; a team named after the session that holds the story passed that refusal (WP-15).
 
 - Every command refuses `--id` without an id after it: nothing, an empty value or an option in its place, and `--id=<id>`, which nothing read. With `SID` empty, `waypost sessions --release --id $SID` dropped the caller's own claim, `--end` ended its session, and an option that followed was recorded as a live session of that name. The refusal comes before anything is recorded (WP-15).

@@ -561,6 +561,39 @@ test("every command refuses `--id` without an id, before it records or releases 
   assert.equal(mine(), undefined);
 });
 
+test("`waypost sessions` refuses what it does not know instead of acting on the caller's own session", () => {
+  const { proj, vault } = project();
+  const cli = (...args) => spawnSync(process.execPath, [Waypost, "sessions", ...args], {
+    encoding: "utf8", cwd: proj, env: { ...ambientEnv(), WAYPOST_PROJECT_DIR: proj, WAYPOST_HOME: REPO, WAYPOST_SESSION_ID: "me" },
+  });
+  const mine = () => JSON.parse(readFileSync(join(pdir(vault), "me.json"), "utf8")).claim?.story;
+  assert.equal(cli("--claim", "WP-1/story-a").status, 0);
+  for (const [stray, ...args] of [["--session", "--release", "--session", "foo"], ["--session", "--end", "--session", "foo"],
+    ["WP-1/story-b", "--release", "WP-1/story-b"], ["--older-than=6h", "--prune", "--older-than=6h"], ["-r", "-r"],
+    ["--claim=WP-1/story-b", "--claim=WP-1/story-b"], ["WP-1/story-c", "--claim", "WP-1/story-b", "WP-1/story-c"], ["--", "--release", "--"],
+    ["-r", "--claim", "-r"], ["--session", "--release", "--older-than", "--session"]]) {
+    const r = cli(...args);
+    assert.equal(r.status, 1, args.join(" ") + "\n" + r.stdout + r.stderr);
+    assert.ok(r.stderr.includes(`"${stray}"`), args.join(" ") + "\n" + r.stderr);
+    assert.match(r.stderr, /^usage: waypost sessions /m);
+    assert.equal(mine(), "WP-1/story-a", args.join(" "));
+  }
+  // Not "release that story", nor "drop mine and take that": it left no claim at all.
+  for (const drop of ["--release", "--end"]) {
+    assert.equal(cli(drop, "--claim", "WP-1/story-b").status, 1);
+    assert.equal(mine(), "WP-1/story-a", drop);
+  }
+  for (const args of [[], ["--json"], ["--touch"], ["--id", "me", "--json"], ["--prune", "--older-than", "6h"]]) {
+    assert.equal(cli(...args).status, 0, args.join(" "));
+    assert.equal(mine(), "WP-1/story-a", args.join(" "));
+  }
+  assert.equal(cli("--claim", "WP-1/story-b", "--json").status, 0);
+  assert.equal(mine(), "WP-1/story-b");
+  assert.equal(cli("--release").status, 0);
+  assert.equal(mine(), undefined);
+  assert.equal(cli("--end").status, 0);
+});
+
 test("paths after a bare `--` are literal for `waypost lease`, whatever they look like", () => {
   const { run, held } = leaseCli();
   run("--", "--force", "list", "--id", "x.ts");

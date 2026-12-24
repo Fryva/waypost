@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-24T18:20:09.153Z
+generated_at: 2026-12-24T18:32:08.646Z
 
 ---
 
@@ -45,6 +45,7 @@ Regenerate via `waypost codemap`; edit refs via `waypost codemap set`.
 | WP-15 | waypost lease reads flags in any position: a path after a flag is leased, and the value of --id is not a path | `bin/waypost.mjs`, `scripts/presence.mjs`, `tests/presence.test.mjs` |
 | WP-15 | waypost lease refuses an option where --id expects a session, so an empty variable never leases under the name of a flag | `scripts/presence.mjs`, `tests/presence.test.mjs` |
 | WP-15 | waypost lease refuses an unknown option, and lease --json exits 1 when a path is refused | `scripts/presence.mjs`, `tests/presence.test.mjs` |
+| WP-15 | waypost sessions refuses an option or a word it does not know, so --release never drops the caller's claim in place of another's | `scripts/sessions.mjs`, `tests/presence.test.mjs` |
 | WP-15 | waypost team create --id names the team, not the session that runs it | `bin/waypost.mjs`, `bin/cli/core.mjs`, `scripts/team-cli.mjs`, `tests/team-cli.test.mjs` |
 | WP-15 | waypost who names who holds a path and in which tree, and refusals point to it | `scripts/presence-places.mjs`, `bin/cli/who.mjs`, `bin/waypost.mjs`, `scripts/lib.mjs`, `scripts/presence.mjs`, `scripts/commit.mjs`, `scripts/brief.mjs`, `tests/who.test.mjs`, `bin/cli/help.mjs`, `docs/cli-reference.md`, `skills/waypost-commit/SKILL.md`, `tests/harness.test.mjs` |
 | WP-15 | when git refuses a worktree over its owner, waypost says so instead of advising bind | `scripts/no-vault.mjs`, `tests/no-vault.test.mjs` |

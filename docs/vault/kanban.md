@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-24T18:20:08.929Z
+generated_at: 2026-12-24T19:40:02.121Z
 
 ---
 
@@ -78,6 +78,7 @@ generated_at: 2026-12-24T18:20:08.929Z
 - [x] [[epics/WP-15/stories/story-every-command-refuses-id-without-a-session-so-an-empty-variable-never-acts-as-this-session-or-under-the-name-of-a-flag|WP-15: Every command refuses --id without a session, so an empty variable never acts as this session or under the name of a flag]] #p2 #done
 - [x] [[epics/WP-15/stories/story-waypost-lease-refuses-an-option-where-id-expects-a-session-so-an-empty-variable-never-leases-under-the-name-of-a-flag|WP-15: waypost lease refuses an option where --id expects a session, so an empty variable never leases under the name of a flag]] #p2 #done
 - [x] [[epics/WP-15/stories/story-waypost-lease-refuses-an-unknown-option-and-lease-json-exits-1-when-a-path-is-refused|WP-15: waypost lease refuses an unknown option, and lease --json exits 1 when a path is refused]] #p2 #done
+- [x] [[epics/WP-15/stories/story-waypost-sessions-refuses-an-option-or-a-word-it-does-not-know-so-release-never-drops-the-callers-claim-in-place-of-anothers|WP-15: waypost sessions refuses an option or a word it does not know, so --release never drops the caller's claim in place of another's]] #p2 #done
 - [x] [[epics/WP-15/stories/story-waypost-team-create-id-names-the-team-not-the-session-that-runs-it|WP-15: waypost team create --id names the team, not the session that runs it]] #p2 #done
 - [x] [[epics/WP-16/stories/story-adr-0011-accepted-guards-and-draftedby-in-adr-frontmatter|WP-16: ADR-0011 accepted: guards and drafted_by in ADR frontmatter]] #p1 #done
 - [x] [[epics/WP-16/stories/story-command-guards-opt-in-behind-vault-config-never-run-by-fix|WP-16: check guards name the project's own fitness command; doctor prints it and never runs it]] #p2 #done
