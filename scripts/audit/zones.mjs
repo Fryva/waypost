@@ -6,8 +6,11 @@ import { readFrontmatter, scalarOf } from "./frontmatter.mjs";
 import { readCandidate } from "./reader.mjs";
 
 const VIEWS = ["kanban.md", "graph.md", "code-map.md"];
-const PIN = ".github/waypost/pin";
+export const PIN = ".github/waypost/pin";
 const OWN_PATHS = [".github/workflows", ".github/waypost", ".github/dependabot.yml", ".github/dependabot.yaml"];
+
+// What the audit's own zone holds on a tree: nothing before the pin lands.
+export const ownPathsOf = (tree) => (tree.has(PIN) ? OWN_PATHS : []);
 
 // `<vault>/adr/<name>.md`, the vault possibly the repository root.
 export const isAdrPath = (path) => /(?:^|\/)adr\/[^/]+\.md$/.test(path);
@@ -54,7 +57,8 @@ export function zonesOf(tree, candidates, blobs) {
     if (reading.error) zones.push({ adr, paths: null, allow: [], why: null, error: reading.error });
     else if (reading.active) for (const zone of reading.zones) zones.push({ adr, ...zone });
   }
-  if (tree.has(PIN)) zones.push({ adr: null, paths: OWN_PATHS, allow: [], why: null });
+  const own = ownPathsOf(tree);
+  if (own.length) zones.push({ adr: null, paths: own, allow: [], why: null });
   const folded = new Map(zones.map((zone) => [zone, zone.paths?.map(fold)]));
   // Free of every zone, and free for a fence commit, only in a vault with a
   // candidate in force: a draft, which anyone may land, must not free a file that

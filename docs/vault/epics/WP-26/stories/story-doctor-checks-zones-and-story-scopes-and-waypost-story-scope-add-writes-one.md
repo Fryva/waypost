@@ -43,7 +43,7 @@ Each step is a commit with its tests.
 - [x] 1. `doctor` reads story scopes.
 - [x] 2. `waypost story scope add`: a preview, then `--write`.
 - [x] 3. `doctor` reads zones from the files on disk.
-- [ ] 4. `doctor` holds zones against the tracked files.
+- [x] 4. `doctor` holds zones against the tracked files.
 - [ ] 5. The previous release's `doctor` on a fixture vault, in CI and in the
       release workflow; a critic and a reviewer pass.
 
@@ -91,9 +91,13 @@ warning quotes git's reason for the rest.
 4. **Zones and tracked files.** One `git ls-files --stage -z` serves every
    check: an entry that covers nothing, one inside a submodule, an `allow`
    over the audit's own zone, zones that cannot apply, a folded collision
-   under an entry, a path not valid UTF-8. With no candidate and no pin on
-   disk git does not start. `zones.mjs` exports `vaultOf`, `PIN` and
-   `ownPathsOf(tree)`, which `zonesOf` uses too.
+   under an entry, a path not valid UTF-8. Zones apply when the index holds
+   a file of the vault, a submodule's own entry not counted; so an ignored
+   vault, one in another repository and one never added read alike. A
+   collision is told once, by the strictest zone over it. With no candidate
+   and no pin at or above the project git does not start. `zones.mjs`
+   exports `vaultOf`, `PIN` and `ownPathsOf(tree)`, which `zonesOf` uses
+   too.
 5. **The previous release.** `git clone --shared` of this repository at
    `v0.17.0`, named and not computed: the next release knows both keys and
    would prove nothing. Without the tag the test fails in CI, naming
@@ -114,8 +118,8 @@ warning quotes git's reason for the rest.
 **An upgrade adds nothing** to a project with neither key: every finding
 stands behind one of them or behind the pin. One test counts the git
 processes (none), another holds the new findings against the previous
-release's on one vault. A prototype cost 11 ms on 6,000 files, and about
-45 ms where a zone exists.
+release's on one vault. Measured: 5 ms here without git, 50 ms with it, and
+0.4 s over 100,000 tracked files and ten entries.
 
 **Where.** In a git worktree: the installed `waypost` runs this checkout,
 so a half-saved `doctor.mjs` would break every session.
@@ -124,10 +128,10 @@ so a half-saved `doctor.mjs` would break every session.
 
 Each names items of the ADR's Acceptance, which stays the contract.
 
-- [ ] The `doctor` half of **Zones**, **Reader** and **The audit's own
+- [x] The `doctor` half of **Zones**, **Reader** and **The audit's own
       zone** holds, and of **Scale**: a tracked path that is not valid
       UTF-8 is a warning.
-- [ ] **Text**: a `why` with control, bidi, tag or variation characters is a
+- [x] **Text**: a `why` with control, bidi, tag or variation characters is a
       `doctor` issue; what `doctor` prints is escaped.
 - [x] **CLI**: `--touches a b` reports `b` as an error; `story scope add`
       previews, writes with `--write`, and leaves the session's claim as it

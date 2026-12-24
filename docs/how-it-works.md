@@ -311,6 +311,41 @@ never executed — `doctor` runs unattended on every clone through `waypost next
 so nothing in an artifact may run a command. `draft adr --write` records
 `drafted_by` (harness, provider, date) as the environment asserts it.
 
+## Protected zones and story scopes
+
+An ADR may close paths to every story but the ones it names, and a story may
+say which paths it means to touch — each one line of JSON in the frontmatter:
+
+```yaml
+protect: [{"paths": ["src/auth"], "allow": ["WP-12", "WP-30/story-rotate-tokens"], "why": "auth was settled here"}]
+scope: {"touches": ["src/billing"], "why": "invoice export only"}
+```
+
+`paths` and `touches` are literal prefixes from the repository root, taken by
+whole segments; `scope` is written by `waypost story scope add`. The decision
+([A story's scope and protected zones](vault/adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md))
+is `proposed`: nothing refuses a commit yet. `doctor` already checks what is
+written, with the reader the rule will use:
+
+- a `protect` it cannot read is an issue at any status, since the rule takes
+  such an ADR for a zone over every path; so are a `scope` it cannot read and a
+  `why` that is missing, over 160 characters or holds a hidden character;
+- an `allow` that names no epic and no story, or a story filed anywhere but
+  `epics/<epic>/stories/<stem>.md`, is an issue once the ADR is `accepted`;
+- against the files git tracks, a warning: an entry that covers none, or lies
+  inside a submodule; two paths in a zone that are one name to a disk that
+  ignores case; an `allow` over the audit's own zone (the workflows, once
+  `.github/waypost/pin` is tracked); a vault the project's repository does not
+  hold, whose zones do not apply there; a path that is not valid UTF-8, which
+  lies in every zone.
+
+Before the ADR is `accepted` the last two groups are notes at most, and a `superseded`
+ADR is checked only for being readable. Only the bound vault is read, while the
+rule reads the whole repository, so a clean `doctor` does not prove there are no
+zones. Paths and reasons print escaped, `\u{…}` for every character outside
+ASCII, so two that look alike never print alike. A project with neither field
+sees no finding, and git is not started for it.
+
 ## Context spend (ADR-0008)
 
 Historical measurements for the ADR-0008 fixture: the routing block (197 tokens), the role descriptions a
@@ -468,7 +503,8 @@ calculated. Observed spans omit unknown prefixes and are not a complete invoice.
   line-ending policy.
 - **vault**: statuses ↔ board ↔ indexes, legal names and slugs, acceptance
   criteria, links (wiki and relative), `code_refs`, supersede links, spec and
-  lifecycle gates, portable names, shared-vault state.
+  lifecycle gates, portable names, shared-vault state, protected zones and story
+  scopes.
 - `--fix` repairs only the mechanical things: `.gitignore` entries, `git init` in
   a vault outside the repository, re-rendering roles and the routing block, the
   merge driver and the line-ending policy. The vault side is repaired by

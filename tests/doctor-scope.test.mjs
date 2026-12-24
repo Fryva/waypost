@@ -71,6 +71,7 @@ test("doctor reports zones and scopes, and next names the command", (t) => {
   mkdirSync(dirname(at), { recursive: true });
   writeFileSync(at, story("scope:\n  touches: [src/a]"));
   writeFileSync(join(project, "docs", "adr", "a.md"), adr([zone({ allow: ["WP-9"] })]));
+  index(project, ["docs/adr/a.md", "src/auth/a"]);
   const found = JSON.parse(run("doctor", "--vault", "--json").stdout).filter((f) => ["story-scope", "adr-zone"].includes(f.check));
   assert.deepEqual(found.map((f) => [f.level, f.file]), [["issue", "adr/a.md"], ["issue", "epics/WP-1/stories/story-a.md"]]);
   // Neighbours with one command are printed as a group, so a check without its
@@ -81,7 +82,8 @@ test("doctor reports zones and scopes, and next names the command", (t) => {
 const adr = (protect, { status = "accepted", type = "adr" } = {}) =>
   `---\ntype: ${type}\ntitle: "A decision"\nstatus: ${status}\nprotect: ${typeof protect === "string" ? protect : JSON.stringify(protect)}\n---\n# A decision\n`;
 const zone = (more) => ({ paths: ["src/auth"], allow: [], why: "settled here", ...more });
-const zones = (t, files) => { const dir = vault(t, files); return checkZones(dir, walkVaultFiles(dir)); };
+// What the vault's files alone say: outside git the rest is one finding of no file.
+const zones = (t, files) => { const dir = vault(t, files); return checkZones(dir, walkVaultFiles(dir), dir).filter((f) => f.file); };
 const brief = (found) => found.map((f) => [f.level, f.message]);
 
 test("a readable zone says nothing, and a file that is no candidate is none", (t) => {
@@ -156,4 +158,130 @@ test("an ADR's own vault is the folder above its adr/", (t) => {
   const inner = { "old/adr/a.md": adr([zone({ allow: ["WP-1"] })]), "epics/WP-1/epic.md": "---\ntype: epic\n---\n" };
   assert.match(zones(t, inner)[0].message, /^old\/adr\/a\.md: protect, zone 1: "WP-1" in allow names no epic/);
   assert.deepEqual(zones(t, { ...inner, "old/epics/WP-1/epic.md": "---\ntype: epic\n---\n" }), []);
+});
+
+const git = (cwd, args, input) => {
+  const r = spawnSync("git", args, { cwd, input, env: ambientEnv() });
+  assert.equal(r.status, 0, String(r.stderr));
+  return r.stdout.toString().trim();
+};
+// A repository whose index names `paths`, given as git's bytes, one character
+// per byte; one that ends in @ is a submodule. The disk holds none of them, so a
+// disk that ignores case or refuses a byte is no obstacle.
+function index(dir, paths) {
+  git(dir, ["init", "-q"]);
+  const id = git(dir, ["hash-object", "-w", "--stdin"], "x");
+  const line = (path) => (path.endsWith("@") ? `160000 ${"1".repeat(id.length)}\t${path.slice(0, -1)}\0` : `100644 ${id}\t${path}\0`);
+  git(dir, ["-c", "core.ignorecase=false", "update-index", "-z", "--index-info"], Buffer.from(paths.map(line).join(""), "latin1"));
+}
+const PIN = ".github/waypost/pin";
+// A project with its vault in docs/, holding `adrs`; the index names the vault and `paths`.
+function tracked(t, adrs, paths, { status } = {}) {
+  const dir = vault(t, { "docs/epics/WP-1/epic.md": "---\ntype: epic\n---\n",
+    ...Object.fromEntries(adrs.map((protect, i) => [`docs/adr/${i}.md`, adr(protect, { status })])) });
+  index(dir, ["docs/epics/WP-1/epic.md", ...paths]);
+  return dir;
+}
+const found = (dir, { at = "docs", project = dir } = {}) => checkZones(join(dir, at), walkVaultFiles(join(dir, at)), project);
+const short = (list) => list.map((f) => `${f.level} ${f.message}`);
+
+test("an entry that covers no tracked file is told, by whole segments and folded", (t) => {
+  const paths = ["src/auth/a.mjs", "src/Кот/b.mjs", "README.md"].map((path) => Buffer.from(path).toString("latin1"));
+  const entries = ["src/auth", "SRC/Auth", "src/auth/a.mjs", "src/кОТ", "src/aut", "src/auth/b.mjs", "readme"];
+  for (const [status, level] of [["accepted", "warn"], ["proposed", "info"], ["superseded", null]]) {
+    const list = short(found(tracked(t, [[zone(), zone({ paths: entries })]], paths, { status })));
+    assert.deepEqual(list, level ? ["src/aut", "src/auth/b.mjs", "readme"].map((entry) =>
+      `${level} adr/0.md: protect, zone 2: "${entry}" in paths covers no tracked file.`) : []);
+  }
+});
+
+test("an entry inside a submodule is told apart from the submodule itself", (t) => {
+  const list = short(found(tracked(t, [[zone({ paths: ["lib/dep", "Lib/dep/src", "lib/depth"] })]], ["lib/dep@"])));
+  assert.equal(list.length, 2);
+  assert.match(list[0], /^warn adr\/0\.md: protect, zone 1: "Lib\/dep\/src" in paths lies inside the submodule "lib\/dep" — .*name the submodule itself/);
+  assert.match(list[1], /"lib\/depth" in paths covers no tracked file/);
+});
+
+test("an allow over the audit's own zone has no effect, once the pin is tracked", (t) => {
+  const protect = [[".github"], [".github/workflows/ci.yml", ".github/dependabot.yml"], ["src"]].map((paths) => zone({ paths, allow: ["WP-1"] }));
+  const paths = [".github/workflows/ci.yml", ".github/dependabot.yml", "src/a"];
+  const over = short(found(tracked(t, [[...protect, zone({ paths: [".github"] })]], [PIN, ...paths])));
+  assert.deepEqual(over.map((line) => line.replace(/ — .*/, "")), [
+    `warn adr/0.md: protect, zone 1: allow has no effect on ".github" where the audit's own zone holds .github/workflows, .github/waypost, .github/dependabot.yml, .github/dependabot.yaml`,
+    `warn adr/0.md: protect, zone 2: allow has no effect on ".github/workflows/ci.yml" where the audit's own zone holds .github/workflows`,
+    `warn adr/0.md: protect, zone 2: allow has no effect on ".github/dependabot.yml" where the audit's own zone holds .github/dependabot.yml`,
+  ]);
+  assert.deepEqual(found(tracked(t, [protect], paths)), []);
+});
+
+test("zones of a vault the project's repository does not hold do not apply, and doctor says so", (t) => {
+  const good = adr([zone()]), NOT = /^warn protected zones do not apply — the project's repository tracks no file of this vault/;
+  // Outside it, in another repository inside it, as its submodule, and never added.
+  const outside = vault(t, { "adr/a.md": good }), project = vault(t, {});
+  index(project, ["src/auth/a"]);
+  assert.match(short(found(outside, { at: "", project })).join("\n"), NOT);
+  for (const paths of [["src/auth/a"], ["src/auth/a", "docs@"], ["src/auth/a", "docs2/a"]]) {
+    const dir = vault(t, { "docs/adr/a.md": good, "docs/adr/b.md": adr([zone({ paths: ["nowhere"], why: "" })], { status: "proposed" }) });
+    index(dir, paths);
+    const list = short(found(dir));
+    assert.equal(list.length, 2, String(list));
+    assert.equal(list[0], "issue adr/b.md: protect, zone 1: no why.");
+    assert.match(list[1], NOT);
+  }
+  const draft = vault(t, { "docs/adr/a.md": adr([zone()], { status: "proposed" }) });
+  index(draft, ["src/auth/a"]);
+  assert.match(short(found(draft)).join("\n"), /^info protected zones do not apply/);
+  const empty = vault(t, { "adr/a.md": good });
+  index(empty, []);
+  assert.match(short(found(empty, { at: "" })).join("\n"), NOT);
+  // No repository at all.
+  assert.match(short(found(outside, { at: "" })).join("\n"), /^warn protected zones are not held against the tracked files: git rev-parse failed: fatal: not a git repository/);
+});
+
+test("the vault and the project may each lie anywhere in the repository", (t) => {
+  const dir = vault(t, { "app/x": "", "Docs/adr/a.md": adr([zone(), zone({ paths: ["nowhere"] })]), "adr/a.md": adr([zone({ paths: ["none"] })]) });
+  index(dir, ["src/auth/a", "docs/adr/a.md"]);
+  assert.match(short(found(dir, { at: "Docs", project: join(dir, "app") })).join("\n"), /^warn adr\/a\.md: protect, zone 2: "nowhere" in paths covers no tracked file\.$/);
+  assert.match(short(found(dir, { at: "" })).join("\n"), /"none" in paths covers no tracked file/);
+});
+
+test("two tracked paths that are one name on some disk are told, where a zone holds them", (t) => {
+  const paths = ["src/auth/A.mjs", "src/auth/a.mjs", "other/B", "other/b", "src/auth/e\u0301", "src/auth/\u00e9"].map((path) => Buffer.from(path).toString("latin1"));
+  const list = short(found(tracked(t, [[zone({ paths: ["src"] })]], paths)));
+  assert.deepEqual(list.map((line) => line.replace(/ — .*/, "")), [
+    'warn adr/0.md: protect, zone 1: "src/auth/A.mjs" and "src/auth/a.mjs" are one name to a disk that ignores case',
+    'warn adr/0.md: protect, zone 1: "src/auth/e\\u{301}" and "src/auth/\\u{e9}" are one name to a disk that ignores case',
+  ]);
+  const both = tracked(t, [[zone({ paths: ["other"] })]], ["other/B", "other/b"], { status: "proposed" });
+  assert.match(short(found(both)).join("\n"), /^info adr\/0\.md: [^\n]*"other\/B" and "other\/b"[^\n]*$/);
+  // An accepted zone over the same pair is the one that speaks.
+  writeFileSync(join(both, "docs/adr/1.md"), adr([zone({ paths: ["other/b"] })]));
+  assert.match(short(found(both)).join("\n"), /^warn adr\/1\.md: [^\n]*$/);
+  // The audit's own zone needs no ADR, and is seen from a project below the top.
+  const own = vault(t, { [PIN]: "", "app/docs/adr/a.md": "---\ntype: adr\n---\n" });
+  index(own, [PIN, ".github/workflows/CI.yml", ".github/workflows/ci.yml", "x/A", "x/a"]);
+  assert.match(short(found(own, { at: "app/docs", project: join(own, "app") })).join("\n"), /^warn the audit's own zone: "\.github\/workflows\/CI\.yml" and [^\n]*$/);
+});
+
+test("a tracked path not valid UTF-8 is told where a zone is active", (t) => {
+  const paths = ["src/auth/a", "caf\xe9", "src/\x8f"];
+  const list = (...args) => short(found(tracked(t, ...args))).filter((line) => !line.startsWith("issue"));
+  assert.match(list([[zone()]], paths).join("\n"), /^warn "caf\\x\{e9\}" and 1 more: a path not valid UTF-8 lies in every zone[^\n]*$/);
+  assert.match(list([[zone()]], paths.slice(0, 2)).join("\n"), /^warn "caf\\x\{e9\}": a path/);
+  assert.match(list(["unreadable"], paths).join("\n"), /^warn "caf/);
+  assert.deepEqual(list([[zone()]], paths, { status: "proposed" }), []);
+  assert.deepEqual(list([[zone()]], ["src/auth/a"]), []);
+  const own = vault(t, { [PIN]: "", "docs/a.md": "" });
+  index(own, [PIN, ...paths]);
+  assert.match(short(found(own)).join("\n"), /^warn "caf/);
+});
+
+test("without a zone git is not started", (t) => {
+  const none = tracked(t, [], ["src/A", "src/a", "caf\xe9"]), some = tracked(t, [[zone()]], ["src/auth/a"]);
+  writeFileSync(join(none, "docs/a.md"), adr([zone()]));
+  const path = process.env.PATH;
+  t.after(() => { process.env.PATH = path; });
+  process.env.PATH = none;
+  assert.deepEqual(found(none), []);
+  assert.match(short(found(some)).join("\n"), /^warn protected zones are not held against the tracked files: git did not run/);
 });

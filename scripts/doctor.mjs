@@ -160,7 +160,7 @@ export function runVaultChecks(cfg) {
   findings.push(...checkTeamAuthority(cfg.vault_path));
   try { findings.push(...checkGuards(artifacts, projectRoot())); }
   catch (e) { findings.push(finding("vault", "warn", "adr-guard", `guards not evaluated: ${e.message}`)); }
-  try { findings.push(...checkZones(cfg.vault_path, vaultFiles)); }
+  try { findings.push(...checkZones(cfg.vault_path, vaultFiles, projectRoot())); }
   catch (e) { findings.push(finding("vault", "warn", "adr-zone", `protected zones not evaluated: ${e.message}`)); }
   try { findings.push(...checkStoryScopes(artifacts)); }
   catch (e) { findings.push(finding("vault", "warn", "story-scope", `story scopes not evaluated: ${e.message}`)); }
