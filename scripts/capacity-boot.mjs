@@ -1,12 +1,14 @@
-import { defaultOs, defaultReadFile, defaultRun } from "./capacity-probes.mjs";
+import { defaultOs, defaultReadFile, defaultRun, uptimeSeconds } from "./capacity-probes.mjs";
 
 // ─── boot identity ───────────────────────────────────────────────────────
 //
 // A record from an earlier boot must never hold a slot after a restart —
 // pids are reused at once (the ADR's Alternative H). Linux and macOS each
-// expose a real boot identifier; everywhere else, and when the platform's
+// expose a real boot identifier (on macOS the boot time is recorded beside it,
+// which is what an older Waypost reads); everywhere else, and when the platform's
 // own probe fails (no /proc, a sandboxed sysctl), now minus os.uptime()
 // stands in, compared later with a tolerance instead of exact equality.
+// Where macOS hides the boot time, os.uptime() is hidden with it: NaN then.
 const BOOT_EPOCH_TOLERANCE_S = 120;
 
 export function bootIdentity({ platform = process.platform, os = defaultOs(), readFile = defaultReadFile, run = defaultRun, now = Date.now() } = {}) {
@@ -14,22 +16,32 @@ export function bootIdentity({ platform = process.platform, os = defaultOs(), re
     const id = readFile("/proc/sys/kernel/random/boot_id");
     if (id != null && id.trim()) return { kind: "boot_id", value: id.trim() };
   } else if (platform === "darwin") {
-    const out = run("sysctl", ["-n", "kern.boottime"]);
-    const m = out != null ? out.match(/sec\s*=\s*(\d+)/) : null;
-    if (m) return { kind: "kern.boottime", value: Number(m[1]) };
+    // One call: a sandbox that hides the second name still prints the first.
+    const out = run("sysctl", ["-n", "kern.boottime", "kern.bootsessionuuid"]) ?? "";
+    const m = out.match(/sec\s*=\s*(\d+)/);
+    const session = out.match(/^[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}$/im);
+    if (m) return { kind: "kern.boottime", value: Number(m[1]), ...(session && { session: session[0] }) };
   }
   const nowS = Math.floor(now / 1000);
-  return { kind: "epoch", value: Math.round(nowS - os.uptime()) };
+  return { kind: "epoch", value: Math.round(nowS - uptimeSeconds(os)) };
 }
 
-// Exact equality for a real OS identifier; a 120s window for the epoch
-// fallback, since two readings of "now - uptime" drift with scheduling and
-// the tests verify this stays sound across sleep/wake.
+// Exact equality for a real OS identifier; a 120s window for a time of boot,
+// since two readings of "now - uptime" drift with scheduling and the tests
+// verify this stays sound across sleep/wake. macOS's kern.boottime is such a
+// time, not an identifier: the kernel moves it when the clock is set (four
+// values within one boot on the owner's Mac), so the boot session id decides,
+// and the window serves records written without one.
 export function sameBoot(a, b) {
   if (!a || !b || a.kind !== b.kind) return false;
-  if (a.kind === "epoch") return Math.abs(a.value - b.value) <= BOOT_EPOCH_TOLERANCE_S;
+  if (a.session && b.session) return a.session === b.session;
+  if (a.kind !== "boot_id") return Math.abs(a.value - b.value) <= BOOT_EPOCH_TOLERANCE_S;
   return a.value === b.value;
 }
+
+// A boot known by a time only: the epoch, or a kern.boottime without its session
+// id. A mismatch with one on either side is a reason to ask, never to delete.
+export const isBootTime = (b) => Boolean(b) && b.kind !== "boot_id" && !b.session;
 
 // ─── the boot identity's second opinion (WP-18 amendment, 2026-09-17) ───
 //
@@ -71,7 +83,7 @@ export const AUTHORITY_TIMEOUT_MS = 2000;
 export const AUTHORITY_WRITE_TIMEOUT_MS = 1000;
 
 export function bootAuthority({ platform = process.platform, run = defaultRun, timeoutMs = AUTHORITY_TIMEOUT_MS } = {}) {
-  // Linux has boot_id; macOS is not covered at all (the ADR says why).
+  // Linux has boot_id and macOS its boot session id: neither needs a second.
   if (platform !== "win32") return null;
   const out = run("powershell", ["-NoProfile", "-NonInteractive", "-Command", WIN_BOOT_QUERY], timeoutMs);
   // Digits or nothing: Number("") and Number("   ") are 0, and a boot identity
