@@ -370,11 +370,15 @@ Decision drivers:
      and below nothing, so the record is kept and the slot reads as held.
 
      The same rule decides the machine lock and the holders in the run budget,
-     where a moved boot time freed a live process's reservation.
+     where a moved boot time freed a live process's reservation. A budget
+     holder records no uptime and has no 24-hour cap, so where the boot cannot
+     be told it is kept for as long as any process has its pid: the budget then
+     counts too much, never too little.
 
      What stays open. The slot table is the machine's, not a checkout's: until
      every copy of Waypost on the Mac has this, an older one still deletes a
-     live record after a move. Between two boots less than two minutes apart, a
+     live record after a move, and 0.17.0 deletes one claimed in a sandbox at
+     once. Between two boots less than two minutes apart, a
      record without the id is told apart by its process and start time only.
 
      `waypost capacity --release <id>` is the recovery path. It runs the

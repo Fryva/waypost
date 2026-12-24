@@ -381,6 +381,8 @@ test("slotLive: a failed boot probe, now or when the record was written, never m
   assert.equal(slotLive(realRec({ boot: REC_BOOT }), { ...alive, bootNow: REAL_BOOT }), true, "it failed when the slot was claimed");
   assert.equal(slotLive(realRec(), { ...alive, bootNow: { ...REAL_BOOT, value: T + 1 } }), true, "a clock correction moved the boot time");
   assert.equal(slotLive(realRec(), { ...alive, bootNow: { ...REAL_BOOT, value: T + 600 } }), true, "a large one: a boot time alone deletes nothing");
+  assert.equal(slotLive(realRec(), { ...alive, bootNow: { ...MAC_A, value: T + 600 } }), true, "an older Waypost's record, read with the id at hand");
+  assert.equal(slotLive(realRec({ boot: { kind: "epoch", value: null }, uptime: null }), { ...alive, bootNow: MAC_A }), true, "a record claimed in a sandbox, NaN written as null");
   assert.equal(slotLive(realRec({ boot: MAC_A }), { ...alive, bootNow: MAC_B }), false, "two real identifiers still decide");
   assert.equal(slotLive(realRec({ boot: MAC_A }), { ...alive, bootNow: { kind: "epoch", value: NaN }, uptimeNow: NaN }), true, "a sandbox hides everything");
   assert.equal(slotLive(realRec({ uptime: 600 }), { ...alive, bootNow: { ...MAC_B, value: T + 600 } }), false, "an older record after a restart: uptime");
@@ -395,6 +397,8 @@ test("lockOwnerGone: a failed boot probe never breaks a live owner's lock", () =
   assert.equal(gone(REC_BOOT, REAL_BOOT), false);
   assert.equal(gone(REAL_BOOT, { ...REAL_BOOT, value: T + 1 }), false, "a clock correction moved the boot time");
   assert.equal(gone(REAL_BOOT, { ...REAL_BOOT, value: T + 600 }), false, "a boot time alone breaks no lock");
+  assert.equal(gone(REAL_BOOT, { ...MAC_A, value: T + 600 }), false, "nor with the id on one side only");
+  assert.equal(gone(MAC_A, { ...REAL_BOOT, value: T + 600 }), false);
   assert.equal(gone(MAC_A, MAC_B), true);
 });
 
@@ -1235,6 +1239,9 @@ test("capacity: in a sandbox that hides the boot time, a live holder still holds
     assert.match(inside(Waypost, "capacity").stdout, /can start 0 — slots: 1 of 1/);
     const r = inside(Waypost, "run", "--heavy", "--", process.execPath, "-e", "0");
     assert.equal(r.status, 75, r.stderr);
+    rmSync(join(slotsDirFor(home), "holder.json"));
+    const free = inside(Waypost, "run", "--heavy", "--", process.execPath, "-e", "0");
+    assert.equal(free.status, 0, `a free slot can be claimed there: ${free.stderr}`);
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
