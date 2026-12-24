@@ -55,7 +55,7 @@ rule-compliance work, which waits for this ADR.
 | Story | Status | Description |
 |-------|--------|-------------|
 | `story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories` | done | the rule, the fold, the reader, the trailer parser and the plumbing in `scripts/audit/`, and the oracle |
-| `story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one` | in-progress | `doctor`'s zone and scope checks, `story scope add` |
+| `story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one` | done | `doctor`'s zone and scope checks, `story scope add` |
 | `story-the-scope-rule-its-closure-waypost-commit-and-scope-check` | planned | `commit`, `merge`, `scope check`, `scope audit` |
 | `story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant` | planned | `scope-audit.yml` (R1–R6), `pin.mjs`, the review, the signing recipes (S1–S12), the live runbook |
 
@@ -195,4 +195,4 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 
 ---
 
-*Last updated: 2026-12-22*
+*Last updated: 2026-12-24*

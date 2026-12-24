@@ -3,18 +3,18 @@ type: story
 id: "story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one"
 epic: "WP-26"
 title: "Doctor checks zones and story scopes, and waypost story scope add writes one"
-status: in-progress
+status: done
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-12-21
-updated: 2026-12-23
+updated: 2026-12-24
 external_refs: {}
 tags: []
 code_refs: ["scripts/doctor-scope.mjs", "scripts/story-scope.mjs", "scripts/doctor.mjs", "scripts/audit/reader.mjs", "scripts/audit/zones.mjs", "scripts/lib-vault-files.mjs", "bin/cli/artifacts.mjs", "bin/cli/help.mjs", "bin/cli/status.mjs", "docs/cli-reference.md", "docs/how-it-works.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", "tests/doctor-scope.test.mjs", "tests/story-scope.test.mjs", "tests/team-cli.test.mjs", "tests/no-vault.test.mjs"]
 specs: []
 blocked_by: ["WP-26/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories"]
 started_at: "2026-12-23T02:36:16.918Z"
-closed_at: null
+closed_at: "2026-12-24T15:02:24.752Z"
 plan_updated_at: "2026-12-23T02:36:16.918Z"
 ---
 
@@ -23,7 +23,7 @@ plan_updated_at: "2026-12-23T02:36:16.918Z"
 | Field | Value |
 |---|---|
 | **Epic** | [WP-26](../epic.md) |
-| **Status** | in-progress |
+| **Status** | done |
 | **Priority** | p2 |
 | **Assignee** | Ivan Morozov |
 
@@ -157,13 +157,26 @@ Each names items of the ADR's Acceptance, which stays the contract.
       `stories/<stem>.md` is reported.
 - [x] `story scope add` writes nothing when the frontmatter is broken, the
       `scope` cannot be read or the file changed since it was read.
-- [ ] `npm test` passes on Node 20, 22 and 24.
+- [x] `npm test` passes on Node 20, 22 and 24.
 - [x] A critic pass on the code.
 
 ## Final Summary
 
-<!-- Written at the done gate (waypost story close): what changed, why,
-     tests executed, risks and follow-ups. -->
+`waypost doctor` reads zones and story scopes with the scope rule's own
+reader, and `waypost story scope add` writes a scope only when it reads
+back as one. A wrong zone or scope is therefore found before a command
+refuses on it. A project with neither key gets no new finding.
+
+- **Code:** `scripts/doctor-scope.mjs`, `scripts/story-scope.mjs`, the
+  `scope add` mode in `bin/cli/artifacts.mjs`, and tags in both workflows.
+- **Tests:** CI at 8175ab4 is green on Node 20, 22 and 24, where v0.17.0's
+  `doctor` ran on the fixture vault and was not skipped. On macOS: 2896
+  pass, 10 skipped. On Windows: the two test files of this story and a
+  mapped drive, not the full suite.
+- **Reviews:** a critic and a reviewer pass; what they found and what was
+  left as it is stands in the Technical Notes.
+- **Next:** nothing refuses yet. `waypost commit`, merge and the audit
+  workflow are the epic's later stories.
 
 ## Technical Notes
 
@@ -182,8 +195,13 @@ Each names items of the ADR's Acceptance, which stays the contract.
   `\u{…}`: the ADR's contract, against look-alike letters.
 - The critic pass on the code (2026-12-24) found one blocker, a block-form
   `scope` with a blank line under the key read as none and written over,
-  and eight lesser defects. All nine are fixed; the mapped drive is not yet
-  run on Windows.
+  and eight lesser defects. All nine are fixed.
+- The mapped drive, run on the Windows 11 VM (2026-12-24, Node 24.19, git
+  2.55): git names the repository `//Mac/…`, `realpathSync` keeps the drive
+  letter and `realpathSync.native` answers as git does. Through a mapped
+  drive and through `subst` 7002213 said that zones do not apply; 4449989
+  reads the zone there and by the network name alike. `doctor-scope` and
+  `story-scope` tests pass there, 34 of 34.
 - The reviewer pass (2026-12-24) found no blocker and two false issues: a
   project's own `scope` object with a nested or quoted `why`, and an ADR in a
   folder git spells other than `adr`. Both are fixed, with a test each. A
