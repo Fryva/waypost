@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-24T16:26:01.108Z
+generated_at: 2026-12-24T17:14:50.306Z
 
 ---
 
@@ -325,7 +325,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-26/stories/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one.md | Doctor checks zones and story scopes, and waypost story scope add writes one | story | done |
 | epics/WP-26/stories/story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant.md | The audit workflow and the signing recipes as code, with a test per invariant | story | planned |
 | epics/WP-26/stories/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories.md | The scope rule in its audit closure, checked by an oracle over random histories | story | done |
-| epics/WP-26/stories/story-the-scope-rule-its-closure-waypost-commit-and-scope-check.md | waypost commit, merge and scope check refuse on the scope rule | story | planned |
+| epics/WP-26/stories/story-the-scope-rule-its-closure-waypost-commit-and-scope-check.md | waypost commit, merge and scope check refuse on the scope rule | story | in-progress |
 | ops/measure-the-boot-identity-on-macos-kernboottime-uptime-and-a-sleep.md | Measure the boot identity on macOS: kern.boottime, uptime and a sleep | runbook | draft |
 | ops/measure-the-git-common-dir-across-checkout-layouts.md | Measure the git common dir across checkout layouts | runbook | active |
 | ops/paired-token-economy-experiment-revision-2-over-a-sealed-read-only-source.md | Paired token economy experiment revision 2 over a sealed read-only source | runbook | draft |

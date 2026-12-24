@@ -60,6 +60,10 @@ VAULT
   story scope add <story>  record the paths a story means to touch, and why
                            --touches <path> for each, --why "<text>";
                            --write applies
+  scope check <path…>      before an edit: is a path protected by an ADR's zone
+                           or outside the story's scope [--story <story>]
+  scope audit --range <base>..<head>
+                           the same rule over commits already made
   kanban | graph | codemap regenerate one derived view (--json to preview only)
   graph --for <path>       one artifact's typed neighbourhood, instead of
                            reading a graph that grows with the vault

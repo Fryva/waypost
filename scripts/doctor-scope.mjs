@@ -38,7 +38,7 @@ function isPinned(dir) {
 
 // On Windows a mapped drive is one place with two names, and git answers with
 // the other: only the system's own call gives the same one for both.
-const real = (path) => { try { return realpathSync.native(path); } catch { return resolve(path); } };
+export const real = (path) => { try { return realpathSync.native(path); } catch { return resolve(path); } };
 
 const quoteBytes = (path) => `"${escapeBytes(Buffer.from(path, "latin1"))}"`;
 const isLink = (entry) => entry.startsWith("160000");

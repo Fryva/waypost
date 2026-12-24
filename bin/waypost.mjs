@@ -175,33 +175,25 @@ async function main() {
     case "search": (0,(await import("./cli/views.mjs").catch(onFail("views")))["handleSearch"])(rest); break;
     case "handoff": await (0,(await import("./cli/handoff.mjs").catch(onFail("handoff")))["handleHandoff"])(rest); break;
     case "reconcile": (0,(await import("./cli/views.mjs").catch(onFail("views")))["handleReconcile"])(rest); break;
-    case "doctor": run("doctor", rest); break;
-    case "diff-refs": run("diff-refs", rest); break;
+    case "doctor": case "diff-refs": case "agents": case "sessions": case "ready": case "commit": case "merge-derived": case "tokens": case "skills": case "launcher": case "scope":
+      run(cmd, rest); break;
     case "size": await (0,(await import("./cli/size.mjs").catch(onFail("size")))["handleSize"])(rest); break;
     case "clean": await (0,(await import("./cli/clean.mjs").catch(onFail("clean")))["handleClean"])(rest); break;
     case "profile": await (0,(await import("./cli/profile.mjs").catch(onFail("profile")))["handleProfile"])(rest); break;
     case "capacity": await (0,(await import("./cli/capacity.mjs").catch(onFail("capacity")))["handleCapacity"])(rest); break;
     case "run": await (0,(await import("./cli/run.mjs").catch(onFail("run")))["handleRun"])(rest); break;
-    case "agents": run("agents", rest); break;
     case "harnesses": run("agents", ["harnesses", ...rest]); break;
-    case "sessions": run("sessions", rest); break;
     case "team": run("team-cli", rest); break;
-    case "ready": run("ready", rest); break;
     case "brief": await (0,(await import("./cli/brief.mjs").catch(onFail("brief")))["selfInstall"])(rest); run("brief", rest.filter((a) => a !== "--no-install")); break;
-    case "commit": run("commit", rest); break;
     case "merge": run("commit", ["--merge", ...rest]); break;
     case "log": run("commit", ["--log", ...rest]); break;
-    case "merge-derived": run("merge-derived", rest); break;
     case "lease": run("presence", leaseArgs(rest)); break;
     case "who": await (0,(await import("./cli/who.mjs").catch(onFail("who")))["handleWho"])(rest); break;
     case "ask": case "inbox": await (0,(await import("./cli/inbox.mjs").catch(onFail("inbox")))["handleInbox"])(cmd, rest); break;
     case "storage": run("presence", ["storage"]); break;
     case "watch": run("presence", ["watch", ...rest]); break;
-    case "tokens": run("tokens", rest); break;
     case "prompt": (0,(await import("./cli/help.mjs").catch(onFail("help")))["printDoc"])("prompts", positionals(rest)[0]); break;
     case "skill": (0,(await import("./cli/help.mjs").catch(onFail("help")))["printDoc"])("skills", positionals(rest)[0], "SKILL.md"); break;
-    case "skills": run("skills", rest); break;
-    case "launcher": run("launcher", rest); break;
     case "status": await (0,(await import("./cli/status.mjs").catch(onFail("status")))["handleStatus"])(); break;
     default:
       process.stderr.write(`waypost: unknown command "${cmd}"\n\n`);

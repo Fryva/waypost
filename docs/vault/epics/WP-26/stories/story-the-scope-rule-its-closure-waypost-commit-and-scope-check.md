@@ -3,19 +3,19 @@ type: story
 id: "story-the-scope-rule-its-closure-waypost-commit-and-scope-check"
 epic: "WP-26"
 title: "waypost commit, merge and scope check refuse on the scope rule"
-status: planned
+status: in-progress
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-12-21
-updated: 2026-12-23
+updated: 2026-12-24
 external_refs: {}
 tags: []
-code_refs: ["scripts/scope.mjs (planned)", "scripts/scope-local.mjs (planned)", "scripts/commit-scope.mjs (planned)", "scripts/commit.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "tests/scope-cli.test.mjs (planned)", "tests/scope-commit.test.mjs (planned)", "tests/scope-merge.test.mjs (planned)"]
+code_refs: ["scripts/scope.mjs", "scripts/commit-scope.mjs (planned)", "scripts/commit.mjs", "scripts/audit/rule.mjs", "scripts/audit/zones.mjs", "scripts/audit/trailers.mjs", "scripts/doctor-scope.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "docs/how-it-works.md", "tests/scope-cli.test.mjs", "tests/scope-commit.test.mjs (planned)", "tests/scope-merge.test.mjs (planned)", "tests/commits.test.mjs"]
 specs: []
 blocked_by: ["WP-26/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories", "WP-26/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one"]
-started_at: null
+started_at: "2026-12-24T15:55:18.222Z"
 closed_at: null
-plan_updated_at: null
+plan_updated_at: "2026-12-24T15:55:18.222Z"
 ---
 
 # waypost commit, merge and scope check refuse on the scope rule
@@ -23,7 +23,7 @@ plan_updated_at: null
 | Field | Value |
 |---|---|
 | **Epic** | [WP-26](../epic.md) |
-| **Status** | planned |
+| **Status** | in-progress |
 | **Priority** | p2 |
 | **Assignee** | Ivan Morozov |
 
@@ -47,25 +47,100 @@ guarantee.
 
 ## Decomposition
 
-- [ ] The local base and the local verdict (§5), and the unchanged path of
-      a repository without zones.
-- [ ] `waypost scope check` and `waypost scope audit --range`, with their
-      exit codes; `--keys` parses its arguments and exits 2 until the
-      signature check exists.
-- [ ] `waypost commit` with zones: the tree each mode will commit,
-      evaluated before `git commit`; the check of the reported commit
-      after it; the assembled-message check; `Waypost-Story` from the
-      claim.
-- [ ] `waypost merge` with zones: a refusal that leaves the merge in
-      progress and prints the literal restore command.
-- [ ] `agents/reviewer.md` and its rendered copies, `docs/cli-reference.md`,
-      `CHANGELOG.md`.
+Each step is a commit with its tests, and `main` works after each.
+
+- [x] 1. `waypost scope check` and `waypost scope audit --range`, over the
+      local bases and the local verdict (§5). `commit` is not touched.
+- [ ] 2. `scripts/commit.mjs` made ready: the changes below that hold with
+      and without zones.
+- [ ] 3. `waypost commit` with zones: judged before `git commit`, checked
+      after it. From here this repository is judged.
+- [ ] 4. `waypost merge` with zones: a refusal that leaves the merge in
+      progress and prints the restore command. Lands together with step 3,
+      after the owner and the live sessions are told.
+- [ ] 5. `agents/reviewer.md` and its rendered copies, the docs, the ADR
+      aligned with the code; a critic and a reviewer pass.
 
 ## Implementation Plan
 
-<!-- Written at the work-start gate (waypost story plan), AFTER studying the
-     codebase. When a spec covers this story, this is a thin route through the
-     spec's contracts: which contracts, in what order, which files. -->
+From a `waypost-planner` pass at 2ca91c7, checked against the code and in
+throwaway repositories.
+
+**One rule.** The commit to come is written as a commit object no ref
+names (`write-tree`, then `commit-tree` with the real parents and the
+assembled message), and the closure's `judge` reads it as it reads any
+other. There is no local copy of the rule, and git's own cleanup removes
+the object.
+
+**Two modules.** `scripts/scope.mjs`: the bases, the zones over them, the
+verdict, the words of a refusal, and the two `scope` commands.
+`scripts/commit-scope.mjs`: what only `commit` and `merge` need. It gets
+`git` and `gitPath` passed in and does not import `commit.mjs`.
+
+**In the closure**, a few lines: `changedPaths` is exported; `judge` takes
+the `zones` of several bases, since §5 wants their union, and `zonesOf`
+names its zones, of which the union is made; `readTrailers`
+can be told to parse a message that never says `waypost-`.
+
+1. **`scope check`, `scope audit`.** `localBases(git, parents)`: the remote
+   default refs, their merge bases with the parents, the maximal ones; the
+   first parent when there is none. `zonesAt(history, bases)`: the union,
+   each zone's `allow` asked of the base it came from, and the zones of
+   `proposed` ADRs apart, for the notes. `localVerdict(…)`: `judge` against
+   each base, the best one kept, refusals split into what the commit touches
+   and what it does not. A directory above a zone is `protected`: an edit
+   under it may be one of the zone. `--keys` is exit 2 until signatures are
+   checked. In `bin/waypost.mjs`, 18 bytes under its ceiling, the lines that
+   only pass their arguments on become one.
+2. **`commit.mjs` made ready.** `die` takes a status. `stage()` asks git
+   once for the staged deletions, not four times for each missing name (30
+   deletions took 137 processes). `GIT_LITERAL_PATHSPECS` is dropped from
+   the environment: with it set `--all` and `--only` fail. `waypost log`
+   gets `--no-show-signature`. `composeMessage` starts a new paragraph after
+   an indented one: today git reads none of the trailers there, in any
+   repository.
+3. **`commit` with zones**, between the lease check and the team gate, since
+   an exit inside the gate would keep its lock.
+   - The tree: with paths, a new index from `read-tree HEAD` and
+     `update-index --add --remove --replace -z --stdin` over the staged
+     list; in every other mode, a merge, cherry-pick, revert or rebase in
+     progress included, `write-tree` of the scratch index. Unmerged entries
+     fail there, and `git commit` refuses in its own words.
+   - No candidate and no pin in the bases or the tree: today's code runs as
+     it is.
+   - The story is `--story`, else the session's own live claim. A claim on
+     a story that is done in the base is left out, with a note.
+   - The message is refused when its `Waypost-*` trailers are not exactly
+     the composed ones, or an author's line begins with `Waypost-Scope-…:`.
+   - A refusal exits 4, `--dry-run` as well; the real index is as it was.
+     `--force` is for claims and leases and opens no zone.
+   - Afterwards, by the id git printed: equal tree, first parent and
+     trailers pass; anything else is judged again, and a refusal exits 4
+     with the id and leaves the commit in place.
+4. **`merge` with zones.** `--story` and `--task` are resolved before `git
+   merge` and forwarded, in every repository: today they are dropped without
+   a word. The restore file lists only paths the base or the index holds:
+   one path that is in neither makes git restore none.
+5. **The ADR**, still `proposed`, is aligned where it says two things or
+   nothing: "cached" discovery is dropped (reading a tree's candidates
+   takes under 0.1 s here); a commit under another first parent is judged, not refused
+   unread; an amended commit is judged against the local bases; the exit
+   code of `--dry-run`; an evaluation that cannot run.
+
+**When the check itself cannot run** (git fails, the history is cut):
+a loud warning, and the commit goes on. The ADR says so for a missing blob;
+there is no local override, and a refusal would send the agent to plain git,
+past the leases and the trailers as well. CI decides.
+
+**Cost.** About 41 git processes on a refusal and 51 on a pass, the same for
+2 and for 400 zone paths; 0.6–0.9 s for a commit here.
+
+**Tests** share one repository for each file and fake the remotes with
+`update-ref`; CI is at 31 of its 40 minutes, and they should add about one.
+Git processes are counted by a shim on `PATH`.
+
+**Not built:** amend, `--json`, a discovery cache, an override, signature
+checks, the hook.
 
 ## Acceptance Criteria
 
@@ -105,14 +180,16 @@ and is not repeated here.
   refused while no zone is active; accepting that ADR is then a fence
   crossing. Tell the owner before it lands.
 - The installed `waypost` runs this checkout, so a half-saved edit of
-  `scripts/commit.mjs` breaks every session: work in a worktree, after the
-  "waypost who names who holds a path…" story commits its edits of
-  `scripts/commit.mjs`, `scripts/lib.mjs` and `bin/waypost.mjs`.
+  `scripts/commit.mjs` breaks every session: work in a worktree, and land
+  `scripts/scope.mjs` before `commit.mjs` imports it.
 - `bin/waypost.mjs` has a 14,000-byte ceiling in `tests/harness.test.mjs`
-  and is close to it.
+  and is at 13,666 since step 1.
 - `git()` in `scripts/commit.mjs` has a 20-second timeout and `die()` exits
   1; `merge` drops `--story` and `--task`; the last line prints `HEAD`, not
   the commit git reported. All four change where zones apply.
+- From step 3 a session's claim puts `Waypost-Story` on each of its commits
+  here, `waypost sessions --release` or another `--story` avoiding it, and
+  a `waypost commit` that accepts an ADR with `protect` is refused.
 - CI runs `ubuntu-latest` only: items the ADR marks "on Windows" wait for
   the Windows VM and the runbook of the audit workflow's story.
 
@@ -131,4 +208,4 @@ and is not repeated here.
 
 ---
 
-*Last updated: 2026-12-21*
+*Last updated: 2026-12-24*

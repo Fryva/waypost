@@ -48,7 +48,7 @@ function isOpenStory(tree, blobs, vault, story) {
   return blobs([id], (bytes) => !readFrontmatter(bytes)?.entries.some(isDone)).get(id);
 }
 
-// The zones in force on a tree: { over(path), admits(zone, story), views }.
+// The zones in force on a tree: { zones, over(path), admits(zone, story), views }.
 // A zone is { adr, paths, allow, why }: `adr` null for the audit's own zone,
 // `paths` null for the zone over every path of an unreadable candidate.
 export function zonesOf(tree, candidates, blobs) {
@@ -67,6 +67,7 @@ export function zonesOf(tree, candidates, blobs) {
     .filter((path) => foldPath(path) !== null));
   const open = new Map();
   return {
+    zones,
     views,
     over(path) {
       if (!zones.length || views.has(path)) return [];

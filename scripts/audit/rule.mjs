@@ -15,7 +15,8 @@ import { ownerForm, storyOf } from "./forms.mjs";
 import { classifyChange } from "./reader.mjs";
 import { candidatesOf, isAdrPath, isInForce, viewsOf, zonesOf } from "./zones.mjs";
 
-function changedPaths(before, after) {
+// The paths whose mode or content differs between two trees.
+export function changedPaths(before, after) {
   const paths = new Set();
   for (const [path, entry] of after) if (before.get(path) !== entry) paths.add(path);
   for (const path of before.keys()) if (!after.has(path)) paths.add(path);
@@ -26,7 +27,8 @@ const union = (sets) => new Set(sets.flatMap((set) => [...set]));
 
 // `base` must be an ancestor of `head`. `signed(id)` tells whether the owner
 // signed a commit; with it the run is the required check's and `repository` is
-// needed. Without it the trailers' forms alone count.
+// needed. Without it the trailers' forms alone count. `zones` are the base's own
+// unless given: a commit not yet pushed is held to those of several bases.
 // Returns the refusals, none when the rule passes:
 //   { kind: "zone", path, zones, commits }   no basis; `commits` are those that
 //                                            touch the path with no allowed story
@@ -34,7 +36,7 @@ const union = (sets) => new Set(sets.flatMap((set) => [...set]));
 //   { kind: "unreadable", path, error }      no signature settles it
 //   { kind: "pin", path, reason, signer }    a signed decision is not kept:
 //                                            "incomparable", "stale", "changed"
-export function judge({ history, base, head, signed = null, repository = null }) {
+export function judge({ history, base, head, signed = null, repository = null, zones = null }) {
   if (signed && repository === null) throw new Error("a run that checks signatures needs the repository's id");
   const snapshots = new Map();
   const at = (id) => {
@@ -45,7 +47,7 @@ export function judge({ history, base, head, signed = null, repository = null })
     return snapshots.get(id);
   };
   const b = at(base), h = at(head);
-  const zones = zonesOf(b.tree, b.candidates, history.blobs);
+  zones ??= zonesOf(b.tree, b.candidates, history.blobs);
   const commits = history.range(base, head);
 
   const approvals = [], fences = new Map();

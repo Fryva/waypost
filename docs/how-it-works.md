@@ -326,8 +326,11 @@ scope: {"touches": ["src/billing"], "why": "invoice export only"}
 `paths` and `touches` are literal prefixes from the repository root, taken by
 whole segments; `scope` is written by `waypost story scope add`. The decision
 ([A story's scope and protected zones](vault/adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md))
-is `proposed`: nothing refuses a commit yet. `doctor` already checks what is
-written, with the reader the rule will use:
+is `proposed`: nothing refuses a commit yet. `waypost scope check <path…>` says
+before an edit whether a path is protected, or outside the scope of the story
+this session claims, and `waypost scope audit --range <base>..<head>` runs the
+rule over commits already made. `doctor` checks what is written, with the reader
+the rule uses:
 
 - a `protect` it cannot read is an issue at any status, since the rule takes
   such an ADR for a zone over every path; so are a `scope` it cannot read and a
