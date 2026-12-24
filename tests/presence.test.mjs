@@ -519,6 +519,10 @@ test("the value of `--id` is a session, not a path, for `waypost lease` and `way
 
   // An empty variable is not "no id": it must not release this session's own.
   for (const id of [["--id", ""], ["--id"], ["--id=foo"]]) assert.match(refused("release", ...id), /--id <session>/);
+  // Unquoted, it leaves the next option in its place: `--id $SID --json d.ts`.
+  for (const args of [["--id", "--json", "d.ts"], ["d.ts", "--id", "--force"], ["release", "--id", "--json"], ["list", "--id", "--json"]]) {
+    assert.match(refused(...args), /--id <session>/, args.join(" "));
+  }
   assert.deepEqual(held(), ["foo a.ts", "foo b.ts", "me c.ts"]);
 
   assert.match(run("release", "a.ts", "--id", "foo"), /^released\s+a\.ts$/m);

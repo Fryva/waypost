@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `waypost lease --id $SID --json <path>` with `SID` empty took `--json` for the session id, exited 0 and leased the path to a session of that name, which then refused the caller's own commit. An option where `--id` expects a session is now refused (WP-15).
+
 - `waypost lease <path> --json` exits 1 when a path is refused, as the text form does; it exited 0, so a script took the path for leased. `waypost lease` refuses an option it does not know: `waypost lease --harness codex` leased a file named `codex`. A path that starts with `-` is written `./-name`, or goes after `--` (WP-15).
 
 - Launching from another directory no longer hides a full or unreadable project disk from heavy-work admission, when the project root is known (`WAYPOST_PROJECT_DIR`, `CLAUDE_PROJECT_DIR` or `--project <dir>`): `waypost capacity` and `run --heavy` read that disk too, network and shared drives included, and refuse when it cannot be read. On Windows a mapped drive whose `statfs` fails is read through `System.IO.DriveInfo`, so a project on `Y:` is no longer refused with "free space unknown"; a `\\server\share` path, or one behind a link to a share, still is: open the project by its drive letter. Such a refusal names the path and says not to launch from elsewhere. With none of the three set, a launch from another directory is still not measured against the project's disk.

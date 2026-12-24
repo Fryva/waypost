@@ -336,7 +336,7 @@ function main() {
   // of --id is the session, not one more path.
   const stop = rest.indexOf("--");
   const head = stop === -1 ? rest : rest.slice(0, stop);
-  if (head.some((a) => /^--id(=|$)/.test(a)) && !sessionIdFlag(head)) {
+  if (head.some((a) => /^--id(=|$)/.test(a)) && (!sessionIdFlag(head) || head[head.indexOf("--id") + 1].startsWith("-"))) {
     process.stderr.write("waypost lease: --id takes a session id: --id <session>\n");
     process.exit(1);
   }
