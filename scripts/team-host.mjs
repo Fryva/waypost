@@ -70,7 +70,20 @@ export function createTeamHost(config, dependencies={}) {
  const now=dependencies.now||(()=>new Date().toISOString());
  let activeOperation=null,operationBusy=false;
  const runBudgetPath=()=>dependencies.runBudgetPath||defaultRunBudgetPath();
- const native=(descriptor,options={})=>activeOperation?activeOperation.native(()=>(dependencies.createNativeEndpoint||createNativeEndpoint)(descriptor,options)):(dependencies.createNativeEndpoint||createNativeEndpoint)(descriptor,options);
+ // A failed start whose own closure is proved (above all one refused beside a heavy job, with nothing spawned) reaches
+ // the owned operation as an endpoint already stopped, so the operation closes; the caller gets the original error.
+ // Any other failure may have left a process behind, and the operation stays open.
+ async function ownedStart(create){
+  if(!activeOperation)return create();
+  let failure=null;
+  const transport=await activeOperation.native(async()=>{
+   try{return await create();}
+   catch(error){const proof=nativeInventoryFailureClosure(error);if(!proof)throw error;failure=error;return {stopAndWait:async()=>proof};}
+  });
+  if(failure)throw failure;
+  return transport;
+ }
+ const native=(descriptor,options={})=>ownedStart(()=>(dependencies.createNativeEndpoint||createNativeEndpoint)(descriptor,options));
  const integration={createIntegrationCheckout,collectCandidate,publishCandidate,reconcilePublication,publicationMessageDigest,readWorkInputs,workInputsDigest,validateWorkPatch,writeSealedPatch,readSealedPatch,applySealedPatch,pinCandidateTree,resetWorkPaths,treeDiff,syncCheckoutIndex,workCommitText,workCommitMessageDigest,workCommit,publishWorkCommit,workPublicationState,addsHiddenControls,...dependencies.integration};
  async function closeNative(transport){if(transport?.stopAndWait&&transport.owns_process!==false)await transport.stopAndWait();else transport?.close();}
  function getTeam(){const v=load();const t=v.state?.teams[team];if(!t)fail('team-not-found');return {v,t};}
@@ -247,20 +260,13 @@ export function createTeamHost(config, dependencies={}) {
   const nonce=randomUUID(),startedAt=Date.parse(now());let transport;
   try{
     if(harnessDefinition(d.descriptor.harness).model_inventory?.supported!==true)fail('native-model-inventory-unsupported');
-    const factory=async()=>{
-      try{return await (dependencies.createNativeModelInventoryEndpoint||createNativeModelInventoryEndpoint)(metadataDescriptor(d.descriptor));}
-      catch(error){
-        const proof=nativeInventoryFailureClosure(error);if(!proof)throw error;
-        return {owns_process:true,listModelConfigurations:async()=>{throw error;},close(){},stopAndWait:async()=>proof};
-      }
-    };
-    transport=activeOperation?await activeOperation.native(factory):await factory();
+    transport=await ownedStart(()=>(dependencies.createNativeModelInventoryEndpoint||createNativeModelInventoryEndpoint)(metadataDescriptor(d.descriptor)));
     const capture=await collectModelInventory({transport,team,participant:p,descriptor:d.descriptor,collector:c.collector,nonce,startedAt,now:()=>Date.parse(now())});
     // Shutdown may reveal late frames. Publish only after the owned stream closes.
     const retiring=transport;transport=null;await closeNative(retiring);
     return mutate('native-model-inventory-capture-v1',{capture},c,'inventory-'+nonce).result;
   }catch(error){
-    const blocker=typeof error.code==='string'&&/^(native|inventory|host)-[a-z0-9-]+$/.test(error.code)?error.code:'inventory-collection-failed';
+    const blocker=typeof error.code==='string'&&/^(native|inventory|host|heavy)-[a-z0-9-]+$/.test(error.code)?error.code:'inventory-collection-failed';
     return mutate('native-model-inventory-attempt-v1',{participant_id:p.id,participant_incarnation:p.incarnation,descriptor_digest:routingDigest(d.descriptor),nonce,started_at:new Date(startedAt).toISOString(),blocker},c,'inventory-failure-'+nonce).result;
   }finally{if(transport)await closeNative(transport);}
  }

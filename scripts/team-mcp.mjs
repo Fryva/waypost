@@ -87,9 +87,10 @@ export function cliInvoker({ project, team, credential }) {
     let chunks = [], bytes = 0, settled = false, diagnostic = '';
     const fail = reason => { if (!settled) { settled = true; child.kill('SIGKILL'); no(new Error(reason)); } };
     const timer = setTimeout(() => fail('team-command-timeout'), 15000);
-    child.stdout.on('data', chunk => { bytes += chunk.length; if (bytes > 2 * 1024 * 1024) fail('team-response-limit'); else chunks.push(chunk); });
-    child.stderr.on('data', chunk => { if (diagnostic.length < 4096) diagnostic += chunk.toString('utf8').slice(0,4096-diagnostic.length); });
+    // Before stdio: with no file descriptors left (EMFILE, ENFILE) the child has none, and its 'error' comes later.
     child.on('error', () => fail('team-command-failed'));
+    child.stdout?.on('data', chunk => { bytes += chunk.length; if (bytes > 2 * 1024 * 1024) fail('team-response-limit'); else chunks.push(chunk); });
+    child.stderr?.on('data', chunk => { if (diagnostic.length < 4096) diagnostic += chunk.toString('utf8').slice(0,4096-diagnostic.length); });
     child.on('close', code => {
       clearTimeout(timer); if (settled) return; settled = true;
       if (code !== 0) {

@@ -5,7 +5,9 @@
 
 import { mkdirSync, writeFileSync, readFileSync, statSync, rmSync, rmdirSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { hostname, uptime as osUptime } from "node:os";
+import { hostname } from "node:os";
+import { isBootTime } from "./capacity-boot.mjs";
+import { uptimeSeconds } from "./capacity-probes.mjs";
 
 const LOCK_STALE_MS = 5 * 60 * 1000;
 const LOCK_RETRY_BUDGET_MS = 2000;
@@ -21,21 +23,20 @@ export function lockOwnerGone(owner, presence, table, capacity) {
   if (!owner || !owner.pid) return true;
   // An owner from an earlier boot is gone whatever its pid names now, so a
   // pid reused after an unclean restart never holds the lock for five minutes.
-  // On the epoch path that identity drifts across a host suspend, and here
+  // Where that identity is only a time it drifts with the clock, and here
   // being wrong breaks a live claimant's lock — two processes in the critical
   // section — so a mismatch has to be confirmed before it counts as death.
   if (owner.boot && capacity) {
     const bootNow = capacity.bootIdentity();
     if (!capacity.sameBoot(owner.boot, bootNow)) {
-      // The epoch on one side only is a probe that failed, not another boot.
-      const drifting = owner.boot.kind === "epoch" || bootNow.kind === "epoch";
-      if (!drifting) return true;
+      // A boot time on either side is no proof of another boot.
+      if (!isBootTime(owner.boot) && !isBootTime(bootNow)) return true;
       // uptime settles "another boot" for free; nothing here may spawn, so an
       // owner uptime cannot settle is KEPT, and the lock's own five-minute
       // mtime cap is what bounds that. Breaking a live claimant's lock puts
       // two processes in the critical section: the worst thing this can get
       // wrong (WP-18, second and third amendments).
-      if (capacity.uptimeSaysOtherBoot(owner, osUptime())) return true;
+      if (capacity.uptimeSaysOtherBoot(owner, uptimeSeconds())) return true;
     }
   }
   if (process.platform === "win32") {
@@ -89,7 +90,7 @@ export async function acquireLock(dir, presence, capacity) {
           boot: capacity ? capacity.bootIdentity() : null,
           // uptime and nothing that spawns: this runs INSIDE the lock, where
           // the other claimants are waiting on a two-second budget.
-          uptime: osUptime(),
+          uptime: uptimeSeconds(),
         }) + "\n", "utf8");
       return lockDir;
     } catch (e) {

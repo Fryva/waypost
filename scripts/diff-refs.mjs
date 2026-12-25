@@ -55,7 +55,7 @@ export function uncommittedProjectFiles(cwd = projectRoot(), ignore = IGNORE) {
 
 // Newest commit timestamp, ms, or null when git cannot answer.
 export function lastCommitMs(cwd = projectRoot()) {
-  const out = gitIn(cwd, ["log", "-1", "--format=%cI"]);
+  const out = gitIn(cwd, ["log", "--no-show-signature", "-1", "--format=%cI"]);
   if (!out) return null;
   const t = Date.parse(out.trim());
   return Number.isFinite(t) ? t : null;
@@ -86,7 +86,7 @@ function main() {
   } else if (since) {
     // committer-date window; work committed before the story went in-progress
     // is invisible by design (story-scoped attribution).
-    const out = git(["log", `--since=${since}`, "--name-only", "--pretty=format:"]);
+    const out = git(["log", "--no-show-signature", `--since=${since}`, "--name-only", "--pretty=format:"]);
     committed = out ? out.split("\n") : [];
     usedRange = `--since=${since}`;
   }

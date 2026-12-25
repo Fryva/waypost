@@ -111,6 +111,9 @@ test("hostSlug: exported, a stable non-empty string", () => {
 
 // ─── bootIdentity ──────────────────────────────────────────────────────────
 
+const SESSION_A = "DD25FF84-97BE-455B-AAB6-9228E3D6E649";
+const SESSION_B = "0A1B2C3D-97BE-455B-AAB6-9228E3D6E649";
+
 test("bootIdentity: linux reads /proc/sys/kernel/random/boot_id", () => {
   const id = bootIdentity({ platform: "linux", readFile: (p) => (p === "/proc/sys/kernel/random/boot_id" ? "abc-123\n" : null) });
   assert.deepEqual(id, { kind: "boot_id", value: "abc-123" });
@@ -122,6 +125,25 @@ test("bootIdentity: darwin reads the sec of kern.boottime", () => {
     run: (cmd) => (cmd === "sysctl" ? "{ sec = 1700000000, usec = 123456 } Mon Jan  1 00:00:00 2024\n" : null),
   });
   assert.deepEqual(id, { kind: "kern.boottime", value: 1700000000 });
+});
+
+test("bootIdentity: darwin reads the boot session id in the same call, and does without it", () => {
+  const calls = [];
+  const read = (id) => bootIdentity({
+    platform: "darwin",
+    run: (cmd, args) => { calls.push([cmd, ...args]); return `{ sec = 1700000000, usec = 123456 } Mon Jan  1 00:00:00 2024\n${id}`; },
+  });
+  assert.deepEqual(read(`${SESSION_A}\n`), { kind: "kern.boottime", value: 1700000000, session: SESSION_A });
+  assert.deepEqual(read("\n"), { kind: "kern.boottime", value: 1700000000 });
+  assert.deepEqual(calls[0], ["sysctl", "-n", "kern.boottime", "kern.bootsessionuuid"]);
+  assert.equal(calls.length, 2, "one spawn per reading");
+});
+
+test("bootIdentity: an uptime that cannot be read gives an identity that matches nothing", () => {
+  const os = { uptime() { throw new Error("uv_uptime returned EPERM (operation not permitted)"); } };
+  const id = bootIdentity({ platform: "darwin", run: () => null, os });
+  assert.deepEqual(id, { kind: "epoch", value: NaN });
+  assert.equal(sameBoot(id, id), false);
 });
 
 test("bootIdentity: other platforms fall back to round(now - uptime), tolerance recorded by kind", () => {
@@ -143,11 +165,23 @@ test("bootIdentity: darwin falls back to epoch when sysctl fails", () => {
 test("sameBoot: exact match for a real identifier, a 120s tolerance for the epoch fallback", () => {
   assert.equal(sameBoot({ kind: "boot_id", value: "a" }, { kind: "boot_id", value: "a" }), true);
   assert.equal(sameBoot({ kind: "boot_id", value: "a" }, { kind: "boot_id", value: "b" }), false);
-  assert.equal(sameBoot({ kind: "kern.boottime", value: 100 }, { kind: "kern.boottime", value: 101 }), false);
   assert.equal(sameBoot({ kind: "epoch", value: 100 }, { kind: "epoch", value: 220 }), true, "within 120s");
   assert.equal(sameBoot({ kind: "epoch", value: 100 }, { kind: "epoch", value: 221 }), false, "past 120s");
   assert.equal(sameBoot({ kind: "epoch", value: 1 }, { kind: "boot_id", value: "1" }), false, "different kinds never match");
   assert.equal(sameBoot(null, { kind: "epoch", value: 1 }), false);
+});
+
+// Within one boot of the owner's Mac kern.boottime read ...586, ...587, ...588
+// and ...589; kern.bootsessionuuid did not change across 128 sleeps.
+test("sameBoot: on macOS the boot session id decides, whatever the clock did to the boot time", () => {
+  const mac = (value, session) => ({ kind: "kern.boottime", value, ...(session && { session }) });
+  assert.equal(sameBoot(mac(100, SESSION_A), mac(101, SESSION_A)), true, "a clock correction");
+  assert.equal(sameBoot(mac(100, SESSION_A), mac(90_000, SESSION_A)), true, "a large one");
+  assert.equal(sameBoot(mac(100, SESSION_A), mac(100, SESSION_B)), false, "another boot, the clock set back to the same second");
+  for (const [a, b] of [[mac(100), mac(220)], [mac(100, SESSION_A), mac(220)], [mac(100), mac(220, SESSION_A)]]) {
+    assert.equal(sameBoot(a, b), true, "without an id on both sides: within 120s");
+    assert.equal(sameBoot(a, { ...b, value: 221 }), false, "past 120s");
+  }
 });
 
 // ─── slotLive: POSIX ───────────────────────────────────────────────────────
@@ -263,7 +297,7 @@ test("bootAuthority: win32 asks the System process for its creation time; nowher
   assert.match(calls[0].args.join(" "), /ToUnixTimeSeconds/,
     "the conversion happens inside PowerShell: a formatted local date is a locale trap this project has already been bitten by");
   assert.equal(bootAuthority({ platform: "linux", run }), null, "Linux has boot_id");
-  assert.equal(bootAuthority({ platform: "darwin", run }), null, "macOS is not covered at all: os.uptime() there IS kern.boottime");
+  assert.equal(bootAuthority({ platform: "darwin", run }), null, "macOS has its boot session id instead");
   assert.equal(calls.length, 1, "and neither of those asked anything");
 });
 
@@ -338,13 +372,20 @@ test("slotLive: the authority is asked only when something actually needs it", (
 // bootIdentity() answers with the epoch fallback: on either side of the
 // comparison that is a probe that failed, not another boot.
 const REAL_BOOT = { kind: "kern.boottime", value: T };
+const MAC_A = { ...REAL_BOOT, session: SESSION_A }, MAC_B = { ...REAL_BOOT, session: SESSION_B };
 const alive = { table: null, platform: "darwin", kill: () => true, uptimeNow: 500 };
 const realRec = (over = {}) => ({ host: MY_HOST, proc: { pid: 1 }, boot: REAL_BOOT, uptime: 400, started_at: new Date().toISOString(), ...over });
 
 test("slotLive: a failed boot probe, now or when the record was written, never makes a live holder stale", () => {
   assert.equal(slotLive(realRec(), { ...alive, bootNow: REC_BOOT }), true, "the probe failed now");
   assert.equal(slotLive(realRec({ boot: REC_BOOT }), { ...alive, bootNow: REAL_BOOT }), true, "it failed when the slot was claimed");
-  assert.equal(slotLive(realRec(), { ...alive, bootNow: { ...REAL_BOOT, value: T + 1 } }), false, "two real identifiers still decide");
+  assert.equal(slotLive(realRec(), { ...alive, bootNow: { ...REAL_BOOT, value: T + 1 } }), true, "a clock correction moved the boot time");
+  assert.equal(slotLive(realRec(), { ...alive, bootNow: { ...REAL_BOOT, value: T + 600 } }), true, "a large one: a boot time alone deletes nothing");
+  assert.equal(slotLive(realRec(), { ...alive, bootNow: { ...MAC_A, value: T + 600 } }), true, "an older Waypost's record, read with the id at hand");
+  assert.equal(slotLive(realRec({ boot: { kind: "epoch", value: null }, uptime: null }), { ...alive, bootNow: MAC_A }), true, "a record claimed in a sandbox, NaN written as null");
+  assert.equal(slotLive(realRec({ boot: MAC_A }), { ...alive, bootNow: MAC_B }), false, "two real identifiers still decide");
+  assert.equal(slotLive(realRec({ boot: MAC_A }), { ...alive, bootNow: { kind: "epoch", value: NaN }, uptimeNow: NaN }), true, "a sandbox hides everything");
+  assert.equal(slotLive(realRec({ uptime: 600 }), { ...alive, bootNow: { ...MAC_B, value: T + 600 } }), false, "an older record after a restart: uptime");
   assert.equal(slotLive(realRec({ uptime: 600 }), { ...alive, bootNow: REC_BOOT }), false, "uptime still proves a restart");
   assert.equal(slotLive(realRec({ started_at: "2026-01-01T00:00:00Z" }), { ...alive, bootNow: REC_BOOT }), false, "the 24-hour cap still bounds it");
 });
@@ -354,7 +395,11 @@ test("lockOwnerGone: a failed boot probe never breaks a live owner's lock", () =
   const gone = (boot, bootNow) => lockOwnerGone({ ...owner, boot }, { processGone }, null, { bootIdentity: () => bootNow, sameBoot, uptimeSaysOtherBoot });
   assert.equal(gone(REAL_BOOT, REC_BOOT), false);
   assert.equal(gone(REC_BOOT, REAL_BOOT), false);
-  assert.equal(gone(REAL_BOOT, { ...REAL_BOOT, value: T + 1 }), true);
+  assert.equal(gone(REAL_BOOT, { ...REAL_BOOT, value: T + 1 }), false, "a clock correction moved the boot time");
+  assert.equal(gone(REAL_BOOT, { ...REAL_BOOT, value: T + 600 }), false, "a boot time alone breaks no lock");
+  assert.equal(gone(REAL_BOOT, { ...MAC_A, value: T + 600 }), false, "nor with the id on one side only");
+  assert.equal(gone(MAC_A, { ...REAL_BOOT, value: T + 600 }), false);
+  assert.equal(gone(MAC_A, MAC_B), true);
 });
 
 // ─── uptime confirms another boot for free (WP-18, second amendment) ─────
@@ -632,6 +677,7 @@ test("run --heavy: the record carries the value a later epoch mismatch is checke
     const rec = JSON.parse(r.stdout);
     assert.ok("authority" in rec, "the field is always written, even where it is null");
     assert.ok(Number.isFinite(rec.uptime), "and the uptime at claim, which needs no platform to be readable");
+    assert.equal(rec.boot.session, bootIdentity().session, "and the boot session id, where there is one");
     if (process.platform === "win32") {
       // Best-effort by design: the read gets one second after the lock is
       // released, so a loaded machine legitimately records null and leans on
@@ -1068,6 +1114,14 @@ test("claimSlot: the disk is read before the machine-wide lock, so a hung mount 
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
+test("acquireLock: the owner carries the whole boot identity", async () => {
+  const home = tmpHome();
+  try {
+    const lock = await acquireLock(home, { processTable: () => null, startTicks: () => null }, { bootIdentity: () => MAC_A });
+    assert.deepEqual(JSON.parse(readFileSync(join(lock, "owner.json"), "utf8")).boot, MAC_A);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
 test("acquireLock: a failure past the five-minute cap leaves the lock another process took meanwhile", async () => {
   const home = tmpHome();
   const now = Date.now;
@@ -1182,6 +1236,41 @@ test("capacity: human output lists the holder line", () => {
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /holders:/);
     assert.match(r.stdout, /holder-human\s+sess-x \(claude\)\s+node -e demo/);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test("run --heavy: a clock correction under a live holder does not free its slot", { skip: process.platform !== "darwin" }, () => {
+  const home = tmpHome();
+  try {
+    const boot = bootIdentity();
+    const env = heavyEnv(home, { WAYPOST_CAPACITY_PROBE: JSON.stringify({ cores: 4, busy: 0, available: 8 * GB, total: 16 * GB }) }); // one slot
+    assert.match(boot.session, /^[0-9A-F-]{36}$/, "this Mac names its boot session");
+    writeRecord(slotsDirFor(home), selfRecord("holder", { boot: { ...boot, value: boot.value - 1000 } }));
+    const r = runCli(["run", "--heavy", "--", process.execPath, "-e", "0"], env);
+    assert.equal(r.status, 75, r.stderr);
+    assert.match(r.stderr, /already held/);
+    writeRecord(slotsDirFor(home), selfRecord("holder", { boot: { ...boot, session: SESSION_B } }));
+    const next = runCli(["run", "--heavy", "--", process.execPath, "-e", "0"], env);
+    assert.equal(next.status, 0, next.stderr);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+// What Codex's sandbox does on macOS: both sysctl names denied, and os.uptime()
+// with them. The holders must still be seen.
+test("capacity: in a sandbox that hides the boot time, a live holder still holds its slot", { skip: process.platform !== "darwin" }, () => {
+  const home = tmpHome();
+  try {
+    writeRecord(slotsDirFor(home), selfRecord("holder", { uptime: 1 }));
+    const env = heavyEnv(home, { WAYPOST_CAPACITY_PROBE: JSON.stringify({ cores: 4, busy: 0, available: 8 * GB, total: 16 * GB }) }); // one slot
+    const policy = '(version 1)(allow default)(deny sysctl-read (sysctl-name "kern.boottime") (sysctl-name "kern.bootsessionuuid"))';
+    const inside = (...args) => spawnSync("/usr/bin/sandbox-exec", ["-p", policy, process.execPath, ...args], { encoding: "utf8", env, cwd: home, timeout: 15000 });
+    assert.match(inside("-p", "try { require('os').uptime() } catch (e) { e.message }").stdout, /EPERM/, "the policy hides it");
+    assert.match(inside(Waypost, "capacity").stdout, /can start 0 — slots: 1 of 1/);
+    const r = inside(Waypost, "run", "--heavy", "--", process.execPath, "-e", "0");
+    assert.equal(r.status, 75, r.stderr);
+    rmSync(join(slotsDirFor(home), "holder.json"));
+    const free = inside(Waypost, "run", "--heavy", "--", process.execPath, "-e", "0");
+    assert.equal(free.status, 0, `a free slot can be claimed there: ${free.stderr}`);
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 

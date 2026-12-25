@@ -470,6 +470,30 @@ test('a child that ignores SIGTERM and outlives its root is killed with its grou
   assert.throws(() => process.kill(-child.pid, 0), { code: 'ESRCH' });
 });
 
+// kill() is recorded, not sent: libuv never sets the pid of a failed spawn, so what a real signal hits varies. The
+// defect aims at the caller's own process group, so the probe still runs detached, in a group of its own.
+test('stopping a peer whose spawn failed never signals the process group of waypost', { skip: process.platform === 'win32' }, async () => {
+  const { spawn } = await import('node:child_process');
+  const missing = join(cwd, 'waypost-no-such-binary');
+  const stops = {
+    lifecycle: `const child = spawn(${JSON.stringify(missing)}, [], { detached: true }); child.on('error', () => {});
+      const result = await ownedChildLifecycle(child).stopAndWait();`,
+    endpoint: `const peer = await createNativeEndpoint({ harness: 'claude', managed: true, cwd: ${JSON.stringify(cwd)}, executable: ${JSON.stringify(missing)} },
+      { heavyJobs: () => [], registerPeer: async () => ({ setJob() {}, release() {} }) });
+      const result = await peer.stopAndWait();`,
+  };
+  for (const [name, stop] of Object.entries(stops)) {
+    const probe = spawn(process.execPath, ['--input-type=module', '-e', `import { ChildProcess, spawn } from 'node:child_process';
+      import { ownedChildLifecycle, createNativeEndpoint } from ${JSON.stringify(new URL('../scripts/team-transport.mjs', import.meta.url).href)};
+      const sent = []; ChildProcess.prototype.kill = signal => { sent.push(signal); return false; };
+      ${stop} console.log(JSON.stringify({ stopped: result.stopped, sent }));`], { detached: true, env: ambientEnv(), stdio: ['ignore', 'pipe', 'inherit'], timeout: 20000, killSignal: 'SIGKILL' });
+    let out = ''; probe.stdout.on('data', chunk => { out += chunk; });
+    const ended = await new Promise(resolve => probe.on('close', (code, signal) => resolve([code, signal])));
+    assert.deepEqual(ended, [0, null], name);
+    assert.deepEqual(JSON.parse(out), { stopped: true, sent: [] }, name);
+  }
+});
+
 test('the installed binary is named verified, unverified or not pinned from --version alone', t => {
   const run = out => (exe, args) => { assert.deepEqual(args, ['--version']); if (out instanceof Error) throw out; return out + '\n'; };
   assert.deepEqual(nativeVersionStatus({ harness: 'claude' }, run('2.1.296 (Claude Code)')), { version: '2.1.296', verified: true, blocker: null });

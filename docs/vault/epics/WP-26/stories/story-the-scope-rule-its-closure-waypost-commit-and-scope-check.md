@@ -10,7 +10,7 @@ created: 2026-12-21
 updated: 2026-12-24
 external_refs: {}
 tags: []
-code_refs: ["scripts/scope.mjs", "scripts/commit-scope.mjs (planned)", "scripts/commit.mjs", "scripts/audit/rule.mjs", "scripts/audit/zones.mjs", "scripts/audit/trailers.mjs", "scripts/doctor-scope.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "docs/how-it-works.md", "tests/scope-cli.test.mjs", "tests/scope-commit.test.mjs (planned)", "tests/scope-merge.test.mjs (planned)", "tests/commits.test.mjs"]
+code_refs: ["scripts/scope.mjs", "scripts/commit-scope.mjs (planned)", "scripts/commit.mjs", "scripts/audit/rule.mjs", "scripts/audit/zones.mjs", "scripts/audit/trailers.mjs", "scripts/doctor-scope.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "docs/how-it-works.md", "tests/scope-cli.test.mjs", "tests/scope-commit.test.mjs (planned)", "tests/scope-merge.test.mjs (planned)", "tests/commits.test.mjs", "scripts/brief.mjs", "scripts/diff-refs.mjs"]
 specs: []
 blocked_by: ["WP-26/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories", "WP-26/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one"]
 started_at: "2026-12-24T15:55:18.222Z"
@@ -51,7 +51,7 @@ Each step is a commit with its tests, and `main` works after each.
 
 - [x] 1. `waypost scope check` and `waypost scope audit --range`, over the
       local bases and the local verdict (§5). `commit` is not touched.
-- [ ] 2. `scripts/commit.mjs` made ready: the changes below that hold with
+- [x] 2. `scripts/commit.mjs` made ready: the changes below that hold with
       and without zones.
 - [ ] 3. `waypost commit` with zones: judged before `git commit`, checked
       after it. From here this repository is judged.
@@ -92,13 +92,19 @@ can be told to parse a message that never says `waypost-`.
    under it may be one of the zone. `--keys` is exit 2 until signatures are
    checked. In `bin/waypost.mjs`, 18 bytes under its ceiling, the lines that
    only pass their arguments on become one.
-2. **`commit.mjs` made ready.** `die` takes a status. `stage()` asks git
-   once for the staged deletions, not four times for each missing name (30
-   deletions took 137 processes). `GIT_LITERAL_PATHSPECS` is dropped from
-   the environment: with it set `--all` and `--only` fail. `waypost log`
-   gets `--no-show-signature`. `composeMessage` starts a new paragraph after
-   an indented one: today git reads none of the trailers there, in any
-   repository.
+2. **`commit.mjs` made ready.** `stage()` asks git once about names already
+   staged as deletions, not four times for each (30 deletions took 137
+   processes): `ls-files --error-unmatch --with-tree=HEAD` says whether every
+   name is known, and a listing gives the files left to add. The `:!` and
+   `:(literal)` pathspecs go with `--no-literal-pathspecs`:
+   `GIT_LITERAL_PATHSPECS` made `--all` and `--only` fail, and it still says
+   how the caller's own paths are read. `git()` reads all of the output: node
+   cuts it at 1 MiB, and the lease check would pass over the rest. `waypost
+   log`, `brief` and `diff-refs` ask `git log` for `--no-show-signature`:
+   signed commits become usual with fence commits. `composeMessage` starts a
+   new paragraph after one that begins indented and drops blank lines on top:
+   git read none of the trailers there, in any repository. A status for
+   `die` comes with step 3, its first user.
 3. **`commit` with zones**, between the lease check and the team gate, since
    an exit inside the gate would keep its lock.
    - The tree: with paths, a new index from `read-tree HEAD` and

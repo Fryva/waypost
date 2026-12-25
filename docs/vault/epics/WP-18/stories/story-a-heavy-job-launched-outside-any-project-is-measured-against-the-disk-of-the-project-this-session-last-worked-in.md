@@ -93,7 +93,7 @@ Reviews: `waypost-critic` on the decision (revise; six findings, all taken),
 `waypost-reviewer` twice (do not close: a worktree removed during `--wait`
 refused the job; then close). Tests and the Windows check are under Technical
 Notes; there is no fully green full run on the final code, for the two
-load-bound failures named there.
+failures named there; the merged tree then ran green (2910 pass, 0 fail).
 
 Left open, in the disk-space ADR's Known limits: an unrelated job started from
 outside any project is refused while the last project's disk is full; a made-up
@@ -130,7 +130,10 @@ macOS, full `npm test`: 2894 pass, 0 fail, 10 skipped before the review fixes;
 on the final code 2892 pass, 2 fail, 10 skipped. The two are team-host tests
 this story does not touch (`native-protocol-multi-work-host`,
 `native-protocol-publication-host`), which took 69 s and 59 s instead of 11 s
-and 6 s while another session's build ran; their two files alone then passed 22 of 22 three times, at the usual speed.
+and 6 s because the Mac, on battery, fell asleep in the middle of the run: for
+53, 99 and 56 s at 10:06:16, 10:08:18 and 10:10:06 (`pmset -g log`; the run was
+09:54–10:20). This note first blamed another session's build; corrected
+2026-12-24. Their two files alone then passed 22 of 22 three times, at the usual speed.
 
 - `bin/waypost.mjs` has a ceiling of 14000 bytes; it is at 13982.
 

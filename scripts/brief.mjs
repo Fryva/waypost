@@ -87,9 +87,9 @@ export function vaultChanges(vault) {
     };
     const email = git(["config", "user.email"]).toLowerCase();
     if (!email) return null;
-    const since = git(["log", "-1", "--format=%H", "-F", "-i", `--author=${email}`]);
+    const since = git(["log", "--no-show-signature", "-1", "--format=%H", "-F", "-i", `--author=${email}`]);
     if (!since) return null;
-    const lines = git(["log", "--no-merges", "--format=%h%x09%ae%x09%an%x09%s", `${since}..HEAD`, "--", "."])
+    const lines = git(["log", "--no-show-signature", "--no-merges", "--format=%h%x09%ae%x09%an%x09%s", `${since}..HEAD`, "--", "."])
       .split("\n").filter(Boolean).map((l) => l.split("\t"))
       .filter(([, ae]) => ae.toLowerCase() !== email);
     if (!lines.length) return null;

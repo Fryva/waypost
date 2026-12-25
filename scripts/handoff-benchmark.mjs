@@ -131,10 +131,11 @@ async function sandboxCommand(fixture, sandbox, node, code, input, timeoutMs) {
     const kill=why=>{reason??=why;child.kill('SIGKILL')};
     const timer=setTimeout(()=>kill('timeout'),timeoutMs);
     const done=(exitCode,signal)=>{if(settled)return;settled=true;clearTimeout(timer);resolvePromise({stdout,stderr,code:exitCode,signal,reason,closed:true,duration_ms:Date.now()-started})};
-    child.stdout.on('data',data=>{if(Buffer.byteLength(stdout)+data.length>CODING_LIMITS.observations)kill('stdout-limit');else stdout+=data});
-    child.stderr.on('data',data=>{if(Buffer.byteLength(stderr)+data.length>8192)kill('stderr-limit');else stderr+=data});
-    child.on('error',()=>{reason='spawn-error'});child.on('close',done);child.stdin.on('error',()=>{});
-    child.stdin.end(input);
+    // Before stdio: with no file descriptors left (EMFILE, ENFILE) the child has none, and its 'error' comes later.
+    child.on('error',()=>{reason='spawn-error'});child.on('close',done);child.stdin?.on('error',()=>{});
+    child.stdout?.on('data',data=>{if(Buffer.byteLength(stdout)+data.length>CODING_LIMITS.observations)kill('stdout-limit');else stdout+=data});
+    child.stderr?.on('data',data=>{if(Buffer.byteLength(stderr)+data.length>8192)kill('stderr-limit');else stderr+=data});
+    child.stdin?.end(input);
   });
 }
 export async function verifyCodingSandbox(fixture,{node=process.execPath,policyPath}={}) {

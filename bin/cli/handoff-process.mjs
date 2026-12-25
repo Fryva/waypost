@@ -38,9 +38,10 @@ export function runHandoffCommand(executable, args, { deadlineAt, now = Date.now
       if (bytes > maxBytes) return stop('handoff-team-command-output-limit');
       if (stdout) output.push(chunk);
     };
-    child.stdout.on('data', chunk => collect(chunk, true));
-    child.stderr.on('data', chunk => collect(chunk, false));
+    // Before stdio: with no file descriptors left (EMFILE, ENFILE) the child has none, and its 'error' comes later.
     child.on('error', error => { failure ||= new Error('handoff-team-command-failed:' + error.code); });
+    child.stdout?.on('data', chunk => collect(chunk, true));
+    child.stderr?.on('data', chunk => collect(chunk, false));
     child.on('close', (code, signal) => {
       closed = true;
       if (code !== 0 || signal) failure ||= new Error('handoff-team-command-failed:' + (signal || code));

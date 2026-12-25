@@ -10,6 +10,15 @@ tags: []
 
 # Measure the boot identity on macOS: kern.boottime, uptime and a sleep
 
+> **2026-12-24:** steps 1–2 are answered, and the identity has changed: the
+> [ADR's](../adr/heavy-work-sized-to-the-machine-waypost-capacity-a-machine-wide-slot-and-a-rule-to-check-first.md)
+> fourth amendment. `kern.boottime` moves within one boot, but not by the sleep,
+> as step 3 predicts; `kern.bootsessionuuid` holds across sleeps and is new with
+> every boot. `sameBoot()` compares by that id. **2026-12-25:** steps 3 and 5
+> are answered by a sleep of 725 s under a live holder: nothing moved, uptime
+> counts the sleep, the holder stayed a holder (the WP-18 story has the table).
+> Still open: step 4, the restart. The text below is as written on 2026-09-17.
+
 ## Purpose
 
 WP-18 measured the slot's boot identity on Linux and on Windows, and both

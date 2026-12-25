@@ -13,6 +13,7 @@ import {
   admitRunBudget, readRunBudget, setRunBudget, clearRunBudget, removeRunBudgetEntry, runBudgetStatus, runBudgetActive, selfHolder,
 } from "../scripts/run-budget.mjs";
 import { invocationCharge } from "../scripts/team-subscription.mjs";
+import { bootIdentity } from "../scripts/capacity.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WAYPOST = join(ROOT, "bin", "waypost");
@@ -161,7 +162,9 @@ test("the holder of an entry is this live process", async (t) => {
   const f = fixture(t), a = f.authority("a");
   await setRunBudget({ path: f.path, name: "n", caps: { [SCHEMA]: "100" }, reason: "r" });
   await admit(f, { authority: a, invocation: "subscription-n1" });
-  assert.equal(readRunBudget(f.path).entries[0].holder.pid, selfHolder().pid);
+  const { holder } = readRunBudget(f.path).entries[0];
+  assert.equal(holder.pid, selfHolder().pid);
+  assert.equal(holder.boot.session, bootIdentity().session, "with the boot session id, where there is one");
 });
 
 test("team budget: consent is required, set/status/clear work, and the state lives in the machine state directory", (t) => {

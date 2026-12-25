@@ -7,7 +7,8 @@ import { peerLine, readPeers } from "../../scripts/heavy-jobs.mjs";
 import { sweepStallRecords } from "../../scripts/stall-record.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
-import { hostname, constants as osConstants, uptime as osUptime } from "node:os";
+import { hostname, constants as osConstants } from "node:os";
+import { uptimeSeconds } from "../../scripts/capacity-probes.mjs";
 import { basename, join } from "node:path";
 
 // ─── run --heavy: a machine-wide slot for heavy work ────────────────────
@@ -58,7 +59,7 @@ function selfMarker(capacity, presence) {
     // only ever be kept, never pruned, which is the safe half.
     // The uptime at claim: a later reading below it confirms another boot
     // with no spawn at all (second amendment). Free on every platform.
-    uptime: osUptime(),
+    uptime: uptimeSeconds(),
     started_at: new Date().toISOString(),
   };
 }

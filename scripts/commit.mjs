@@ -44,7 +44,7 @@
 
 import { withTeamCommitGate } from './team-legacy.mjs';
 import { existsSync, readFileSync, writeFileSync, mkdtempSync, copyFileSync, rmSync, statSync, utimesSync, realpathSync } from "node:fs";
-import { join, relative, basename, isAbsolute } from "node:path";
+import { join, relative, basename, isAbsolute, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -80,8 +80,10 @@ function die(msg) {
   process.exit(1);
 }
 
+// All of the output: node's own limit, 1 MiB, would cut a long list of names
+// short, and the checks would pass over the rest without a word.
 function git(args, opts = {}) {
-  return spawnSync("git", args, { cwd: projectRoot(), encoding: "utf8", timeout: 20000, ...opts });
+  return spawnSync("git", args, { cwd: projectRoot(), encoding: "utf8", timeout: 20000, maxBuffer: Infinity, ...opts });
 }
 
 // Which harness this session is running in. The registry knows the env vars
@@ -145,11 +147,14 @@ export function composeMessage(subject, { harness: h, session, os, story, tasks 
     ...tasks.map((id) => `Waypost-Task: ${id}`),
     ...(coauthor ? [`Co-Authored-By: ${coauthor}`] : []),
   ];
-  const body = subject.replace(/\s*$/, "");
+  // Blank lines on top go too: git drops them, and would take for the title a
+  // paragraph that is the last one here.
+  const body = subject.replace(/^\s*\n|\s*$/g, "");
   // git's actual rule (verified with `git interpret-trailers`): the trailer
   // block is the LAST PARAGRAPH, preceded by a blank line, and — for tokens
   // git does not itself recognise, like Waypost-* — consisting ENTIRELY of
-  // `Key: value` lines (continuation lines starting with whitespace allowed).
+  // `Key: value` lines (continuation lines starting with whitespace allowed,
+  // but not first: there is nothing for that one to continue).
   // The old "last line looks like a trailer" heuristic missed a bare `-m`
   // whose last paragraph is multi-line (e.g. a Claude-style
   // `Body\nCo-Authored-By: …` with no blank line before it), which merged our
@@ -157,7 +162,7 @@ export function composeMessage(subject, { harness: h, session, os, story, tasks 
   const TRAILER = /^[A-Za-z0-9-]+: \S/;
   const paras = body.split(/\n[ \t]*\n/);
   const last = paras[paras.length - 1].split("\n");
-  const endsInTrailerBlock = paras.length > 1 && last.every((l) => TRAILER.test(l) || /^\s+\S/.test(l));
+  const endsInTrailerBlock = paras.length > 1 && last.every((l, i) => TRAILER.test(l) || (i > 0 && /^[ \t]/.test(l)));
   return `${body}\n${endsInTrailerBlock ? "" : "\n"}${trailers.join("\n")}\n`;
 }
 
@@ -185,10 +190,16 @@ export function leasesOverStaged(staged, cfg, self, leases = null) {
     .filter((l) => l.live && !l.mine && keys.some(([k, f]) => sameLease(l, k) || (!l.base && sameLease(l, { path: f }))));
 }
 
-function stagedFiles(opts = {}, pathspec = []) {
-  const r = git(["diff", "--cached", "--name-only", "--no-renames", "-z", ...(pathspec.length ? ["--", ...pathspec] : [])], opts);
-  return (r.stdout || "").split("\0").filter(Boolean);
-}
+// What a git command lists with -z.
+const names = (args, opts) => (git(args, opts).stdout || "").split("\0").filter(Boolean);
+
+const stagedFiles = (opts = {}, pathspec = []) =>
+  names(["diff", "--cached", "--name-only", "--no-renames", "-z", ...(pathspec.length ? ["--", ...pathspec] : [])], opts);
+
+// Names git listed, as pathspecs that mean only themselves. They, and the `:!`
+// below, need --no-literal-pathspecs: under GIT_LITERAL_PATHSPECS git would look
+// for a file called ":(literal)…".
+const exactly = (files) => files.map((f) => `:(literal)${f}`);
 
 // Every commit first stages into a copy of the real index, in a temporary
 // directory removed when the process exits (die() included), so a preview or
@@ -312,7 +323,7 @@ function main() {
 
   if (!existsSync(join(projectRoot(), ".git"))) die("not a git repository");
   const subject = opt("-m") || opt("--message");
-  if (!subject) die('a message is required: waypost commit -m "<what changed>" [--story <id>]');
+  if (!subject?.trim()) die('a message is required: waypost commit -m "<what changed>" [--story <id>]');
   // Paths count only after `--`. One before it would be ignored and the commit
   // would take the whole index — what happens when a shell eats the `--`
   // (PowerShell calling the npm .ps1 shim), so refuse instead of guessing.
@@ -397,7 +408,7 @@ function main() {
   // the gate an exit would skip the lock's release.
   const io = { env: { ...process.env, GIT_INDEX_FILE: scratchIndex() } };
   const stage = (io) => {
-    const sweeps = [has("--all") && ["add", "-A", "--", ".", ":!.waypost"], has("--tracked") && ["add", "-u"]].filter(Boolean);
+    const sweeps = [has("--all") && ["--no-literal-pathspecs", "add", "-A", "--", ".", ":!.waypost"], has("--tracked") && ["add", "-u"]].filter(Boolean);
     // A sweep's exit 1 is git noting an ignored path it skipped (`.waypost/`
     // in a linked worktree); only a fatal error (a held index.lock) refuses.
     for (const s of sweeps) { const a = git(s, io); if (a.status !== 0 && a.status !== 1) return a; }
@@ -405,15 +416,17 @@ function main() {
       // `git add` exits 1 for an ignored path (having staged the other names)
       // and 128 for a name that matches nothing (having staged none). A name
       // already staged as a deletion (the old side of a `git mv`, a `git rm`)
-      // matches nothing on disk yet is a fair part of the commit: those are
-      // left to the commit's own pathspec and the rest are added. Anything
-      // else stops here.
+      // matches nothing on disk yet is a fair part of the commit: git is asked
+      // once whether HEAD, the index or a new file answers to every name that is
+      // not on disk (a pattern is one too), and then for the files left to add.
+      // Anything else stops here.
+      const files = ["--others", "--exclude-standard"];
       let a = git(["add", "--", ...pathspec], io);
-      if (a.status === 128) {
-        const gone = new Set(pathspec.filter((p) => git(["diff", "--cached", "--name-only", "--diff-filter=D", "--", p], io).stdout.trim()
-          && git(["ls-files", "--error-unmatch", "--", p], io).status !== 0 && !existsSync(join(projectRoot(), p))));
-        const rest = pathspec.filter((p) => !gone.has(p));
-        a = rest.length && gone.size ? git(["add", "--", ...rest], io) : gone.size ? { status: 0 } : a;
+      const missing = pathspec.filter((p) => !existsSync(resolve(projectRoot(), p)));
+      if (a.status === 128 && missing.length && git(["ls-files", "--error-unmatch", "--with-tree=HEAD", "--cached", ...files, "--", ...missing], io).status === 0) {
+        a = git(["add", "--dry-run", "--ignore-missing", "--", ...pathspec], io); // an ignored path still refuses
+        if (a.status === 0) a = git(["ls-files", "-z", "--modified", ...files, "--", ...pathspec], io);
+        if (a.status === 0 && a.stdout) a = git(["--no-literal-pathspecs", "add", "--", ...exactly(a.stdout.split("\0").filter(Boolean))], io);
       }
       if (a.status !== 0) return a;
     }
@@ -431,8 +444,8 @@ function main() {
     // A rename with one side named would land half: a lone deletion, or both
     // files, the other side left staged.
     const mineSet = new Set(staged);
-    const ns = (git(["diff", "--cached", "-M", "--name-status", "-z"], io).stdout || "").split("\0");
-    for (let i = 0; i < ns.length - 1;) {
+    const ns = names(["diff", "--cached", "-M", "--name-status", "-z"], io);
+    for (let i = 0; i < ns.length;) {
       if (ns[i].startsWith("R")) {
         if (mineSet.has(ns[i + 1]) !== mineSet.has(ns[i + 2])) die(`${ns[i + 2]} was renamed from ${ns[i + 1]}: name both paths, or neither.`);
         i += 3;
@@ -480,7 +493,7 @@ function main() {
   // lease check saw is exactly what is committed.
   // The real index is staged here, inside the gate (see stage()).
   const commit=()=>{ const a = stage({}); if (a) return { status: a.status || 1, stdout: "", stderr: refusedAdd(a) + "\n" };
-    return git(['commit','-F','-',...(only?['--only','--',...staged.map((f)=>`:(literal)${f}`)]:[])],{input:message}); };
+    return git(['--no-literal-pathspecs','commit','-F','-',...(only?['--only','--',...exactly(staged)]:[])],{input:message}); };
   let r;
   try { r = cfg?.vault_path ? withTeamCommitGate(cfg.vault_path,()=>staged,commit,{ artifactPath: story ? join(cfg.vault_path,'epics',story.split('/')[0],'stories',story.split('/').slice(1).join('/')+'.md') : undefined }) : commit(); }
   catch (e) { die(gateRefusal(e)); }
@@ -576,7 +589,7 @@ function log(argv) {
     + "%x1f%(trailers:key=Waypost-Task,valueonly,separator=%x2c)";
   const readPage = (size, extra = [], opts = {}, retryOverflow = false) => {
     for (let usedSize = size;;) {
-      const r = git(["log", `-n${usedSize}`, format, "--date=short", ...extra], opts);
+      const r = git(["log", `-n${usedSize}`, format, "--no-show-signature", "--date=short", ...extra], opts);
       if (retryOverflow && usedSize > 1 && r?.error?.code === "ENOBUFS") {
         usedSize = Math.max(1, Math.floor(usedSize / 2));
         continue;

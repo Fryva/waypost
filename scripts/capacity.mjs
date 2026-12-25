@@ -23,7 +23,7 @@ import { spawnSync } from "node:child_process";
 import { processTable, processGone } from "./presence.mjs";
 import { treesOverlap } from "./lib.mjs";
 
-import { defaultOs, defaultReadFile, defaultRun, defaultWait } from "./capacity-probes.mjs";
+import { defaultOs, defaultReadFile, defaultRun, defaultWait, uptimeSeconds } from "./capacity-probes.mjs";
 
 // ─── cores ───────────────────────────────────────────────────────────────
 //
@@ -101,8 +101,8 @@ export async function readBusy({ platform = process.platform, os = defaultOs(), 
 import { readMemory } from "./capacity-memory.mjs";
 export { readMemory } from "./capacity-memory.mjs";
 
-import { bootIdentity, sameBoot, authorityOnce, uptimeSaysOtherBoot, confirmBoot } from "./capacity-boot.mjs";
-export { bootIdentity, sameBoot, bootAuthority, authorityOnce, uptimeSaysOtherBoot, confirmBoot, AUTHORITY_TIMEOUT_MS, AUTHORITY_WRITE_TIMEOUT_MS, UPTIME_MARGIN_S } from "./capacity-boot.mjs";
+import { bootIdentity, sameBoot, isBootTime, authorityOnce, uptimeSaysOtherBoot, confirmBoot } from "./capacity-boot.mjs";
+export { bootIdentity, sameBoot, isBootTime, bootAuthority, authorityOnce, uptimeSaysOtherBoot, confirmBoot, AUTHORITY_TIMEOUT_MS, AUTHORITY_WRITE_TIMEOUT_MS, UPTIME_MARGIN_S } from "./capacity-boot.mjs";
 
 // ─── slot liveness ─────────────────────────────────────────────────────
 //
@@ -137,8 +137,6 @@ function defaultTasklist(pid) {
   const m = line.match(/^"([^"]*)"/);
   return m ? m[1] : null;
 }
-
-const isEpoch = (b) => Boolean(b) && b.kind === "epoch";
 
 function pastCap(rec, now) {
   const started = Date.parse(rec.started_at);
@@ -180,7 +178,7 @@ export function slotLive(rec, {
   now = Date.now(),
   kill = defaultKill,
   authority = null,
-  uptimeNow = defaultOs().uptime(),
+  uptimeNow = uptimeSeconds(),
 } = {}) {
   // The free checks first (WP-18 amendment): a holder whose process is gone is
   // gone whatever boot it names, and settling a record here costs nothing.
@@ -188,10 +186,10 @@ export function slotLive(rec, {
   if (sameBoot(rec.boot, bootNow)) return true;
 
   // A mismatch. Between two real identifiers it decides on its own, as it
-  // always has. The epoch on either side is no such evidence: where the other
-  // side has a real one, the probe itself failed (no file descriptors to spawn
-  // sysctl with), and that must not make a live holder stale.
-  if (!rec.boot || (!isEpoch(rec.boot) && !isEpoch(bootNow))) return false;
+  // always has. A boot time on either side is no such evidence: the probe
+  // failed (no file descriptors, a sandbox), or the record is an older
+  // Waypost's, and neither may make a live holder stale.
+  if (!rec.boot || (!isBootTime(rec.boot) && !isBootTime(bootNow))) return false;
 
   // Free, and certain in the one direction it answers: a record claimed at a
   // higher uptime than now's is from another boot, whatever the authority is
@@ -238,7 +236,7 @@ export function readHolders({ dir, dirs = [], ...probes } = {}) {
   // One thunk for the whole directory: at most one authority read per command,
   // and none at all unless some record's epoch disagrees (WP-18 amendment).
   const authority = probes.authority ?? authorityOnce(probes);
-  const uptimeNow = probes.uptimeNow ?? (probes.os || defaultOs()).uptime();
+  const uptimeNow = probes.uptimeNow ?? uptimeSeconds(probes.os);
   const live = [];
   const stale = [];
   const ids = new Set();

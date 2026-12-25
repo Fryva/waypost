@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {protocolHostFixture} from './helpers/native-protocol-host.mjs';
 import {routingDigest} from '../scripts/model-routing.mjs';
 import {authorizeActor} from '../scripts/team-state.mjs';
+import {createNativeEndpoint} from '../scripts/team-transport.mjs';
 import {validateProtocolDelivery,formatDeliveryPrompt,deliverySuiteDigest} from '../scripts/team-native-delivery.mjs';
 
 async function fixture(t,options={}){
@@ -24,6 +25,7 @@ async function fixture(t,options={}){
  return {...f,recipient,recipientHost:f.hostFor(recipient),enable,ask};
 }
 const team=f=>f.load().state.teams.team;
+const closures=root=>readdirSync(root,{recursive:true}).filter(n=>n.endsWith('.closed.json')).length;
 const deliveries=f=>Object.values(f.load().state.subscription_invocations).filter(x=>x.purpose==='delivery');
 
 test('targeted relay leaves backlog untouched and rejects an invalid target before inference',async t=>{
@@ -55,6 +57,13 @@ test('without a current owner delivery ceiling the relay starts no native proces
  assert.equal(f.calls.slice(begin).some(c=>c==='native-create'||c.startsWith('subscription-')),false);
  assert.throws(()=>f.enable(1,{expires_at:new Date(Date.now()-1000).toISOString()}),/bounded-owner-delivery-ceiling/);
  assert.throws(()=>f.enable(1,{unit_allocations:[{unit_digest:routingDigest(f.unit),max_tokens:'0'}]}),/existing-delivery-unit-allocation/);
+});
+test('a delivery refused beside a heavy job names it, closes its operation and leaves the question for the next relay',async t=>{
+ const f=await fixture(t);f.enable(1);const q=f.ask('asked beside a build'),native=f.dependencies.createNativeEndpoint,before=closures(f.root);
+ f.dependencies.createNativeEndpoint=(d,o)=>createNativeEndpoint(d,{...o,heavyJobs:()=>[{id:'j1',command:'cargo build',host:'mac'}],spawnProcess:()=>assert.fail('a refused start must not spawn')});
+ const r=await f.recipientHost.relay({limit:5});assert.equal(r.results[0].delivery_blocker,'heavy-job-live');assert.equal(closures(f.root),before+1);
+ f.dependencies.createNativeEndpoint=native;
+ const again=await f.recipientHost.relay({limit:5});assert.equal(again.delivered,1,JSON.stringify(again));assert.ok(team(f).messages.find(x=>x.id===q).ack);
 });
 test('an estimate above the ceiling is refused before inference',async t=>{
  const f=await fixture(t);f.enable(1);f.ask('expensive');

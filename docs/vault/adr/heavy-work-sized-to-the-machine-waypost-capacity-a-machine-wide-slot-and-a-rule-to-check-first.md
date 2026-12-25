@@ -12,7 +12,7 @@ superseded_by: null
 review_status: reviewed
 reviewed_at: 2026-09-15
 drafted_by: {"harness":"claude","provider":null,"date":"2026-09-14"}
-code_refs: ["scripts/capacity.mjs", "bin/waypost", "scripts/agents.mjs", "scripts/presence.mjs", "AGENTS.md", "package.json", "prompts/heavy.md", "scripts/test.mjs", "templates/agents-block.md.tmpl", "tests/capacity.test.mjs", "tests/slots.test.mjs", "tests/harness.test.mjs", "scripts/capacity-admission.mjs", "tests/capacity-admission.test.mjs", "scripts/capacity-probes.mjs", "scripts/capacity-boot.mjs", "tests/capacity-probes-boot.test.mjs", "tests/helpers/capacity-probe-scenarios.mjs", "scripts/capacity-memory.mjs", "tests/capacity-memory.test.mjs"]
+code_refs: ["scripts/capacity.mjs", "bin/waypost", "scripts/agents.mjs", "scripts/presence.mjs", "AGENTS.md", "package.json", "prompts/heavy.md", "scripts/test.mjs", "templates/agents-block.md.tmpl", "tests/capacity.test.mjs", "tests/slots.test.mjs", "tests/harness.test.mjs", "scripts/capacity-admission.mjs", "tests/capacity-admission.test.mjs", "scripts/capacity-probes.mjs", "scripts/capacity-boot.mjs", "tests/capacity-probes-boot.test.mjs", "tests/helpers/capacity-probe-scenarios.mjs", "scripts/capacity-memory.mjs", "tests/capacity-memory.test.mjs", "scripts/machine-lock.mjs"]
 related: "ADR-0001, ADR-0004, ADR-0007, ADR-0008, ADR-0010, disk-hygiene-by-discovery-a-toolchain-registry-a-machine-and-project-profile-and-cleanup-only-after-a-yes"
 guards: [{"require": "waypost run --heavy", "in": "AGENTS.md", "why": "Waypost's own instructions keep sending heavy work through the machine-wide slot"}]
 ---
@@ -132,7 +132,8 @@ Decision drivers:
      (amended 2026-09-17, below: stale, but only a *confirmed* earlier boot
      may have its record deleted). The
      boot is identified by what the OS offers: Linux's
-     `/proc/sys/kernel/random/boot_id`, macOS's `kern.boottime`. Elsewhere
+     `/proc/sys/kernel/random/boot_id`, macOS's `kern.boottime` (amended
+     2026-12-24, below: `kern.bootsessionuuid`). Elsewhere
      it is now minus `os.uptime()`, compared with a tolerance of two
      minutes, and the verification runs check it across sleep and wake.
      Within one boot:
@@ -215,7 +216,8 @@ Decision drivers:
      breaking a live claimant's lock is worse than keeping a stale record,
      since it puts two processes in the critical section.
 
-     **What this does not cover.** macOS: `bootIdentity()` never returns
+     **What this does not cover.** (macOS: closed by the fourth amendment,
+     2026-12-24, below.) macOS: `bootIdentity()` never returns
      `epoch` there, and `kern.boottime` cannot be its own second opinion —
      libuv computes `os.uptime()` on darwin as `time(NULL) −
      kern.boottime.tv_sec`, so the cheap answer and the "authority" are one
@@ -294,7 +296,7 @@ Decision drivers:
      residual risk above narrows to those, and its recovery is unchanged.
      macOS is still not covered; its drifting `kern.boottime` would be served
      by the same rule, and it has to be measured there before it is written
-     down as covering it.
+     down as covering it (done: the fourth amendment).
 
      **Amendment 2026-09-17, third: the authority is read after the claim, and
      only as long as it is cheap.** The first amendment had a claim record the
@@ -328,6 +330,56 @@ Decision drivers:
      that extra is missing, such a record is kept, reported, and released by
      `--release --force` — the residual risk, unchanged in kind and narrower
      in reach than it was this morning.
+
+     **Amendment 2026-12-24, fourth: on macOS the boot session id decides, and
+     a boot time alone deletes nothing.** The first amendment left macOS open:
+     `kern.boottime` moves with the clock, and `kern.bootsessionuuid` had to be
+     measured before it was relied on. Both were, on the owner's Mac (macOS
+     27.2.1, booted 2026-11-10):
+
+     - `kern.boottime` read four values within that one boot, …586, …587, …588
+       and …589, by the process start times beside them in the run budget's
+       ledger: it moved between 21 and 22 November, 6 and 8 December, and 8
+       and 13 December, and once in the boot before. What moved it was not
+       seen; the kernel's source changes it when the clock is set, not when it
+       is slewed, and the sleeps of 13–24 December left it alone. Compared for
+       exact equality, each move made every live record "another boot".
+       Replayed on a live holder with the recorded second changed by one,
+       `capacity` answered "can start 1 heavy job", a second job started, and
+       the holder's record was deleted while its job ran.
+     - `kern.bootsessionuuid` is one per boot. macOS's own time records
+       (`/var/db/diagnostics/timesync`) name 21 boots since 3 September, each
+       with an id of its own, the last one what `sysctl` prints now. Within
+       this boot it is the same in the system log from 18 December and in all
+       182 diagnostic reports from 19 to 24 December; `pmset -g log` lists 128
+       sleeps in those days, 81 of a minute or more.
+
+     So a macOS record's `boot` keeps the kind and value of `kern.boottime` and
+     gains `boot.session`, that id, both from one `sysctl` call. Two records
+     that both carry the id are compared by it alone. Where one does not, only
+     a time is known, and it is treated as the epoch is: the same two-minute
+     tolerance, and beyond it a reason to ask, not to delete — `uptime`
+     confirms another boot, and otherwise the record is kept while its process
+     lives, up to the 24-hour cap. That covers a record from an older Waypost
+     and a `sysctl` call that failed.
+
+     A sandbox can hide both names, and Codex's on macOS does. `os.uptime()`
+     reads the same value and throws there, and the error emptied the holder
+     list: inside, `capacity` answered "can start 1 heavy job" beside a live
+     holder. An uptime that cannot be read is now NaN, which is equal to, above
+     and below nothing, so the record is kept and the slot reads as held.
+
+     The same rule decides the machine lock and the holders in the run budget,
+     where a moved boot time freed a live process's reservation. A budget
+     holder records no uptime and has no 24-hour cap, so where the boot cannot
+     be told it is kept for as long as any process has its pid: the budget then
+     counts too much, never too little.
+
+     What stays open. The slot table is the machine's, not a checkout's: until
+     every copy of Waypost on the Mac has this, an older one still deletes a
+     live record after a move, and 0.17.0 deletes one claimed in a sandbox at
+     once. Between two boots less than two minutes apart, a
+     record without the id is told apart by its process and start time only.
 
      `waypost capacity --release <id>` is the recovery path. It runs the
      same liveness check first and refuses a record that still looks alive,
@@ -556,6 +608,13 @@ passed.
   `tasklist` fails, an unquantified tolerance) are answered in Decisions 2
   and 3.
 
+- A fresh-context critic pass on the fourth amendment (2026-12-24) returned
+  "accept after edits": without the id on both sides a clock move past two
+  minutes still deleted a live record; Codex's sandbox hid the holders; older
+  copies, the evidence for a new id per boot and the runbook were missing. All
+  taken, the first two in code. The owner approved the
+  amendment on 2026-12-24.
+
 ## References
 
 - ADR-0001, ADR-0004, ADR-0007, ADR-0008, ADR-0010; the disk-hygiene ADR (the
@@ -566,4 +625,4 @@ passed.
 
 ---
 
-*Last updated: 2026-09-17*
+*Last updated: 2026-12-24*

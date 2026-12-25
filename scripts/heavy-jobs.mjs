@@ -8,7 +8,8 @@
 
 import { join, basename } from "node:path";
 import { accessSync, constants as fsConstants } from "node:fs";
-import { hostname, uptime as osUptime } from "node:os";
+import { hostname } from "node:os";
+import { uptimeSeconds } from "./capacity-probes.mjs";
 import { unlinkSync, writeFileSync, readFileSync } from "node:fs";
 import * as capacity from "./capacity.mjs";
 import * as presence from "./presence.mjs";
@@ -159,7 +160,7 @@ export async function registerPeer({ harness = null, command = null, cwd = null,
       host: hostname().split(".")[0], host_id: hostId(),
       proc: { pid: process.pid, started: self ? self.started : null, ticks: presence.startTicks(process.pid), comm: basename(process.execPath) },
       owner: null,
-      boot: capacity.bootIdentity(), uptime: osUptime(), authority: null,
+      boot: capacity.bootIdentity(), uptime: uptimeSeconds(), authority: null,
       started_at: new Date().toISOString(),
       harness, command, cwd,
       session: env.WAYPOST_SESSION_ID || null,

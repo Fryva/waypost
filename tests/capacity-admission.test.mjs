@@ -6,7 +6,7 @@ import * as leaf from "../scripts/capacity-admission.mjs";
 
 test("admission leaf preserves public bindings, arity and bounded probe-free source",()=>{
   const names=["CORES_PER_SLOT","JOB_CORE_DIVISOR","JOB_DISK_CAP","JOB_DISK_DIVISOR","JOB_MEMORY_CAP","JOB_MEMORY_DIVISOR","SYSTEM_DISK_CAP","SYSTEM_DISK_FRACTION","canStart","diskShare","systemReserve"];
-  assert.deepEqual(Object.keys(leaf),names);assert.equal(Object.keys(owner).length,29);
+  assert.deepEqual(Object.keys(leaf),names);assert.equal(Object.keys(owner).length,30);
   for(const name of names)assert.equal(owner[name],leaf[name]);
   assert.equal(leaf.canStart.name,"canStart");assert.equal(leaf.canStart.length,0);
   const source=readFileSync(new URL("../scripts/capacity-admission.mjs",import.meta.url),"utf8");
