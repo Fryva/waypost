@@ -78,13 +78,12 @@ Tests: before the change, on d240835, 24 of the 25 new tests failed, with the
 TypeError, the unhandled `error` event or `native-inventory-failed`; the last one
 checks the fixture itself. With descriptors really used up under `ulimit -n 220`
 the peers, the Claude Code inventory, the quota read, the MCP, the handoff command
-and the capture each gave their named error. The full suite on main d240835 with
-this change ran 2983 tests in an empty temporary folder: 2972 passed, 10 skipped,
-1 failed. That one looks for the word "claude" in the output of `setup`, and the
-folder's own path contained it; it passes in the normal folder. An earlier run in
-the normal folder, on 71119c2, failed only three `waypost size --global` tests on
-their own 15 s limit, as main did without this change: that folder held 43 000
-entries.
+and the capture each gave their named error. The full suite on 301e333, the
+merge with main 33fbf00, ran 2990 tests: 2980 passed, 10 skipped, none failed. It
+needs an empty temporary folder with a neutral path: earlier runs failed three
+`waypost size --global` tests on their own 15 s limit in a folder of 43 000
+entries, as main did without this change, and one `setup` test in a folder whose
+path contained the word "claude".
 
 A fresh-context review found no defect in the code. It corrected the evidence of
 the last criterion, two sentences of the CHANGELOG, a comment and this summary,
