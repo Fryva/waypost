@@ -15,7 +15,7 @@ import { createTeamHost, validateBoundedUsageReceipt } from '../scripts/team-hos
 import { createImplementSuite,formatImplementTrial } from '../scripts/team-implement-suite.mjs';
 import { validatePolicy } from '../scripts/team.mjs';
 import { setRunBudget, readRunBudget, runBudgetStatus } from '../scripts/run-budget.mjs';
-import { createNativeEndpoint, createNativeModelInventoryEndpoint } from '../scripts/team-transport.mjs';
+import { createNativeEndpoint as realEndpoint, createNativeModelInventoryEndpoint as realInventoryEndpoint } from '../scripts/team-transport.mjs';
 import { stopOwnedRuntime, serializeOwnedRuntimeStopProof } from '../scripts/team-owned-runtime.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 function fixture(t,options={}) {
@@ -840,7 +840,7 @@ async function epochStop(f){
  return closed;
 }
 async function refusedSubscriptionFixture(t,transport,harness='codex',extra=()=>({})){
- const f=fixture(t,{dependencies:{createNativeEndpoint:(d,o)=>createNativeEndpoint(d,{...o,...transport}),ownedSubscriptionCalls:true}});
+ const f=fixture(t,{dependencies:{createNativeEndpoint:(d,o)=>realEndpoint(d,{...o,...transport}),ownedSubscriptionCalls:true}});
  await f.host.bootstrap({participant:'participant',descriptor:{managed:true,harness,cwd:f.root,mode:'read-only',...extra(f.root)}});
  const next=reduceTeamEvent(f.state,{type:'subscription-accounting-enable-v2',team:'team',actor:'owner:'+f.state.owner_hash,at:new Date().toISOString(),policy:{bootstrap:true,billing_policy:'inherited-native'},revision:1});Object.assign(f.team,next.state.teams.team);Object.assign(f.state,next.state);f.state.teams.team=f.team;
  return f;
@@ -848,7 +848,7 @@ async function refusedSubscriptionFixture(t,transport,harness='codex',extra=()=>
 const bootstrapCall={nonce:'refused',estimateTokens:'40',maxTokens:'100'};
 const unread=()=>{throw Object.assign(new Error('heavy-jobs-unread: out of file descriptors'),{code:'heavy-jobs-unread'});};
 for(const [code,heavyJobs] of [['heavy-job-live',HEAVY],['heavy-jobs-unread',unread]])test('a model inventory refused beside a heavy job closes its operation and records the refusal: '+code,async t=>{
- const f=fixture(t,{dependencies:{createNativeEndpoint:undefined,createNativeModelInventoryEndpoint:d=>createNativeModelInventoryEndpoint(d,{heavyJobs,spawnProcess:noSpawn})}});
+ const f=fixture(t,{dependencies:{createNativeEndpoint:undefined,createNativeModelInventoryEndpoint:d=>realInventoryEndpoint(d,{heavyJobs,spawnProcess:noSpawn})}});
  await f.host.bootstrap({participant:'participant',descriptor:{managed:true,harness:'codex',cwd:f.root,mode:'read-only'}});
  const result=await f.host.observeModelInventory();
  assert.equal(result.blocker,code);assert.equal(f.team.model_inventory.participant.attempt.blocker,code);
@@ -864,7 +864,7 @@ for(const [when,transport] of [
  const closed=await epochStop(f);assert.equal(closed.length,1);assert.deepEqual(closed[0].closure_proofs,[{stopped:true,owned_processes:0,process_group_closed:true}]);
 });
 test('an OpenCode inventory refused by the second check of its server still records the refusal',async t=>{
- let reads=0;const f=fixture(t,{dependencies:{createNativeEndpoint:undefined,createNativeModelInventoryEndpoint:d=>createNativeModelInventoryEndpoint(d,{heavyJobs:()=>reads++?HEAVY():[],spawnProcess:noSpawn})}});
+ let reads=0;const f=fixture(t,{dependencies:{createNativeEndpoint:undefined,createNativeModelInventoryEndpoint:d=>realInventoryEndpoint(d,{heavyJobs:()=>reads++?HEAVY():[],spawnProcess:noSpawn})}});
  await f.host.bootstrap({participant:'participant',descriptor:{managed:true,harness:'opencode',spawn_server:true,cwd:f.root,mode:'read-only'}});
  assert.equal((await f.host.observeModelInventory()).blocker,'heavy-job-live');assert.equal(reads,2);assert.equal((await epochStop(f)).length,1);
 });
@@ -895,7 +895,7 @@ test('a start that failed without a proved stop still leaves its operation open'
  await assert.rejects(epochStop(f),{code:'owned-runtime-operation-stop-unconfirmed'});
 });
 test('a handoff preflight refused beside a heavy job names it and closes its operation',async t=>{
- const f=await handoffPreflightFixture(t);f.dependencies.createNativeEndpoint=(d,o)=>createNativeEndpoint(d,{...o,heavyJobs:HEAVY,spawnProcess:noSpawn});
+ const f=await handoffPreflightFixture(t);f.dependencies.createNativeEndpoint=(d,o)=>realEndpoint(d,{...o,heavyJobs:HEAVY,spawnProcess:noSpawn});
  const result=await f.host.preflightHandoff({estimateTokens:'30'});
  assert.equal(result.ready,false);assert.deepEqual(result.blockers,['heavy-job-live']);assert.equal(result.native.closed,false);
  const directory=join(f.root,'host','team','runtime');assert.equal(readdirSync(directory).filter(n=>n.endsWith('.closed.json')).length,1);
