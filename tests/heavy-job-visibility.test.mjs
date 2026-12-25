@@ -204,6 +204,7 @@ test("registerPeer: writes a live record, follows the job's pid, and release rem
     const [live] = readPeers({ home }).live;
     assert.equal(live.proc.pid, h.pid, "the record now names the peer itself");
     assert.equal(live.owner.pid, process.pid, "and keeps the waypost process as owner");
+    assert.equal(live.boot.session, bootIdentity().session, "with the boot session id, where there is one");
     reg.release(); reg.release();
     assert.deepEqual(readdirSync(peersDir({ home })), []);
   } finally { h.kill(); rmSync(home, { recursive: true, force: true }); }

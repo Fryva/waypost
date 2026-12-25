@@ -40,4 +40,11 @@ function defaultWait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export { defaultOs, defaultReadFile, defaultRun, defaultWait };
+// NaN where it cannot be read: os.uptime() throws in a macOS sandbox that hides
+// the boot time (Codex's does). NaN is equal to, above and below nothing, so it
+// proves nothing about a record.
+function uptimeSeconds(os = defaultOs()) {
+  try { return os.uptime(); } catch { return NaN; }
+}
+
+export { defaultOs, defaultReadFile, defaultRun, defaultWait, uptimeSeconds };
