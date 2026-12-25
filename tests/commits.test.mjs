@@ -13,6 +13,8 @@ import { fileURLToPath } from "node:url";
 import { composeMessage, storyRef, detectSessionHarness, leasesOverStaged } from "../scripts/commit.mjs";
 import { storyRefOf, storyPathOf } from "../scripts/lib.mjs";
 import { processTable, osTag } from "../scripts/presence.mjs";
+import { vaultChanges } from "../scripts/brief.mjs";
+import { lastCommitMs } from "../scripts/diff-refs.mjs";
 import { ambientEnv } from "./env.mjs";
 
 // Every temp dir this file makes goes through here and is removed once its
@@ -24,12 +26,12 @@ after(() => { for (const p of TMP_DIRS) rmSync(p, { recursive: true, force: true
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
 const Waypost = join(REPO, "bin", "waypost");
 
-function waypost(proj, args, { harness = "claude", session = null, expectFail = false } = {}) {
+function waypost(proj, args, { harness = "claude", session = null, expectFail = false, env = {} } = {}) {
   const r = spawnSync(process.execPath, [Waypost, ...args], {
-    encoding: "utf8", cwd: proj, timeout: 40000,
+    encoding: "utf8", cwd: proj, timeout: 40000, maxBuffer: Infinity,
     env: {
       ...ambientEnv(), WAYPOST_PROJECT_DIR: proj, WAYPOST_HOME: REPO,
-      WAYPOST_HARNESS: harness, ...(session ? { WAYPOST_SESSION_ID: session } : {}),
+      WAYPOST_HARNESS: harness, ...(session ? { WAYPOST_SESSION_ID: session } : {}), ...env,
     },
   });
   if (!expectFail) assert.equal(r.status, 0, `${args.join(" ")}\n${r.stderr}${r.stdout}`);
@@ -104,6 +106,22 @@ test("a Claude-style body ending in Co-Authored-By with no blank line before it 
     "our trailers must land as their own recognised block, not merge into the un-blank-separated line above");
 });
 
+test("our trailers are read back whatever the message's last paragraph looks like", () => {
+  const proj = mkdtempSync(join(tmpdir(), "waypost-t5-"));
+  const ours = ["Waypost-Harness: claude", "Waypost-Session: s5"];
+  for (const [subject, before] of [
+    ["Fix it\n\n    npm test", []],
+    ["Fix it\n\n  Fixes: #1\nRefs: #2", []],
+    ["Fix it\n\nRefs: #2\n  and #3", ["Refs: #2 and #3"]],
+    ["Fix it\n\nRefs: #2\n\u00a0not a space to git", []],
+    ["\n\nRefs: #2", []],
+  ]) {
+    const clean = git(proj, ["stripspace"], { input: composeMessage(subject, { harness: "claude", session: "s5" }) }).stdout;
+    const parsed = git(proj, ["interpret-trailers", "--parse"], { input: clean }).stdout.trim().split("\n");
+    assert.deepEqual(parsed, [...before, ...ours], JSON.stringify(subject));
+  }
+});
+
 test("commit records harness, session and story; log reads them back", () => {
   const proj = repo();
   waypost(proj, ["draft", "story", "PS-1", "First", "--write"]);
@@ -139,6 +157,24 @@ test("osTag is <platform>-<major>; commit writes it, git reads it, log filters a
   git(proj, ["commit", "-qm", "Hand\n\nWaypost-Harness: x\nWaypost-Session: y"]);
   const out = waypost(proj, ["log"]).stdout;
   assert.match(out, /Hand/); assert.match(out, /1 of the last 3 commits carry no waypost trailers/);
+});
+
+test("a signature git is told to check does not get into what log, brief and diff-refs read", () => {
+  const proj = repo();
+  const at = "T <t@example.com> 1700000000 +0000", by = "Other <other@example.com> 1700000100 +0000";
+  const signed = (who, parent, subject) => git(proj, ["hash-object", "-t", "commit", "-w", "--stdin"], { input: `tree ${git(proj, ["write-tree"]).stdout.trim()}\nparent ${parent}\n`
+    + `author ${who}\ncommitter ${who}\ngpgsig -----BEGIN SSH SIGNATURE-----\n AAAA\n -----END SSH SIGNATURE-----\n\n${subject}\n\nWaypost-Harness: h\nWaypost-Session: s\n` }).stdout.trim();
+  const mine = signed(at, git(proj, ["rev-parse", "HEAD"]).stdout.trim(), "Mine, signed");
+  writeFileSync(join(proj, "vault", "note.md"), "x\n"); git(proj, ["add", "vault/note.md"]);
+  git(proj, ["update-ref", "HEAD", signed(by, mine, "Theirs, signed")]);
+  git(proj, ["config", "log.showSignature", "true"]);
+  assert.match(git(proj, ["log", "-1", "--format=%h"]).stdout, /signature/i, "git prints what it found out before the line asked for");
+
+  assert.deepEqual(JSON.parse(waypost(proj, ["log", "--json", "-n", "2"]).stdout).map((r) => [r.subject, r.harness]), [["Theirs, signed", "h"], ["Mine, signed", "h"]]);
+  assert.deepEqual(vaultChanges(join(proj, "vault")).facts, { since: mine, count: 1 });
+  assert.equal(lastCommitMs(proj), 1700000100000);
+  const changed = JSON.parse(waypost(proj, ["diff-refs", "--since", "2000-01-01", "--json"]).stdout);
+  assert.doesNotMatch(JSON.stringify(changed), /signature/i);
 });
 
 test("log counts commits without waypost trailers before its filter, so a filtered view still names them", () => {
@@ -1251,4 +1287,54 @@ test("a rename named by its old side alone is refused; a deletion named beside o
   const ignored = waypost(proj, ["commit", "-m", "x", "--", "b.txt", "x.log"], { expectFail: true });
   assert.match(ignored.stderr, /git add refused/);
   assert.equal(git(proj, ["diff", "--cached", "--name-only"]).stdout, "", "b.txt, which git staged beside the ignored name, is not left in the index");
+});
+
+test("deletions already staged are committed with the other names, in as many git processes for many as for one", () => {
+  const proj = repo(), put = (path, text) => { mkdirSync(dirname(join(proj, path)), { recursive: true }); writeFileSync(join(proj, path), text); };
+  const many = Array.from({ length: 12 }, (_, i) => `many/f${i}.txt`);
+  for (const path of [...many, "one.txt", "two.txt", "folder/x.txt", "folder/y.txt", "stay.txt", "off.txt", "src/a.txt", "src/skip.txt", "[x].txt", "x.txt"]) put(path, "1\n");
+  put(".gitignore", "*.log\n");
+  git(proj, ["add", "-A"]); git(proj, ["commit", "-qm", "files"]);
+  const changes = () => git(proj, ["show", "--no-renames", "--name-status", "--format=", "HEAD"]).stdout.trim().split("\n").sort();
+  const processes = (paths) => {
+    git(proj, ["rm", "-q", "--", ...paths]);
+    const trace = join(proj, ".git", `trace-${paths.length}`);
+    waypost(proj, ["commit", "--no-reconcile", "-m", "gone", "--", "stay.txt", ...paths], { env: { GIT_TRACE2_EVENT: trace } });
+    assert.deepEqual(changes(), paths.map((path) => `D\t${path}`).sort());
+    return readFileSync(trace, "utf8").split("\n").filter((line) => line.includes('"event":"start"')).length;
+  };
+  assert.equal(processes(["one.txt"]), processes(many));
+
+  // Beside them: a folder and a pattern of deletions, a file only gone from the disk,
+  // edits, new files, one named by a pattern, and one the names leave out.
+  git(proj, ["rm", "-q", "-r", "two.txt", "folder", "[[]x].txt"]);
+  unlinkSync(join(proj, "off.txt"));
+  put("src/a.txt", "2\n"); put("src/skip.txt", "2\n"); put("src/new.txt", "n\n"); put("fresh1.txt", "n\n"); put("stay.txt", "2\n"); put("x.txt", "2\n"); put("no.log", "l\n"); put("src/no.log", "l\n");
+  const names = ["two.txt", "folder/*.txt", "off.txt", "src", ":!src/skip.txt", "fresh*.txt"];
+  const head = git(proj, ["rev-parse", "HEAD"]).stdout, staged = git(proj, ["diff", "--cached", "--name-only"]).stdout;
+  for (const [bad, said] of [["typo.txt", /git add refused: .*did not match/], ["no.log", /git add refused: .*ignored/]]) {
+    assert.match(waypost(proj, ["commit", "-m", "x", "--", ...names, bad], { expectFail: true }).stderr, said);
+    assert.equal(git(proj, ["rev-parse", "HEAD"]).stdout, head);
+    assert.equal(git(proj, ["diff", "--cached", "--name-only"]).stdout, staged, "the index is as it was");
+  }
+  waypost(proj, ["commit", "--no-reconcile", "-m", "mixed", "--", ...names]);
+  assert.deepEqual(changes(), ["A\tfresh1.txt", "A\tsrc/new.txt", "D\tfolder/x.txt", "D\tfolder/y.txt", "D\toff.txt", "D\ttwo.txt", "M\tsrc/a.txt"]);
+
+  // GIT_LITERAL_PATHSPECS says how the user's own names are read, not ours.
+  const env = { GIT_LITERAL_PATHSPECS: "1" };
+  put("[s]tay.txt", "n\n");
+  waypost(proj, ["commit", "--no-reconcile", "-m", "literal", "--", "[s]tay.txt", "[x].txt"], { env });
+  assert.deepEqual(changes(), ["A\t[s]tay.txt", "D\t[x].txt"], "neither stay.txt nor x.txt, which the patterns would also take");
+  waypost(proj, ["commit", "--no-reconcile", "-m", "all", "--all"], { env });
+  assert.deepEqual(changes(), ["M\tsrc/skip.txt", "M\tstay.txt", "M\tx.txt"], "all but .waypost/");
+});
+
+test("a list of staged names longer than node's default buffer is read to its end, and a blank message is refused", () => {
+  const proj = repo(), blob = git(proj, ["hash-object", "-w", "--stdin"], { input: "x" }).stdout.trim();
+  // In the index alone, where a path may be this long.
+  const paths = Array.from({ length: 300 }, (_, i) => `${"d".repeat(3990)}/${1000 + i}`);
+  git(proj, ["update-index", "--index-info"], { input: paths.map((path) => `100644 ${blob}\t${path}\n`).join("") });
+  const { stdout } = waypost(proj, ["commit", "--dry-run", "--no-reconcile", "-m", "long"]);
+  assert.equal(stdout.split("\n").filter((line) => line.startsWith("  d")).length, paths.length);
+  assert.match(waypost(proj, ["commit", "-m", " \n "], { expectFail: true }).stderr, /a message is required/);
 });

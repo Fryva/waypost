@@ -29,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `waypost commit` keeps its trailers after a message whose last paragraph begins with an indented line, or one with blank lines on top: git took the `Waypost-*` lines for prose there, so `waypost log` found neither session nor story. A message of nothing but blanks is refused (WP-26).
+
+- `waypost commit --all` and `waypost commit -- <paths>` work with `GIT_LITERAL_PATHSPECS` set, where git refused both; the paths you name are still read literally. A commit that names files already removed with `git rm` or `git mv` asks git once, not four times for each, and a list of names over 1 MiB is no longer cut short before the lease check (WP-26).
+
+- `waypost log`, `waypost brief` and `waypost diff-refs` read a history with signed commits when git's `log.showSignature` is on: `waypost log` crashed, and the others took git's report on the signature for data (WP-26).
+
 - `waypost sessions` refuses an option or a word it does not know. `waypost sessions --release --session foo` exited 0 and dropped the caller's own claim, `--end --session foo` ended the caller's own session, and `--prune --older-than=6h` pruned at the default 24 h. `--claim` together with `--release` or `--end` is refused too: it left the caller with no claim (WP-15).
 
 - `waypost team create <story> --id <team>` takes `--id` for the team only. It was read as the session too, so the command refused the lead's own claimed story with `foreign-story-claim-requires-handoff` and recorded a live session named after the team; a team named after the session that holds the story passed that refusal (WP-15).
