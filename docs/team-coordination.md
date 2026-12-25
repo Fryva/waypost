@@ -390,9 +390,10 @@ within an operation defers redistribution until that operation drains.
 If fencing arrives before callback entry, the still-live launcher records an
 unstarted closure with no consumptions or native processes. An abandoned intent
 cannot receive that proof from recovery, age or a missing PID; it stays blocked.
-A start refused before its spawn (a live heavy job, a peer that could not
-register) closes its operation too: the refusal carries the proof that nothing
-was started, or, when Codex restarts, that its previous process stopped. So does
+A start refused before its spawn (a live heavy job, a slot table that could not
+be read, a peer that could not register) closes its operation too: the refusal
+carries the proof that nothing was started, or, when Codex restarts, that its
+previous process stopped. So does
 a tool surface whose model is not in `models_cache.json`, and a start that failed
 after its spawn (Codex rejected `thread/start`, the OpenCode server failed its
 health check) once the stop of its process is confirmed. The caller sees the
