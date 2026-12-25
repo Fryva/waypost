@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-24T19:40:02.121Z
+generated_at: 2026-12-25T01:48:29.657Z
 
 ---
 
@@ -38,6 +38,7 @@ generated_at: 2026-12-24T19:40:02.121Z
 - [ ] [[epics/WP-15/stories/story-waypost-commit-refuses-paths-given-without-the-double-dash-separator-so-a-shell-that-drops-it-cannot-commit-the-whole-shared-index|WP-15: waypost commit refuses paths given without the double-dash separator, so a shell that drops it cannot commit the whole shared index]] #p2
 - [ ] [[epics/WP-15/stories/story-waypost-ask-and-inbox-a-message-to-a-session-by-id-a-notice-at-every-working-command-and-refusals-that-print-the-line|WP-15: waypost ask and inbox: a message to a session by id, a notice at every working command, and refusals that print the line]] #p2
 - [ ] [[epics/WP-18/stories/story-capacity-verified-on-linux-and-windows-virtual-machines|WP-18: Capacity verified on Linux and Windows virtual machines]] #p1
+- [ ] [[epics/WP-18/stories/story-waypost-capacity-team-brief-and-status-say-so-when-the-slot-table-cannot-be-read-instead-of-reading-it-as-free|WP-18: waypost capacity, team, brief and status say so when the slot table cannot be read instead of reading it as free]] #p2
 - [ ] [[epics/WP-19/stories/story-agentsmd-is-not-evidence-that-codex-is-used-here|WP-19: setup asked the filesystem alone about which harnesses a project uses]] #p1
 - [ ] [[epics/WP-19/stories/story-codex-keeps-one-session-and-direct-installers-see-the-running-harness|WP-19: Codex keeps one session and direct installers see the running harness]] #p2
 - [ ] [[epics/WP-20/stories/story-participant-identity-and-owner-approved-model-policy|WP-20: Participant identity and automatic model strength discovery]] #p1

@@ -3,7 +3,7 @@ import { GB, ROOT, SCRIPT_URL, bootAuthority, fail, flag, opt, projectRoot, warn
 import { askYesNo, ensureMachineStateDir, machineStateDir, readDiskFloor, writeFileAtomic } from "../../scripts/lib.mjs";
 import { legacySlotsDirs, slotsDir } from "./slots.mjs";
 import { appendCleanLog } from "./remove.mjs";
-import { peerLine, peersDir, readPeers } from "../../scripts/heavy-jobs.mjs";
+import { peerLine, peersDir, readPeers, unreadReason } from "../../scripts/heavy-jobs.mjs";
 import { readStallRecords, readStallSetting, stallLine } from "../../scripts/stall-record.mjs";
 import { parseDuration } from "./slots.mjs";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
@@ -43,21 +43,24 @@ async function handleCapacity(args) {
   }
 
   const dir = slotsDir(presence);
-  let holders, peers;
-  try { holders = capacity.readHolders({ dir, dirs: legacySlotsDirs(presence), authority: bootAuthority(capacity) }); }
-  catch { holders = { live: [], stale: [] }; }
-  try { peers = readPeers({ authority: bootAuthority(capacity) }).live; } catch { peers = []; }
+  // A table that could not be read is null, never empty: `run --heavy` refuses
+  // in that state, so `can start` is 0 with the same reason.
+  let unread = null;
+  const live = (table, read) => { try { return read().live; } catch (e) { unread ??= unreadReason(e, table); return null; } };
+  const holders = live("slot", () => capacity.readHolders({ dir, dirs: legacySlotsDirs(presence), authority: bootAuthority(capacity) }));
+  const peers = live("peer", () => readPeers({ authority: bootAuthority(capacity) }));
 
   const stalls = readStallRecords(presence.hostSlug());
 
   let m;
   try {
-    m = await capacity.measure({ holders: holders.live, env: process.env, floor: readDiskFloor({ host: presence.hostSlug() }) });
+    m = await capacity.measure({ holders: holders || [], env: process.env, floor: readDiskFloor({ host: presence.hostSlug() }) });
   } catch (e) { fail(`capacity: ${e.message}`); }
+  if (unread) m = { ...m, holders: holders && m.holders, can_start: 0, reason: unread };
   warnIfProbed(m);
 
   if (flag(args, "--json")) {
-    process.stdout.write(JSON.stringify({ ...m, holders_live: holders.live.map(holderSummary), agents_live: peers.map((p) => ({ ...holderSummary(p), pid: p.proc && p.proc.pid })), stalls: stalls.map(({ file, ...r }) => r) }, null, 2) + "\n");
+    process.stdout.write(JSON.stringify({ ...m, holders_live: holders && holders.map(holderSummary), agents_live: peers && peers.map((p) => ({ ...holderSummary(p), pid: p.proc && p.proc.pid })), stalls: stalls.map(({ file, ...r }) => r) }, null, 2) + "\n");
     return;
   }
 
@@ -73,13 +76,13 @@ async function handleCapacity(args) {
   } else {
     process.stdout.write(`can start 0 — ${m.reason}\n`);
   }
-  if (holders.live.length) {
+  if (holders?.length) {
     process.stdout.write("\nholders:\n");
-    for (const h of holders.live) process.stdout.write(`  ${holderLine(h)}\n`);
+    for (const h of holders) process.stdout.write(`  ${holderLine(h)}\n`);
   }
   // The other order of "no agents beside a heavy job": `can start` counts
   // the machine, and `run --heavy` refuses beside these on top of it.
-  if (peers.length) {
+  if (peers?.length) {
     process.stdout.write("\nagents live (waypost team) — run --heavy refuses beside them:\n");
     for (const p of peers) process.stdout.write(`  ${peerLine(p)}\n`);
   }

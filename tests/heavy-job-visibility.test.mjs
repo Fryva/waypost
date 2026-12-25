@@ -12,7 +12,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { basename, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { hostname, tmpdir } from "node:os";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
@@ -173,6 +173,65 @@ test("brief: a live heavy job is a line and a fact; none adds neither", async ()
     assert.match(loud.text, /^heavy job live: `xcodebuild -scheme App` on mac since 2026-11-05T10:00:00.000Z — no agents beside it \(waypost capacity\)$/m);
     assert.deepEqual(loud.facts.heavy_jobs, [{ id: "j1", command: "xcodebuild -scheme App", host: "mac", since: JOB.started_at }]);
   } finally { rmSync(vault, { recursive: true, force: true }); }
+});
+
+// ─── a slot table that cannot be read is not an empty one ────────────────
+
+// A preload under which reading the slot directory fails for want of descriptors.
+function slotsUnreadable(home) {
+  const file = join(home, "unreadable.mjs");
+  writeFileSync(file, `
+    import fs from "node:fs";
+    import { syncBuiltinESMExports } from "node:module";
+    const { readdirSync } = fs;
+    fs.readdirSync = (path, ...rest) => {
+      if (/[\\\\/]slots\\.[^\\\\/]+$/.test(String(path))) throw Object.assign(new Error("ENFILE: injected"), { code: "ENFILE" });
+      return readdirSync(path, ...rest);
+    };
+    syncBuiltinESMExports();
+  `, "utf8");
+  return { NODE_OPTIONS: `--import=${pathToFileURL(file).href}` };
+}
+const UNREAD = /out of file descriptors \(ENFILE\) — the slot table could not be read right now/;
+
+test("team: without a readable slot table no peer starts and none is recorded; the go-ahead does not cover it", () => {
+  const home = tmpHome();
+  try {
+    writeLive(home, process.pid);
+    const code = `
+      const { assertNoHeavyJob } = await import(${JSON.stringify(pathToFileURL(join(REPO, "scripts", "team-transport.mjs")).href)});
+      const { registerPeer } = await import(${JSON.stringify(pathToFileURL(join(REPO, "scripts", "heavy-jobs.mjs")).href)});
+      const got = [];
+      for (const f of [() => assertNoHeavyJob({}, process.env), () => registerPeer({ harness: "codex" })])
+        try { await f(); got.push("started"); } catch (e) { got.push([e.code, e.message]); }
+      console.log(JSON.stringify(got));`;
+    for (const extra of [{}, { WAYPOST_BESIDE_HEAVY: "1" }]) {
+      const r = spawnSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8", env: env(home, { ...slotsUnreadable(home), ...extra }), cwd: home, timeout: 15000 });
+      assert.equal(r.status, 0, r.stderr);
+      const [gate, registration] = JSON.parse(r.stdout);
+      assert.equal(gate[0], "heavy-jobs-unread", String(gate));
+      assert.match(gate[1], UNREAD);
+      assert.equal(registration[0], "peer-registration-failed", String(registration));
+      assert.match(registration[1], UNREAD);
+      assert.deepEqual(readdirSync(peersDir({ home })), []);
+      assert.equal(existsSync(join(slotsDir(home), ".lock")), false, "the lock is not left behind");
+    }
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test("status and brief say the slot table could not be read; silence there means no heavy job", async () => {
+  const home = tmpHome();
+  const vault = mkdtempSync(join(tmpdir(), "waypost-heavy-vault-"));
+  try {
+    const r = cli(["status"], env(home, slotsUnreadable(home)));
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, new RegExp(`^heavy   .*${UNREAD.source}`, "m"));
+    const unread = () => { throw new Error("heavy-jobs-unread: injected"); };
+    const b = await brief({ vault_path: vault, layout: "engineering" }, { heavyJobs: unread });
+    assert.match(b.text, /^heavy-jobs-unread: injected$/m);
+    assert.equal(b.facts.heavy_jobs_error, "heavy-jobs-unread: injected");
+    assert.equal(b.facts.heavy_jobs, undefined);
+  } finally { for (const d of [home, vault]) rmSync(d, { recursive: true, force: true }); }
 });
 
 // ─── the other order: a heavy job started while team peers run ───────────

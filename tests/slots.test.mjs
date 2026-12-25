@@ -993,7 +993,36 @@ for (const [what, call, match] of [
       assert.equal(existsSync(rec), true, "the holder's record stays");
     } finally { rmSync(home, { recursive: true, force: true }); }
   });
+
+  test(`capacity: ENFILE reading ${what} is "can start 0" with the reason, as the claim refuses`, () => {
+    const home = tmpHome();
+    try {
+      const peers = what === "the peer directory";
+      writeRecord(slotsDirFor(home), selfRecord("holder-1"));
+      const env = heavyEnv(home, { WAYPOST_HEAVY_MAX: "2", ...failing(home, "ENFILE", { call, match }) });
+      const reason = `out of file descriptors (ENFILE) — the ${peers ? "peer" : "slot"} table could not be read right now`;
+      const r = runCli(["capacity"], env);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(r.stdout.split("\n").filter((l) => /^can start/.test(l)), [`can start 0 — ${reason}`]);
+      const j = JSON.parse(runCli(["capacity", "--json"], env).stdout);
+      assert.deepEqual([j.can_start, j.reason], [0, reason]);
+      // Unknown is null, never an empty list; what was read is still listed.
+      assert.deepEqual(j.agents_live, peers ? null : []);
+      assert.deepEqual(j.holders_live && j.holders_live.map((h) => h.id), peers ? ["holder-1"] : null);
+      assert.equal(j.holders, peers ? 1 : null);
+    } finally { rmSync(home, { recursive: true, force: true }); }
+  });
 }
+
+test("capacity: a home with no slot directory at all reads as free", () => {
+  const home = tmpHome();
+  try {
+    assert.equal(existsSync(slotsDirFor(home)), false);
+    assert.match(runCli(["capacity"], heavyEnv(home)).stdout, /^can start 2 heavy jobs$/m);
+    const j = JSON.parse(runCli(["capacity", "--json"], heavyEnv(home)).stdout);
+    assert.deepEqual([j.can_start, j.reason, j.holders, j.holders_live, j.agents_live], [2, null, 0, [], []]);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
 
 test("run --heavy --wait: a passing ENFILE is waited out, and the command runs", () => {
   const home = tmpHome();

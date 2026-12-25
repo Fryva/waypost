@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `waypost capacity` no longer answers "can start" when it could not read who holds the heavy slots. Out of file descriptors (`ENFILE`, `EMFILE`) it took an unread slot table for an empty one and said "can start 1" beside a running job, while `run --heavy` refused. It now says `can start 0` with the reason, for the `waypost team` peers too; `--json` carries the same `reason`, and `holders_live` or `agents_live` is `null` when it was not read. In that state a `waypost team` peer does not start (`heavy-jobs-unread`), and `brief` and `status` say the table could not be read, where silence means no heavy job (WP-18).
+
 - `waypost sessions` refuses an option or a word it does not know. `waypost sessions --release --session foo` exited 0 and dropped the caller's own claim, `--end --session foo` ended the caller's own session, and `--prune --older-than=6h` pruned at the default 24 h. `--claim` together with `--release` or `--end` is refused too: it left the caller with no claim (WP-15).
 
 - `waypost team create <story> --id <team>` takes `--id` for the team only. It was read as the session too, so the command refused the lead's own claimed story with `foreign-story-claim-requires-handoff` and recorded a live session named after the team; a team named after the session that holds the story passed that refusal (WP-15).

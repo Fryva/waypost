@@ -25,8 +25,9 @@ const { processTable, hostSlug } = presence;
 // holder whose wrapper pid is one of our ancestors is ours too — that also
 // covers a child whose environment dropped the variable (the test suite's
 // own children do). A team run as a heavy job, or a brief inside `npm test`,
-// is the job, not something beside it. Never throws: an unreadable table
-// reads as "none", the same advisory stance as presence.
+// is the job, not something beside it. A table that cannot be read throws
+// `heavy-jobs-unread`, never "none": the peer factories then fail closed, the
+// owner's go-ahead included (it names the job), and `brief`/`status` say so.
 export function liveHeavyJobs({ env = process.env, pid = process.pid, home, ...probes } = {}) {
   try {
     const host = hostSlug();
@@ -48,7 +49,16 @@ export function liveHeavyJobs({ env = process.env, pid = process.pid, home, ...p
     }
     // The wrapper or, when the wrapper was killed and the job lives on, the job.
     return live.filter((h) => !own.has(h.id) && !ancestors.has(h.proc && h.proc.pid) && !ancestors.has(h.job && h.job.pid));
-  } catch { return []; }
+  } catch (e) {
+    throw Object.assign(new Error(`heavy-jobs-unread: ${unreadReason(e)}. No agents until it can be read (waypost capacity)`), { code: "heavy-jobs-unread" });
+  }
+}
+
+// Why a slot or peer table could not be read, in the words `run --heavy`
+// refuses with.
+export function unreadReason(e, table = "slot") {
+  const why = e.code === "ENFILE" || e.code === "EMFILE" ? `out of file descriptors (${e.code})` : e.message;
+  return `${why} — the ${table} table could not be read right now`;
 }
 
 // One holder in a sentence: what runs, on which machine, since when. The

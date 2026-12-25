@@ -33,9 +33,10 @@ export async function brief(cfg, opts = {}) {
   if(teams.error)facts.team_authority_error=teams.error;
   const changes = vaultChanges(cfg.vault_path);
   if (changes) facts.vault_changes = changes.facts;
-  const heavy = (opts.heavyJobs || liveHeavyJobs)();
+  let heavy = [], unread = "";
+  try { heavy = (opts.heavyJobs || liveHeavyJobs)(); } catch (e) { facts.heavy_jobs_error = e.message; unread = `\n${e.message}\n`; }
   if (heavy.length) facts.heavy_jobs = heavy.map((h) => ({ id: h.id, command: h.command, host: h.host, since: h.started_at }));
-  return { facts, text: (opts.full ? full : condense(full)) + others(cfg, opts) + heavyLine(heavy) + stallBriefLine() + (changes ? changes.text : "") + teams.text + cleanupLine(opts.full) };
+  return { facts, text: (opts.full ? full : condense(full)) + others(cfg, opts) + unread + heavyLine(heavy) + stallBriefLine() + (changes ? changes.text : "") + teams.text + cleanupLine(opts.full) };
 }
 
 // The last heavy job the watchdog killed in the past 24 h (ADR "A heavy job
