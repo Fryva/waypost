@@ -1,6 +1,6 @@
 import { nativeUsage } from './native-usage.mjs';
 // Managed native conversations. No shell, personal-session discovery or retries.
-import { spawn, execFileSync } from 'node:child_process';
+import { ChildProcess, spawn, execFileSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { isAbsolute, join, dirname, relative } from 'node:path';
@@ -145,8 +145,11 @@ function manifest(d, nativeId, fresh, extra = {}) {
 export const runningGroupMembers = rows => rows.filter(row => !/^\d+\s+\d+\s+Z/.test(row));
 export function ownedChildLifecycle(child) {
   let exited=false,stopping=false,killTimer=null;
+  // Node gives a child no pid exactly when its spawn failed: no process exists, and until its
+  // 'error' event child.kill() signals pid 0, waypost's own process group.
+  const neverStarted=child instanceof ChildProcess&&!child.pid;
   const closure=new Promise(resolve=>child.once('close',()=>{exited=true;clearTimeout(killTimer);resolve();}));
-  const terminate=signal=>{if(exited)return;try{if(child.pid&&process.platform!=='win32')process.kill(-child.pid,signal);else child.kill(signal);}catch{}};
+  const terminate=signal=>{if(exited||neverStarted)return;try{if(child.pid&&process.platform!=='win32')process.kill(-child.pid,signal);else child.kill(signal);}catch{}};
   function close(){if(stopping)return;stopping=true;if(!exited){terminate('SIGTERM');killTimer=setTimeout(()=>terminate('SIGKILL'),1000);killTimer.unref();}}
   async function stopAndWait({timeoutMs=3000,killAfterMs=1000}={}) {
     if(!Number.isSafeInteger(timeoutMs)||timeoutMs<100||timeoutMs>30000||!Number.isSafeInteger(killAfterMs)||killAfterMs<0||killAfterMs>=timeoutMs)throw fail('invalid-native-stop-timeout');

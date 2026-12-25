@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-24T19:40:02.121Z
+generated_at: 2026-12-25T04:52:11.206Z
 
 ---
 
@@ -42,6 +42,7 @@ generated_at: 2026-12-24T19:40:02.121Z
 - [ ] [[epics/WP-19/stories/story-codex-keeps-one-session-and-direct-installers-see-the-running-harness|WP-19: Codex keeps one session and direct installers see the running harness]] #p2
 - [ ] [[epics/WP-20/stories/story-participant-identity-and-owner-approved-model-policy|WP-20: Participant identity and automatic model strength discovery]] #p1
 - [ ] [[epics/WP-20/stories/story-quota-exhaustion-redistributes-leadership-and-independent-review-safely|WP-20: Quota exhaustion redistributes leadership and independent review safely]] #p1
+- [ ] [[epics/WP-20/stories/story-stopping-a-peer-whose-spawn-failed-never-signals-the-process-group-of-waypost|WP-20: Stopping a peer whose spawn failed never signals the process group of waypost]] #p2
 - [ ] [[epics/WP-21/stories/story-execute-paired-token-economy-smoke-under-the-owner-allocation|WP-21: Execute paired token economy smoke under the owner allocation]] #p2
 - [ ] [[epics/WP-26/stories/story-the-scope-rule-its-closure-waypost-commit-and-scope-check|WP-26: waypost commit, merge and scope check refuse on the scope rule]] #p2
 
