@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-25T04:52:11.783Z
+generated_at: 2026-12-25T05:34:21.068Z
 
 ---
 
@@ -136,6 +136,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-19/stories/story-the-presence-and-capture-suites-pass-on-windows.md | The presence and capture suites pass on Windows | story | done |
 | epics/WP-20/epic.md | One task coordinated across harnesses and AI models | epic | planned |
 | epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives.md | A native team peer gets a session id of its own instead of the lead id its environment derives | story | done |
+| epics/WP-20/stories/story-a-team-start-refused-beside-a-heavy-job-closes-its-managed-operation-and-shows-the-refusal.md | A team start refused beside a heavy job closes its managed operation and shows the refusal | story | done |
 | epics/WP-20/stories/story-addressed-messages-and-verified-harness-delivery.md | Addressed messages and verified harness delivery | story | planned |
 | epics/WP-20/stories/story-assignments-supervision-and-stronger-model-handover.md | Assignments supervision and stronger-model handover | story | planned |
 | epics/WP-20/stories/story-automatic-model-routing-by-task-complexity-and-expected-cost.md | Automatic model routing by task complexity and expected cost | story | planned |
@@ -145,7 +146,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-20/stories/story-participant-identity-and-owner-approved-model-policy.md | Participant identity and automatic model strength discovery | story | in-progress |
 | epics/WP-20/stories/story-quota-exhaustion-redistributes-leadership-and-independent-review-safely.md | Quota exhaustion redistributes leadership and independent review safely | story | in-progress |
 | epics/WP-20/stories/story-reviewed-integration-and-team-aware-story-gates.md | Reviewed integration and team-aware story gates | story | planned |
-| epics/WP-20/stories/story-stopping-a-peer-whose-spawn-failed-never-signals-the-process-group-of-waypost.md | Stopping a peer whose spawn failed never signals the process group of waypost | story | in-progress |
+| epics/WP-20/stories/story-stopping-a-peer-whose-spawn-failed-never-signals-the-process-group-of-waypost.md | Stopping a peer whose spawn failed never signals the process group of waypost | story | done |
 | epics/WP-20/stories/story-team-cli-orientation-and-deterministic-diagnostics.md | Team CLI orientation and deterministic diagnostics | story | planned |
 | epics/WP-21/epic.md | Source an agent can read in one pass | epic | in-progress |
 | epics/WP-21/stories/story-avoid-duplicate-story-references-in-default-ready-output.md | Avoid duplicate story references in default ready output | story | done |
@@ -588,6 +589,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-19/stories/story-same-named-machines-keep-each-others-live-records.md | mdlink | epics/WP-19/epic.md |
 | epics/WP-19/stories/story-the-presence-and-capture-suites-pass-on-windows.md | mdlink | epics/WP-19/epic.md |
 | epics/WP-20/epic.md | epic-contains | epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives.md |
+| epics/WP-20/epic.md | epic-contains | epics/WP-20/stories/story-a-team-start-refused-beside-a-heavy-job-closes-its-managed-operation-and-shows-the-refusal.md |
 | epics/WP-20/epic.md | epic-contains | epics/WP-20/stories/story-addressed-messages-and-verified-harness-delivery.md |
 | epics/WP-20/epic.md | epic-contains | epics/WP-20/stories/story-assignments-supervision-and-stronger-model-handover.md |
 | epics/WP-20/epic.md | epic-contains | epics/WP-20/stories/story-automatic-model-routing-by-task-complexity-and-expected-cost.md |
@@ -604,6 +606,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-20/epic.md | wikilink | specs/cross-harness-team-coordination-protocol.md |
 | epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives.md | mdlink | adr/find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step.md |
 | epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives.md | mdlink | epics/WP-20/epic.md |
+| epics/WP-20/stories/story-a-team-start-refused-beside-a-heavy-job-closes-its-managed-operation-and-shows-the-refusal.md | mdlink | epics/WP-20/epic.md |
 | epics/WP-20/stories/story-addressed-messages-and-verified-harness-delivery.md | mdlink | epics/WP-20/epic.md |
 | epics/WP-20/stories/story-addressed-messages-and-verified-harness-delivery.md | wikilink | adr/model-aware-teams-across-harness-sessions-with-one-authority-and-independent-review.md |
 | epics/WP-20/stories/story-addressed-messages-and-verified-harness-delivery.md | wikilink | specs/cross-harness-team-coordination-protocol.md |

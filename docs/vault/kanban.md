@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-25T04:52:11.206Z
+generated_at: 2026-12-25T05:34:20.720Z
 
 ---
 
@@ -42,7 +42,6 @@ generated_at: 2026-12-25T04:52:11.206Z
 - [ ] [[epics/WP-19/stories/story-codex-keeps-one-session-and-direct-installers-see-the-running-harness|WP-19: Codex keeps one session and direct installers see the running harness]] #p2
 - [ ] [[epics/WP-20/stories/story-participant-identity-and-owner-approved-model-policy|WP-20: Participant identity and automatic model strength discovery]] #p1
 - [ ] [[epics/WP-20/stories/story-quota-exhaustion-redistributes-leadership-and-independent-review-safely|WP-20: Quota exhaustion redistributes leadership and independent review safely]] #p1
-- [ ] [[epics/WP-20/stories/story-stopping-a-peer-whose-spawn-failed-never-signals-the-process-group-of-waypost|WP-20: Stopping a peer whose spawn failed never signals the process group of waypost]] #p2
 - [ ] [[epics/WP-21/stories/story-execute-paired-token-economy-smoke-under-the-owner-allocation|WP-21: Execute paired token economy smoke under the owner allocation]] #p2
 - [ ] [[epics/WP-26/stories/story-the-scope-rule-its-closure-waypost-commit-and-scope-check|WP-26: waypost commit, merge and scope check refuse on the scope rule]] #p2
 
@@ -108,6 +107,8 @@ generated_at: 2026-12-25T04:52:11.206Z
 - [x] [[epics/WP-19/stories/story-the-presence-and-capture-suites-pass-on-windows|WP-19: The presence and capture suites pass on Windows]] #p2 #done
 - [x] [[epics/WP-19/stories/story-after-install-waypost-offers-itself-to-every-existing-project-whichever-harness-knows-it|WP-19: After install Waypost offers itself to every existing project, whichever harness knows it]] #p2 #done
 - [x] [[epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives|WP-20: A native team peer gets a session id of its own instead of the lead id its environment derives]] #p2 #done
+- [x] [[epics/WP-20/stories/story-a-team-start-refused-beside-a-heavy-job-closes-its-managed-operation-and-shows-the-refusal|WP-20: A team start refused beside a heavy job closes its managed operation and shows the refusal]] #p2 #done
+- [x] [[epics/WP-20/stories/story-stopping-a-peer-whose-spawn-failed-never-signals-the-process-group-of-waypost|WP-20: Stopping a peer whose spawn failed never signals the process group of waypost]] #p2 #done
 - [x] [[epics/WP-21/stories/story-the-team-code-loads-only-for-story-write-and-the-cli-entry-is-an-mjs-the-code-index-sees|WP-21: The team code loads only for story --write, and the CLI entry is an .mjs the code index sees]] #p2 #done
 - [x] [[epics/WP-21/stories/story-reproducible-token-accounting-and-repeated-read-evidence|WP-21: Reproducible token accounting and repeated-read evidence]] #p2 #done
 - [x] [[epics/WP-21/stories/story-offline-codex-token-accounting-with-explicit-coverage|WP-21: Offline Codex token accounting with explicit coverage]] #p2 #done

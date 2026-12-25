@@ -470,7 +470,8 @@ test('a child that ignores SIGTERM and outlives its root is killed with its grou
   assert.throws(() => process.kill(-child.pid, 0), { code: 'ESRCH' });
 });
 
-// The defect signals the caller's own process group, so the probe always runs detached, in a group of its own.
+// kill() is recorded, not sent: libuv never sets the pid of a failed spawn, so what a real signal hits varies. The
+// defect aims at the caller's own process group, so the probe still runs detached, in a group of its own.
 test('stopping a peer whose spawn failed never signals the process group of waypost', { skip: process.platform === 'win32' }, async () => {
   const { spawn } = await import('node:child_process');
   const missing = join(cwd, 'waypost-no-such-binary');
@@ -482,13 +483,14 @@ test('stopping a peer whose spawn failed never signals the process group of wayp
       const result = await peer.stopAndWait();`,
   };
   for (const [name, stop] of Object.entries(stops)) {
-    const probe = spawn(process.execPath, ['--input-type=module', '-e', `import { spawn } from 'node:child_process';
+    const probe = spawn(process.execPath, ['--input-type=module', '-e', `import { ChildProcess, spawn } from 'node:child_process';
       import { ownedChildLifecycle, createNativeEndpoint } from ${JSON.stringify(new URL('../scripts/team-transport.mjs', import.meta.url).href)};
-      ${stop} console.log(JSON.stringify(result));`], { detached: true, env: ambientEnv(), stdio: ['ignore', 'pipe', 'inherit'], timeout: 20000, killSignal: 'SIGKILL' });
+      const sent = []; ChildProcess.prototype.kill = signal => { sent.push(signal); return false; };
+      ${stop} console.log(JSON.stringify({ stopped: result.stopped, sent }));`], { detached: true, env: ambientEnv(), stdio: ['ignore', 'pipe', 'inherit'], timeout: 20000, killSignal: 'SIGKILL' });
     let out = ''; probe.stdout.on('data', chunk => { out += chunk; });
     const ended = await new Promise(resolve => probe.on('close', (code, signal) => resolve([code, signal])));
     assert.deepEqual(ended, [0, null], name);
-    assert.equal(JSON.parse(out).stopped, true, name);
+    assert.deepEqual(JSON.parse(out), { stopped: true, sent: [] }, name);
   }
 });
 

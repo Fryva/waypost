@@ -156,8 +156,8 @@ function manifest(d, nativeId, fresh, extra = {}) {
 export const runningGroupMembers = rows => rows.filter(row => !/^\d+\s+\d+\s+Z/.test(row));
 export function ownedChildLifecycle(child) {
   let exited=false,stopping=false,killTimer=null;
-  // Node gives a child no pid exactly when its spawn failed: no process exists, and until its
-  // 'error' event child.kill() signals pid 0, waypost's own process group.
+  // Node gives a child no pid exactly when its spawn failed: no process exists, and until its 'error'
+  // event child.kill() signals the pid libuv never set, normally 0: waypost's own process group.
   const neverStarted=child instanceof ChildProcess&&!child.pid;
   const closure=new Promise(resolve=>child.once('close',()=>{exited=true;clearTimeout(killTimer);resolve();}));
   const terminate=signal=>{if(exited||neverStarted)return;try{if(child.pid&&process.platform!=='win32')process.kill(-child.pid,signal);else child.kill(signal);}catch{}};

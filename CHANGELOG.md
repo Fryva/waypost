@@ -29,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Stopping a `waypost team` peer that never started no longer signals waypost's own process group. With `claude` missing from PATH, or no file descriptors left, a stop in the same tick as the failed spawn sent SIGTERM to pid 0: waypost itself and every process that shared its group. Now nothing is signalled, and the peer is reported stopped once Node closes the failed child. Windows was not affected (WP-20).
+- Stopping a `waypost team` peer that never started no longer signals waypost's own process group. A stop in the same tick as the failed spawn (a Claude Code peer with `claude` missing from PATH, a managed OpenCode server with no file descriptors left) sent SIGTERM to a pid that was never set, normally 0: waypost itself and every process that shared its group. Now nothing is signalled, and the peer is reported stopped once Node closes the failed child. Windows was not affected (WP-20).
 
 - A `waypost team` start refused beside a heavy job no longer leaves its managed operation open for good. Nothing had been started, but the caller saw `owned-runtime-stop-unconfirmed`, and every later stop of that epoch failed, an automatic handover included. The operation now closes and the caller sees the refusal itself (`heavy-job-live`), the model inventory's record included. An operation left open by an earlier version stays open (WP-20).
 
