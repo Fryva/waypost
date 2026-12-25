@@ -71,7 +71,7 @@ test('only an original inventory failure carries its awaited owned-process closu
  assert.equal(nativeInventoryFailureClosure({...failure}),null);assert.equal(nativeInventoryFailureClosure(JSON.parse(JSON.stringify(failure))),null);assert.equal(nativeInventoryFailureClosure({closure:proof}),null);assert.equal(nativeInventoryFailureClosure(null),null);
 });
 test('descriptor rejection or unknown failed launch cannot manufacture closure proof',async()=>{
- for(const [request,deps] of [[{...descriptor,model_id:'forbidden'},{}],[descriptor,{spawnProcess(){throw Error('launch failed');}}]]){
+ for(const [request,deps] of [[{...descriptor,model_id:'forbidden'},{heavyJobs:()=>[]}],[descriptor,{spawnProcess(){throw Error('launch failed');}}]]){
   await assert.rejects(createNativeModelInventoryEndpoint(request,deps),error=>{assert.equal(nativeInventoryFailureClosure(error),null);return true;});
  }
 });

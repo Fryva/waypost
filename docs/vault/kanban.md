@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-24T19:40:02.121Z
+generated_at: 2026-12-25T04:44:20.534Z
 
 ---
 
@@ -107,6 +107,7 @@ generated_at: 2026-12-24T19:40:02.121Z
 - [x] [[epics/WP-19/stories/story-the-presence-and-capture-suites-pass-on-windows|WP-19: The presence and capture suites pass on Windows]] #p2 #done
 - [x] [[epics/WP-19/stories/story-after-install-waypost-offers-itself-to-every-existing-project-whichever-harness-knows-it|WP-19: After install Waypost offers itself to every existing project, whichever harness knows it]] #p2 #done
 - [x] [[epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives|WP-20: A native team peer gets a session id of its own instead of the lead id its environment derives]] #p2 #done
+- [x] [[epics/WP-20/stories/story-a-team-start-refused-beside-a-heavy-job-closes-its-managed-operation-and-shows-the-refusal|WP-20: A team start refused beside a heavy job closes its managed operation and shows the refusal]] #p2 #done
 - [x] [[epics/WP-21/stories/story-the-team-code-loads-only-for-story-write-and-the-cli-entry-is-an-mjs-the-code-index-sees|WP-21: The team code loads only for story --write, and the CLI entry is an .mjs the code index sees]] #p2 #done
 - [x] [[epics/WP-21/stories/story-reproducible-token-accounting-and-repeated-read-evidence|WP-21: Reproducible token accounting and repeated-read evidence]] #p2 #done
 - [x] [[epics/WP-21/stories/story-offline-codex-token-accounting-with-explicit-coverage|WP-21: Offline Codex token accounting with explicit coverage]] #p2 #done
