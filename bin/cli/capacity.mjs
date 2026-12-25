@@ -43,8 +43,8 @@ async function handleCapacity(args) {
   }
 
   const dir = slotsDir(presence);
-  // A table that could not be read is null, never empty: `run --heavy` refuses
-  // in that state, so `can start` is 0 with the same reason.
+  // A table whose reading threw (out of file descriptors) is null, never empty:
+  // `run --heavy` refuses in that state, so `can start` is 0 and says why.
   let unread = null;
   const live = (table, read) => { try { return read().live; } catch (e) { unread ??= unreadReason(e, table); return null; } };
   const holders = live("slot", () => capacity.readHolders({ dir, dirs: legacySlotsDirs(presence), authority: bootAuthority(capacity) }));

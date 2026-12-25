@@ -25,9 +25,10 @@ const { processTable, hostSlug } = presence;
 // holder whose wrapper pid is one of our ancestors is ours too — that also
 // covers a child whose environment dropped the variable (the test suite's
 // own children do). A team run as a heavy job, or a brief inside `npm test`,
-// is the job, not something beside it. A table that cannot be read throws
-// `heavy-jobs-unread`, never "none": the peer factories then fail closed, the
-// owner's go-ahead included (it names the job), and `brief`/`status` say so.
+// is the job, not something beside it. When readHolders() throws (out of file
+// descriptors) this throws `heavy-jobs-unread`, never "none": the peer
+// factories then fail closed, the owner's go-ahead included (it names the
+// job), and `brief`/`status` say so.
 export function liveHeavyJobs({ env = process.env, pid = process.pid, home, ...probes } = {}) {
   try {
     const host = hostSlug();
@@ -54,8 +55,8 @@ export function liveHeavyJobs({ env = process.env, pid = process.pid, home, ...p
   }
 }
 
-// Why a slot or peer table could not be read, in the words `run --heavy`
-// refuses with.
+// Why a slot or peer table could not be read; `run --heavy` words its refusal
+// the same way (bin/cli/run.mjs).
 export function unreadReason(e, table = "slot") {
   const why = e.code === "ENFILE" || e.code === "EMFILE" ? `out of file descriptors (${e.code})` : e.message;
   return `${why} — the ${table} table could not be read right now`;
@@ -115,8 +116,9 @@ const registrationFailed = (e, dir) => Object.assign(new Error(`peer-registratio
 
 // The predictable half of a registration's failure, checked by the read-only
 // pre-checks (`inspect`, `dispatchRouted`) BEFORE their journal writes: the
-// peer table and the slot table can be created and written. Only a slot lock
-// busy past PEER_LOCK_WAIT_MS can still fail later, at the spawn site.
+// peer table and the slot table can be created and written. A slot lock busy
+// past PEER_LOCK_WAIT_MS, or a slot table that cannot be read by then, can
+// still fail later, at the spawn site.
 export function assertPeerTableWritable({ home } = {}) {
   const at = home ? { home } : {};
   let dir;

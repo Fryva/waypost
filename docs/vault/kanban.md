@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-25T01:48:29.657Z
+generated_at: 2026-12-25T06:09:13.089Z
 
 ---
 
@@ -38,7 +38,6 @@ generated_at: 2026-12-25T01:48:29.657Z
 - [ ] [[epics/WP-15/stories/story-waypost-commit-refuses-paths-given-without-the-double-dash-separator-so-a-shell-that-drops-it-cannot-commit-the-whole-shared-index|WP-15: waypost commit refuses paths given without the double-dash separator, so a shell that drops it cannot commit the whole shared index]] #p2
 - [ ] [[epics/WP-15/stories/story-waypost-ask-and-inbox-a-message-to-a-session-by-id-a-notice-at-every-working-command-and-refusals-that-print-the-line|WP-15: waypost ask and inbox: a message to a session by id, a notice at every working command, and refusals that print the line]] #p2
 - [ ] [[epics/WP-18/stories/story-capacity-verified-on-linux-and-windows-virtual-machines|WP-18: Capacity verified on Linux and Windows virtual machines]] #p1
-- [ ] [[epics/WP-18/stories/story-waypost-capacity-team-brief-and-status-say-so-when-the-slot-table-cannot-be-read-instead-of-reading-it-as-free|WP-18: waypost capacity, team, brief and status say so when the slot table cannot be read instead of reading it as free]] #p2
 - [ ] [[epics/WP-19/stories/story-agentsmd-is-not-evidence-that-codex-is-used-here|WP-19: setup asked the filesystem alone about which harnesses a project uses]] #p1
 - [ ] [[epics/WP-19/stories/story-codex-keeps-one-session-and-direct-installers-see-the-running-harness|WP-19: Codex keeps one session and direct installers see the running harness]] #p2
 - [ ] [[epics/WP-20/stories/story-participant-identity-and-owner-approved-model-policy|WP-20: Participant identity and automatic model strength discovery]] #p1
@@ -102,6 +101,7 @@ generated_at: 2026-12-25T01:48:29.657Z
 - [x] [[epics/WP-18/stories/story-disk-admission-measures-the-projects-own-disk-and-reads-network-drives-so-no-launch-directory-bypasses-a-refusal|WP-18: Disk admission measures the disk of a known project root, network drives included, from any launch directory]] #p2 #done
 - [x] [[epics/WP-18/stories/story-a-heavy-job-that-stalls-is-detected-killed-with-diagnostics-and-reported-to-the-agent|WP-18: A heavy job that stalls is detected, killed with diagnostics and reported to the agent]] #p2 #done
 - [x] [[epics/WP-18/stories/story-a-heavy-job-launched-outside-any-project-is-measured-against-the-disk-of-the-project-this-session-last-worked-in|WP-18: A heavy job launched outside any project is measured against the disk of the project this session last worked in]] #p2 #done
+- [x] [[epics/WP-18/stories/story-waypost-capacity-team-brief-and-status-say-so-when-the-slot-table-cannot-be-read-instead-of-reading-it-as-free|WP-18: waypost capacity, team, brief and status say so when the slot table cannot be read instead of reading it as free]] #p2 #done
 - [x] [[epics/WP-19/stories/story-ps-in-the-c-locale-so-the-process-table-exists-on-any-host|WP-19: ps in the C locale, so the process table exists on any host]] #p1 #done
 - [x] [[epics/WP-19/stories/story-an-empty-team-authority-on-a-network-share-does-not-block-commits-from-another-machine|WP-19: An empty team authority on a network share does not block commits from another machine]] #p2 #done
 - [x] [[epics/WP-19/stories/story-same-named-machines-keep-each-others-live-records|WP-19: Same-named machines keep each other's live records]] #p2 #done

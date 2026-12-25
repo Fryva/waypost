@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-25T01:51:10.887Z
+generated_at: 2026-12-25T02:46:49.378Z
 
 ---
 
@@ -68,7 +68,7 @@ Regenerate via `waypost codemap`; edit refs via `waypost codemap set`.
 | WP-18 | Disk admission measures the disk of a known project root, network drives included, from any launch directory | `scripts/capacity-disk.mjs`, `scripts/capacity.mjs`, `scripts/test.mjs`, `bin/cli/capacity.mjs`, `bin/cli/help.mjs`, `prompts/heavy.md`, `docs/cli-reference.md`, `docs/how-it-works.md`, `tests/capacity.test.mjs`, `tests/capacity-admission.test.mjs` |
 | WP-18 | Disk admission reads every filesystem a job writes to, not only the working directory's | `scripts/capacity.mjs`, `scripts/capacity-admission.mjs`, `scripts/presence-storage.mjs`, `bin/cli/slots.mjs`, `bin/cli/run.mjs`, `bin/cli/capacity.mjs`, `bin/cli/help.mjs`, `docs/cli-reference.md`, `prompts/heavy.md`, `tests/capacity-admission.test.mjs`, `tests/capacity.test.mjs`, `tests/limit.test.mjs`, `tests/capacity-memory.test.mjs`, `tests/capacity-probes-boot.test.mjs`, `tests/presence-storage.test.mjs` |
 | WP-18 | The heavy-work rule in every project, and Waypost's own heavy work | `templates/agents-block.md.tmpl`, `scripts/agents.mjs`, `AGENTS.md`, `prompts/heavy.md`, `package.json`, `scripts/test.mjs`, `bin/waypost`, `tests/harness.test.mjs`, `tests/capacity.test.mjs`, `tests/sizes.test.mjs`, `tests/slots.test.mjs`, `tests/test-runner.test.mjs`, `README.md`, `CHANGELOG.md` |
-| WP-18 | waypost capacity, team, brief and status say so when the slot table cannot be read instead of reading it as free | `bin/cli/capacity.mjs`, `scripts/heavy-jobs.mjs`, `scripts/brief.mjs`, `bin/cli/status.mjs`, `scripts/team-transport.mjs`, `tests/slots.test.mjs`, `tests/heavy-job-visibility.test.mjs`, `docs/cli-reference.md` |
+| WP-18 | waypost capacity, team, brief and status say so when the slot table cannot be read instead of reading it as free | `bin/cli/capacity.mjs`, `scripts/heavy-jobs.mjs`, `scripts/brief.mjs`, `bin/cli/status.mjs`, `tests/slots.test.mjs`, `tests/heavy-job-visibility.test.mjs`, `docs/cli-reference.md` |
 | WP-18 | waypost capacity: the machine's real free resources, measured by each OS | `scripts/capacity.mjs`, `scripts/lib.mjs`, `bin/waypost`, `tests/capacity.test.mjs`, `CHANGELOG.md` |
 | WP-18 | waypost run --heavy: a machine-wide slot for heavy work | `bin/waypost`, `scripts/capacity.mjs`, `scripts/lib.mjs`, `scripts/presence.mjs`, `tests/capacity.test.mjs`, `tests/slots.test.mjs`, `CHANGELOG.md` |
 | WP-19 | After install Waypost offers itself to every existing project, whichever harness knows it | `scripts/projects.mjs`, `bin/cli/setup-projects.mjs`, `tests/projects.test.mjs`, `scripts/no-vault.mjs`, `scripts/agents.mjs`, `bin/cli/setup.mjs`, `bin/cli/status.mjs`, `bin/cli/brief.mjs`, `harnesses/claude.json`, `harnesses/codex.json`, `harnesses/opencode.json`, `tests/env.mjs`, `tests/harness.test.mjs` |

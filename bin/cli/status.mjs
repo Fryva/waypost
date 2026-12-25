@@ -124,18 +124,20 @@ async function cleanupStatusLine() {
 }
 
 // Live heavy jobs on this machine — machine-level like the cleanup line, and
-// nothing at all when there is none, so a slot table that could not be read
-// is said. Never throws.
+// nothing at all when there is none, so a failure to read them is said. Never
+// throws. The stall line fails on its own: out of descriptors its import does,
+// and it must not take the first line with it.
 async function heavyStatusLines() {
+  let live, stall = null;
   try {
     const heavy = await import(SCRIPT_URL("heavy-jobs"));
-    let live;
-    try { live = heavy.liveHeavyJobs().map((h) => `heavy   ${heavy.heavyJobLine(h)} — no agents beside it\n`).join(""); }
-    catch (e) { live = `heavy   ${e.message}\n`; }
+    live = heavy.liveHeavyJobs().map((h) => `heavy   ${heavy.heavyJobLine(h)} — no agents beside it\n`).join("");
+  } catch (e) { live = `heavy   ${e.message}\n`; }
+  try {
     const presence = await import(SCRIPT_URL("presence"));
-    const stall = (await import(SCRIPT_URL("stall-record"))).latestStallLine(presence.hostSlug());
-    return live + (stall ? `stalled ${stall}\n` : "");
-  } catch { return ""; }
+    stall = (await import(SCRIPT_URL("stall-record"))).latestStallLine(presence.hostSlug());
+  } catch { /* no stall line */ }
+  return live + (stall ? `stalled ${stall}\n` : "");
 }
 
 async function handleStatus() {

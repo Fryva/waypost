@@ -3,17 +3,17 @@ type: story
 id: "story-waypost-capacity-team-brief-and-status-say-so-when-the-slot-table-cannot-be-read-instead-of-reading-it-as-free"
 epic: "WP-18"
 title: "waypost capacity, team, brief and status say so when the slot table cannot be read instead of reading it as free"
-status: in-progress
+status: done
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-12-25
 updated: 2026-12-25
 external_refs: {}
 tags: []
-code_refs: ["bin/cli/capacity.mjs", "scripts/heavy-jobs.mjs", "scripts/brief.mjs", "bin/cli/status.mjs", "scripts/team-transport.mjs", "tests/slots.test.mjs", "tests/heavy-job-visibility.test.mjs", "docs/cli-reference.md"]
+code_refs: ["bin/cli/capacity.mjs", "scripts/heavy-jobs.mjs", "scripts/brief.mjs", "bin/cli/status.mjs", "tests/slots.test.mjs", "tests/heavy-job-visibility.test.mjs", "docs/cli-reference.md"]
 specs: []
 started_at: "2026-12-25T01:48:27.819Z"
-closed_at: null
+closed_at: "2026-12-25T06:09:12.008Z"
 plan_updated_at: "2026-12-25T01:48:27.819Z"
 ---
 
@@ -22,7 +22,7 @@ plan_updated_at: "2026-12-25T01:48:27.819Z"
 | Field | Value |
 |---|---|
 | **Epic** | [WP-18](../epic.md) |
-| **Status** | in-progress |
+| **Status** | done |
 | **Priority** | p2 |
 | **Assignee** | Ivan Morozov |
 
@@ -45,10 +45,10 @@ Found by a reviewer of the macOS boot identity work (WP-18).
 
 ## Decomposition
 
-- [ ] `capacity`: 0 and the reason, in text and `--json`, when the holders or
+- [x] `capacity`: 0 and the reason, in text and `--json`, when the holders or
       the peers cannot be read
-- [ ] `liveHeavyJobs` throws instead of answering "none"; its readers decide
-- [ ] tests with an injected `ENFILE`; CLI reference; CHANGELOG
+- [x] `liveHeavyJobs` throws instead of answering "none"; its readers decide
+- [x] tests with an injected `ENFILE`; CLI reference; CHANGELOG
 
 ## Implementation Plan
 
@@ -67,18 +67,42 @@ Found by a reviewer of the macOS boot identity work (WP-18).
 
 ## Acceptance Criteria
 
-- [ ] with `ENFILE` on the slot directory, on a holder's record or on the peer
+- [x] with `ENFILE` on the slot directory, on a holder's record or on the peer
       directory, `waypost capacity` prints `can start 0` with the reason and
-      `--json` carries `can_start: 0` and the same `reason`
-- [ ] a home with no slot directory at all still reads as free
-- [ ] in that state no `team` peer starts, and `brief` and `status` say the
-      table could not be read
-- [ ] focused tests and the full `npm test` pass
+      `--json` carries `can_start: 0` and the same `reason` — evidence:
+      tests/slots.test.mjs "capacity: ENFILE reading …" (three cases, all
+      fail on a67126d)
+- [x] a home with no slot directory at all still reads as free — evidence:
+      tests/slots.test.mjs "capacity: a home with no slot directory at all
+      reads as free" (a regression guard: it passed before too)
+- [x] in that state no `team` peer starts, and `brief` and `status` say the
+      table could not be read — evidence: tests/heavy-job-visibility.test.mjs
+      "team: without a readable slot table …", "status and brief say …",
+      "status: out of descriptors for good …" (a process held at 256
+      descriptors, fails on 672b095)
+- [x] focused tests and the full `npm test` pass — evidence: `npm test` on
+      the final code: 2940 tests, 2930 pass, 0 fail, 10 skipped
 
 ## Final Summary
 
-<!-- Written at the done gate (waypost story close): what changed, why,
-     tests executed, risks and follow-ups. -->
+`waypost capacity` says `can start 0` with the reason when the slot table or
+the peer table could not be read, in text and `--json`; what was not read is
+`null` there, not 0 or an empty list. `liveHeavyJobs` throws
+`heavy-jobs-unread`: `team` peers do not start, `brief` and `status` say it.
+
+A fresh-context waypost-reviewer pass on 672b095 found one gap: out of
+descriptors for good, `status` lost its line, because the next import failed
+under the same `catch`. Fixed with a test that really runs out of them; its
+wording findings are applied too.
+
+Tests: three focused files, then `npm test` (above). An earlier full run had
+three `size --global` timeouts under load; that command takes the same 13 s
+on a67126d, against a 15 s limit in the tests.
+
+Left as is: `readHolders` still skips `EACCES`, so over a slot directory
+without read permission `capacity` says "can start" while `run --heavy` exits
+1. A system-wide `ENFILE` and Windows were not tried live. The managed
+operation a refused peer start left open was fixed apart (487d6a9, WP-20).
 
 ## Technical Notes
 

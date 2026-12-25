@@ -234,6 +234,31 @@ test("status and brief say the slot table could not be read; silence there means
   } finally { for (const d of [home, vault]) rmSync(d, { recursive: true, force: true }); }
 });
 
+// For real, not one failed read: from the first look at the slot directory the
+// process has no descriptor left, so nothing after it can be opened or imported.
+test("status: out of descriptors for good, the line about the slot table is still printed", { skip: process.platform === "win32" }, () => {
+  const home = tmpHome();
+  try {
+    const file = join(home, "exhaust.mjs");
+    writeFileSync(file, `
+      import fs from "node:fs";
+      import { syncBuiltinESMExports } from "node:module";
+      const { readdirSync } = fs;
+      fs.readdirSync = (path, ...rest) => {
+        // Bounded, should the limit below not hold.
+        if (/slots\\.[^/]+$/.test(String(path))) try { for (let i = 0; i < 1024; i++) fs.openSync("/dev/null", "r"); } catch {}
+        return readdirSync(path, ...rest);
+      };
+      syncBuiltinESMExports();
+    `, "utf8");
+    mkdirSync(slotsDir(home), { recursive: true });
+    const r = spawnSync("sh", ["-c", 'ulimit -n 256 && exec "$@"', "sh", process.execPath, `--import=${pathToFileURL(file).href}`, WAYPOST, "status"],
+      { encoding: "utf8", env: env(home), cwd: home, timeout: 15000 });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^heavy   .*out of file descriptors \(EMFILE\) — the slot table could not be read right now/m);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
 // ─── the other order: a heavy job started while team peers run ───────────
 // (story "A heavy job started while waypost team peers run sees them and does
 // not start beside them"). Peer records live beside the slot table.
