@@ -7,7 +7,7 @@ status: in-progress
 priority: p1
 assignee: "Ivan Morozov"
 created: 2026-09-15
-updated: 2026-12-24
+updated: 2026-12-25
 external_refs: {}
 tags: []
 code_refs: ["scripts/capacity.mjs", "bin/waypost", "scripts/lib.mjs", "scripts/presence.mjs", "scripts/capacity-boot.mjs", "scripts/capacity-probes.mjs", "scripts/machine-lock.mjs", "scripts/heavy-jobs.mjs", "bin/cli/slots.mjs", "tests/capacity-probes-boot.test.mjs", "tests/heavy-job-visibility.test.mjs", "tests/run-budget.test.mjs", "docs/vault/ops/measure-the-boot-identity-on-macos-kernboottime-uptime-and-a-sleep.md", "tests/capacity.test.mjs", "tests/presence.test.mjs", "tests/slots.test.mjs", "CHANGELOG.md", "tests/capacity-admission.test.mjs", "tests/capacity-memory.test.mjs"]
@@ -64,7 +64,7 @@ share this checkout, and the macOS host.
       - Capacity and the slot needed no fix here. What this pass found
         instead was a family of path checks that no path on Windows can
         satisfy — see "What the Windows pass actually broke on".
-- [ ] Sleep and wake on each machine, the macOS host included: a live holder
+- [x] Sleep and wake on each machine, the macOS host included: a live holder
       stays a holder.
       - Linux, 2026-09-16: **failed, fixed, and confirmed by a second real
         suspend on the same machine.** Details and both measurements under
@@ -78,8 +78,8 @@ share this checkout, and the macOS host.
         authority did not move at all, so the holder stayed a holder and the
         second job was refused. Both under Technical Notes.
       - macOS host, 2026-12-24: the boot identity was wrong here too, for
-        another reason (a clock correction, not the sleep itself). Fixed; one
-        real sleep under a live holder is still to be read.
+        another reason (the clock being set, not the sleep itself). Fixed. A
+        real sleep of 725 s on 2026-12-25 left the holder a holder, read twice.
       - What had to be watched on macOS and Windows was not what was watched
         on Linux: the evidence differs per
         platform (`boot_id` + ticks on Linux, `kern.boottime` + `lstart` on
@@ -106,8 +106,8 @@ whatever breaks is fixed with a hermetic test before the next OS is started.
    exists.** It cannot be driven from inside a session: the owner suspends the
    machine while a holder is live. Two suspends from the host, 368 s and
    429 s: the first found the defect, the second confirmed the fix. Windows
-   followed on 2026-09-17. The macOS host sleeps by itself several times a day:
-   a holder is left running and read after the next sleep.
+   followed on 2026-09-17, the macOS host on 2026-12-25: a holder was left
+   running and read after the machine's next sleep of five minutes or more.
 4. Each fix lands with a hermetic test. Three so far: `--id` precedence, the
    sleeping machine, and a job's share inside a container — all under
    Technical Notes.
@@ -189,7 +189,7 @@ whatever breaks is fixed with a hermetic test before the next OS is started.
         record of another boot session is stale with its process alive
         (`tests/slots.test.mjs`, "run --heavy: a clock correction under a live
         holder does not free its slot", second half).
-- [ ] After sleep and wake, a live holder stays a holder.
+- [x] After sleep and wake, a live holder stays a holder.
       - [x] Linux — **passes after the fix**, evidence: the VM was suspended
         from the host a second time, 429 s with a live holder (pid 110031,
         `waypost run --heavy -- sleep 5400`), and checked only once the clock
@@ -210,9 +210,13 @@ whatever breaks is fixed with a hermetic test before the next OS is started.
         the holder listed, the second `run --heavy` refused with exit 75, and
         the record still on disk. Evidence: both tables under Technical
         Notes.
-      - [ ] macOS host — the process start time holds, the boot identity did
-        not: found and fixed 2026-12-24, see "macOS: the boot time moves within
-        one boot". A live holder across one real sleep is still to be read.
+      - [x] macOS host — evidence: 725 s of real sleep on 2026-12-25 under a
+        live holder (pid 96364), read 8 s and 1208 s after the wake: `capacity`
+        "can start 0 — slots: 1 of 1 heavy job slot(s) already held" both times,
+        a second `run --heavy` refused, the record on disk, the holder alive.
+        The code before the fix read the same: this sleep did not move the boot
+        time. See "macOS: a real sleep under a live holder"; what did break the
+        identity here is under "macOS: the boot time moves within one boot".
 - [ ] Fixes land with hermetic tests, and `waypost doctor` reports 0 issues.
       - [x] The container's memory share (Technical Notes, "Open") — evidence:
         `tests/capacity.test.mjs`, the four `readMemory` total cases and
@@ -443,6 +447,33 @@ ended with exit 1. The code before this story's fix did the same. Now an uptime
 that cannot be read proves nothing: "can start 0 — slots: 1 of 1", and
 `run --heavy` is refused with exit 75. Checked under `sandbox-exec` with both
 names denied, not in Codex itself.
+
+### macOS: a real sleep under a live holder, 2026-12-25
+
+The lid was closed at 07:37:54 on battery; the sleep that counted ran from
+07:38:05 to 07:50:12 (727 s in `pmset -g log`, 725 s by `kern.sleeptime` and
+`kern.waketime`). The holder had been claimed at 21:26 the evening before, in a
+home of its own with `WAYPOST_CAPACITY_PROBE` at one slot. "Fixed" is the first
+version of the fix: `7a74a7b` compares two session ids with the same code and
+differs only where an id is missing or another. "Old" is `2ca91c7`, reading the
+same record.
+
+| | before, 21:26:28 | 8 s after the wake | 1208 s after it |
+|---|---|---|---|
+| `kern.boottime` | 1794337586.813614 | the same | the same |
+| `kern.bootsessionuuid` | DD25FF84-… | the same | the same |
+| `os.uptime()`, since the first reading | 0 (3 795 602) | +37 432 | +38 632 |
+| wall clock, since the first reading | 0 | +37 432 | +38 632 |
+| `ps -o lstart= -p 1` | Nov 10 23:06:30 | the same | the same |
+| `waypost capacity`, fixed and old | can start 0 | can start 0 | can start 0 |
+
+At the second reading `run --heavy` from another session was refused, the record
+was on disk, and the holder was alive with its start time unchanged.
+
+So on macOS the uptime counts the sleep and did not go back, which is what the
+second amendment needs, and the boot time does not follow a sleep, against the
+runbook's first prediction. This run shows that a sleep is harmless here, not
+that the fix works: that is shown by the one-second move above.
 
 ### macOS: the restart check, staged 2026-12-24
 
@@ -1163,4 +1194,4 @@ through real probes. That is one restart away, and it is what would let the
 
 ---
 
-*Last updated: 2026-12-24*
+*Last updated: 2026-12-25*
