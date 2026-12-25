@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-25T09:01:29.563Z
+generated_at: 2026-12-25T09:38:41.017Z
 
 ---
 
@@ -107,6 +107,7 @@ generated_at: 2026-12-25T09:01:29.563Z
 - [x] [[epics/WP-19/stories/story-the-presence-and-capture-suites-pass-on-windows|WP-19: The presence and capture suites pass on Windows]] #p2 #done
 - [x] [[epics/WP-19/stories/story-after-install-waypost-offers-itself-to-every-existing-project-whichever-harness-knows-it|WP-19: After install Waypost offers itself to every existing project, whichever harness knows it]] #p2 #done
 - [x] [[epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives|WP-20: A native team peer gets a session id of its own instead of the lead id its environment derives]] #p2 #done
+- [x] [[epics/WP-20/stories/story-a-failed-team-start-with-no-process-left-closes-its-managed-operation-and-shows-its-own-code|WP-20: A failed team start with no process left closes its managed operation and shows its own code]] #p2 #done
 - [x] [[epics/WP-20/stories/story-a-spawn-that-finds-no-file-descriptors-left-fails-with-its-named-error-instead-of-ending-waypost|WP-20: A spawn that finds no file descriptors left fails with its named error instead of ending waypost]] #p2 #done
 - [x] [[epics/WP-20/stories/story-a-team-start-refused-beside-a-heavy-job-closes-its-managed-operation-and-shows-the-refusal|WP-20: A team start refused beside a heavy job closes its managed operation and shows the refusal]] #p2 #done
 - [x] [[epics/WP-20/stories/story-stopping-a-peer-whose-spawn-failed-never-signals-the-process-group-of-waypost|WP-20: Stopping a peer whose spawn failed never signals the process group of waypost]] #p2 #done

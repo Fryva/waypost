@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-25T09:01:29.688Z
+generated_at: 2026-12-25T09:38:41.131Z
 
 ---
 
@@ -76,6 +76,7 @@ Regenerate via `waypost codemap`; edit refs via `waypost codemap set`.
 | WP-19 | ps in the C locale, so the process table exists on any host | `scripts/presence.mjs`, `scripts/agents.mjs`, `scripts/doctor.mjs`, `tests/presence.test.mjs`, `tests/harness.test.mjs`, `tests/limit.test.mjs` |
 | WP-19 | Same-named machines keep each other's live records | `scripts/presence-host.mjs`, `scripts/presence-process.mjs`, `scripts/presence-lease-groups.mjs`, `bin/cli/deleter.mjs`, `bin/cli/slots.mjs`, `tests/host-identity.test.mjs`, `tests/presence.test.mjs`, `tests/host-home.mjs`, `scripts/presence.mjs`, `scripts/presence-liveness.mjs`, `scripts/presence-checkout.mjs`, `scripts/brief.mjs`, `scripts/sessions.mjs` |
 | WP-19 | The presence and capture suites pass on Windows | `tests/presence-storage.test.mjs`, `tests/presence.test.mjs`, `tests/handoff-capture.test.mjs` |
+| WP-20 | A failed team start with no process left closes its managed operation and shows its own code | `scripts/team-transport.mjs`, `tests/team-host.test.mjs`, `docs/team-coordination.md` |
 | WP-20 | A native team peer gets a session id of its own instead of the lead id its environment derives | `scripts/team-transport.mjs`, `tests/team-transport.test.mjs` |
 | WP-20 | A spawn that finds no file descriptors left fails with its named error instead of ending waypost | `scripts/team-transport.mjs`, `scripts/team-quota-native.mjs`, `scripts/team-mcp.mjs`, `docs/team-coordination.md`, `scripts/handoff-benchmark.mjs`, `bin/cli/handoff-process.mjs`, `bin/cli/handoff-capture.mjs`, `tests/spawn-no-descriptors.test.mjs` |
 | WP-20 | A team start refused beside a heavy job closes its managed operation and shows the refusal | `scripts/team-transport.mjs`, `scripts/team-host.mjs`, `tests/team-host.test.mjs`, `tests/native-protocol-delivery-host.test.mjs`, `tests/native-model-inventory-transport.test.mjs`, `docs/team-coordination.md` |
