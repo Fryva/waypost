@@ -198,14 +198,15 @@ export function ownedChildLifecycle(child) {
 const peerIdentity = harness => ({ WAYPOST_HARNESS: harness, WAYPOST_SESSION_ID: `${harness}-peer-${randomBytes(4).toString('hex')}`, WAYPOST_PROC: undefined });
 
 // With no file descriptors left (EMFILE, ENFILE) Node returns the child before it
-// has a pid or stdio, and emits 'error' later. No process was started, so there is
-// nothing to stop and the failure carries that proof, like a start refused before
-// its spawn. A child with a pid never comes here.
+// has a pid or stdio, and emits 'error' later. True only for such a child: no
+// process was started, so there is nothing to stop. Its 'error' is taken here,
+// since the caller drops the child.
 export function spawnedNothing(child) {
   if (child.pid || child.stdout) return false;
   child.on('error', () => {});
   return true;
 }
+// The refusal carries that proof, like a start refused before its spawn.
 function refuseWithoutProcess(child, code, reg, closure) {
   if (!spawnedNothing(child)) return;
   reg?.release();

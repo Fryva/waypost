@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-25T07:46:01.656Z
+generated_at: 2026-12-25T09:01:29.881Z
 
 ---
 
@@ -136,7 +136,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-19/stories/story-the-presence-and-capture-suites-pass-on-windows.md | The presence and capture suites pass on Windows | story | done |
 | epics/WP-20/epic.md | One task coordinated across harnesses and AI models | epic | planned |
 | epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives.md | A native team peer gets a session id of its own instead of the lead id its environment derives | story | done |
-| epics/WP-20/stories/story-a-spawn-that-finds-no-file-descriptors-left-fails-with-its-named-error-instead-of-ending-waypost.md | A spawn that finds no file descriptors left fails with its named error instead of ending waypost | story | in-progress |
+| epics/WP-20/stories/story-a-spawn-that-finds-no-file-descriptors-left-fails-with-its-named-error-instead-of-ending-waypost.md | A spawn that finds no file descriptors left fails with its named error instead of ending waypost | story | done |
 | epics/WP-20/stories/story-a-team-start-refused-beside-a-heavy-job-closes-its-managed-operation-and-shows-the-refusal.md | A team start refused beside a heavy job closes its managed operation and shows the refusal | story | done |
 | epics/WP-20/stories/story-addressed-messages-and-verified-harness-delivery.md | Addressed messages and verified harness delivery | story | planned |
 | epics/WP-20/stories/story-assignments-supervision-and-stronger-model-handover.md | Assignments supervision and stronger-model handover | story | planned |

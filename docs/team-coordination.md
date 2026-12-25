@@ -395,6 +395,9 @@ register) closes its operation too: the refusal carries the proof that nothing
 was started, or, when Codex restarts, that its previous process stopped. The
 caller sees the refusal's own code.
 
+A spawn that finds no file descriptors left (`EMFILE`, `ENFILE`) creates no
+process and closes its operation with the same proof.
+
 POSIX closure verifies held roots and their original process groups. Escaped
 descendants are outside that proof; the default contract is limited to the standard
 read-only adapters with isolated tools. Windows process-tree closure remains
