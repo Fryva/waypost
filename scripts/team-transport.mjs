@@ -24,21 +24,25 @@ const LIMIT = 2 * 1024 * 1024;
 export function assertNoHeavyJob(dependencies = {}, env = process.env, descriptor = null, { peer = false } = {}) {
   const seam = dependencies.spawnProcess || (dependencies.fetchImpl && descriptor?.harness === 'opencode' && descriptor.spawn_server !== true);
   if (!dependencies.heavyJobs && seam) return;
-  const refusal = heavyJobRefusal((dependencies.heavyJobs || liveHeavyJobs)(), env);
-  if (refusal) throw refusal;
-  // `peer`: a conversation peer will register. An unwritable peer table fails
-  // here, before any caller's journal write, not at the spawn site after it.
-  if (peer && !dependencies.heavyJobs && !dependencies.registerPeer) assertPeerTableWritable();
+  try {
+    const refusal = heavyJobRefusal((dependencies.heavyJobs || liveHeavyJobs)(), env);
+    if (refusal) throw refusal;
+    // `peer`: a conversation peer will register. An unwritable peer table fails
+    // here, before any caller's journal write, not at the spawn site after it.
+    if (peer && !dependencies.heavyJobs && !dependencies.registerPeer) assertPeerTableWritable();
+  } catch (e) { throw refusedStart(e); }
 }
 // The other order: a conversation peer about to be spawned for real is
 // recorded in the machine's peer table (heavy-jobs.mjs registerPeer), under the
 // slot lock, re-checking the heavy jobs there. An injected spawnProcess is a
 // test seam and records nothing; `dependencies.registerPeer` injects the
 // registration itself. Read-only pre-checks never register.
-function peerRegistration(dependencies, d, command) {
-  if (dependencies.registerPeer) return dependencies.registerPeer({ harness: d.harness, command, cwd: d.cwd });
-  if (dependencies.spawnProcess && dependencies.spawnProcess !== spawn) return null;
-  return registerPeer({ harness: d.harness, command, cwd: d.cwd });
+async function peerRegistration(dependencies, d, command) {
+  try {
+    if (dependencies.registerPeer) return await dependencies.registerPeer({ harness: d.harness, command, cwd: d.cwd });
+    if (dependencies.spawnProcess && dependencies.spawnProcess !== spawn) return null;
+    return await registerPeer({ harness: d.harness, command, cwd: d.cwd });
+  } catch (e) { throw refusedStart(e, d._restartedAfter); }
 }
 // The record follows the child: its job pid once spawned, gone once it closes
 // (or never starts) — never after an awaited stop, which on win32 throws.
@@ -54,6 +58,13 @@ const confirmedInventoryFailures = new WeakMap();
 // Only an original error can carry the closure actually awaited by this module.
 export function nativeInventoryFailureClosure(error) {
   return error && typeof error === 'object' ? confirmedInventoryFailures.get(error) || null : null;
+}
+// A start refused before its spawn (a live heavy job, a peer that could not
+// register) carries the same closure: nothing was started, or, when Codex
+// restarts, the stop of its previous process.
+function refusedStart(error, closure = { stopped: true, owned_processes: 0, process_group_closed: true }) {
+  confirmedInventoryFailures.set(error, Object.freeze({ ...closure }));
+  return error;
 }
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const fail = code => Object.assign(new Error(code), { code });
@@ -390,13 +401,13 @@ async function codexEndpoint(d, spawnProcess, evaluation = null, dependencies = 
       const names=Object.keys(config?.config?.mcp_servers||{}),plugins=Object.keys(config?.config?.plugins||{});
       if(names.length>128 || names.some(n=>!/^[A-Za-z0-9_-]{1,128}$/.test(n)))throw fail('native-mcp-config-budget');
       if(plugins.length>128 || plugins.some(n=>!bounded(n,256)||/[\x00-\x1f]/.test(n)))throw fail('native-plugin-config-budget');
-      if(names.length||plugins.length){await peer.stopAndWait();return codexEndpoint({...d,_mcpConfigInspected:true,_disabledMcpNames:names,_disabledPluginNames:plugins},spawnProcess,evaluation,dependencies);}
+      if(names.length||plugins.length){const _restartedAfter=await peer.stopAndWait();return codexEndpoint({...d,_restartedAfter,_mcpConfigInspected:true,_disabledMcpNames:names,_disabledPluginNames:plugins},spawnProcess,evaluation,dependencies);}
     }
     // The user's own skills are switched off by session flag, never by editing their files.
     if(surface && !d._skillsInspected) {
       const listed=await request('skills/list',{cwds:[d.cwd],forceReload:true}),skillNames=[...new Set((listed?.data||[]).flatMap(c=>(c.skills||[]).filter(k=>k.enabled!==false).map(k=>k.name)))];
       if(skillNames.length>256 || skillNames.some(n=>!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(n)))throw fail('native-skill-config-budget');
-      if(skillNames.length){await peer.stopAndWait();return codexEndpoint({...d,_skillsInspected:true,_disabledSkillNames:[...new Set([...(d._disabledSkillNames||[]),...skillNames])]},spawnProcess,evaluation,dependencies);}
+      if(skillNames.length){const _restartedAfter=await peer.stopAndWait();return codexEndpoint({...d,_restartedAfter,_skillsInspected:true,_disabledSkillNames:[...new Set([...(d._disabledSkillNames||[]),...skillNames])]},spawnProcess,evaluation,dependencies);}
     }
     thread = await request('thread/start',{ cwd:d.cwd, approvalPolicy:'never', sandbox:d.mode === 'read-only' ? 'read-only' : 'workspace-write', ephemeral:true,
       ...(d.model_id ? {model:d.model_id}:{}), ...(d.reasoning ? {config:{model_reasoning_effort:d.reasoning}}:{}),
@@ -499,7 +510,7 @@ async function codexEndpoint(d, spawnProcess, evaluation = null, dependencies = 
     const observed=await inspectIsolation(),plugins=(observed.servers||[]).filter(s=>s.status!=='disabled'&&s.plugin_id).map(s=>s.plugin_id);
     if(plugins.length){
       if(plugins.some(n=>!bounded(n,256)||/[\x00-\x1f]/.test(n)))throw fail('native-plugin-config-budget');
-      await peer.stopAndWait();return codexEndpoint({...d,_mcpConfigInspected:true,_runtimePluginsInspected:true,_disabledPluginNames:[...new Set([...(d._disabledPluginNames||[]),...plugins])]},spawnProcess,evaluation,dependencies);
+      const _restartedAfter=await peer.stopAndWait();return codexEndpoint({...d,_restartedAfter,_mcpConfigInspected:true,_runtimePluginsInspected:true,_disabledPluginNames:[...new Set([...(d._disabledPluginNames||[]),...plugins])]},spawnProcess,evaluation,dependencies);
     }
   }
   } catch(e){await peer.stopAndWait();throw e;}
@@ -972,7 +983,7 @@ export async function createNativeModelInventoryEndpoint(raw, dependencies = {})
     let proof = nativeInventoryFailureClosure(error);
     try { if (owner) proof = await stop(); else closed = true; }
     catch { throw fail('native-inventory-stop-unconfirmed'); }
-    const code = typeof error?.code === 'string' && /^native-[a-z-]+$/.test(error.code) ? error.code : 'native-inventory-failed';
+    const code = typeof error?.code === 'string' && /^(native|heavy)-[a-z-]+$/.test(error.code) ? error.code : 'native-inventory-failed';
     const failure = fail(code);
     if (proof?.stopped === true) confirmedInventoryFailures.set(failure,Object.freeze({...proof}));
     throw failure;

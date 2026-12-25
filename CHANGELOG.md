@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Stopping a `waypost team` peer that never started no longer signals waypost's own process group. With `claude` missing from PATH, or no file descriptors left, a stop in the same tick as the failed spawn sent SIGTERM to pid 0: waypost itself and every process that shared its group. Now nothing is signalled, and the peer is reported stopped once Node closes the failed child. Windows was not affected (WP-20).
 
+- A `waypost team` start refused beside a heavy job no longer leaves its managed operation open for good. Nothing had been started, but the caller saw `owned-runtime-stop-unconfirmed`, and every later stop of that epoch failed, an automatic handover included. The operation now closes and the caller sees the refusal itself (`heavy-job-live`), the model inventory's record included. An operation left open by an earlier version stays open (WP-20).
+
 - `waypost commit` keeps its trailers after a message whose last paragraph begins with an indented line, or one with blank lines on top: git took the `Waypost-*` lines for prose there, so `waypost log` found neither session nor story. A message of nothing but blanks is refused (WP-26).
 
 - `waypost commit --all` and `waypost commit -- <paths>` work with `GIT_LITERAL_PATHSPECS` set, where git refused both; the paths you name are still read literally. A commit that names files already removed with `git rm` or `git mv` asks git once, not four times for each, and a list of names over 1 MiB is no longer cut short before the lease check (WP-26).

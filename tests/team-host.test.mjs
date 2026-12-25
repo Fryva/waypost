@@ -1,10 +1,13 @@
+import './host-home.mjs';
 import {nativeUsage} from '../scripts/native-usage.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, realpathSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, realpathSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { reduceTeamEvent } from '../scripts/team-state.mjs';
 import { routingDigest } from '../scripts/model-routing.mjs';
 import { createProtocolRoleSuite,formatProtocolTrial } from '../scripts/team-role-suite.mjs';
@@ -12,6 +15,8 @@ import { createTeamHost, validateBoundedUsageReceipt } from '../scripts/team-hos
 import { createImplementSuite,formatImplementTrial } from '../scripts/team-implement-suite.mjs';
 import { validatePolicy } from '../scripts/team.mjs';
 import { setRunBudget, readRunBudget, runBudgetStatus } from '../scripts/run-budget.mjs';
+import { createNativeEndpoint as realEndpoint, createNativeModelInventoryEndpoint as realInventoryEndpoint } from '../scripts/team-transport.mjs';
+import { stopOwnedRuntime, serializeOwnedRuntimeStopProof } from '../scripts/team-owned-runtime.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 function fixture(t,options={}) {
  const root=realpathSync(mkdtempSync(join(tmpdir(),'wp-host-')));t.after(()=>rmSync(root,{recursive:true,force:true}));
@@ -820,4 +825,78 @@ for(const condition of [{versionVerified:false},{isolationVerified:false},{stopC
 test('Host preflight refuses an exhausted owner call ceiling before native launch',async t=>{
  const f=await handoffPreflightFixture(t);f.team.native_delivery_policy.max_calls=1;f.state.subscription_invocations={prior:{team:'team',unit_digest:f.unitDigest,purpose:'delivery',delivery_policy_revision:1,state:'settled',charged_tokens:'30'}};
  const result=await f.host.preflightHandoff({estimateTokens:'30'});assert.equal(result.ready,false);assert.ok(result.blockers.includes('delivery-owner-call-ceiling-exceeded'));assert.deepEqual(f.nativeCalls,[]);
+});
+
+// A start refused beside a heavy job, through the real peer factories: `heavyJobs` and `registerPeer` inject the
+// machine's reading, `spawnProcess` the child. The refusal must leave the owned operation closed, not open for good.
+const HEAVY=()=>[{id:'j1',command:'cargo build',host:'mac',started_at:'2026-12-25T00:00:00.000Z'}];
+const noSpawn=()=>assert.fail('a refused start must not spawn');
+const refusedPeer=()=>Object.assign(new Error('heavy-job-live: claimed while the registration waited'),{code:'heavy-job-live'});
+async function epochStop(f){
+ const directory=join(f.root,'host','team','runtime'),b=f.team.participants.participant.native_binding;
+ const closed=readdirSync(directory).filter(n=>n.endsWith('.closed.json')).map(n=>JSON.parse(readFileSync(join(directory,n),'utf8')));
+ const stop=await stopOwnedRuntime({directory,team:'team',participant:'participant',incarnation:'incarnation',epoch:0,descriptorDigest:b.descriptor_digest,timeoutMs:500});
+ assert.equal(stop.stopped,true);assert.equal(serializeOwnedRuntimeStopProof(stop).epoch_barrier,true);
+ return closed;
+}
+async function refusedSubscriptionFixture(t,transport,harness='codex',extra=()=>({})){
+ const f=fixture(t,{dependencies:{createNativeEndpoint:(d,o)=>realEndpoint(d,{...o,...transport}),ownedSubscriptionCalls:true}});
+ await f.host.bootstrap({participant:'participant',descriptor:{managed:true,harness,cwd:f.root,mode:'read-only',...extra(f.root)}});
+ const next=reduceTeamEvent(f.state,{type:'subscription-accounting-enable-v2',team:'team',actor:'owner:'+f.state.owner_hash,at:new Date().toISOString(),policy:{bootstrap:true,billing_policy:'inherited-native'},revision:1});Object.assign(f.team,next.state.teams.team);Object.assign(f.state,next.state);f.state.teams.team=f.team;
+ return f;
+}
+const bootstrapCall={nonce:'refused',estimateTokens:'40',maxTokens:'100'};
+const unread=()=>{throw Object.assign(new Error('heavy-jobs-unread: out of file descriptors'),{code:'heavy-jobs-unread'});};
+for(const [code,heavyJobs] of [['heavy-job-live',HEAVY],['heavy-jobs-unread',unread]])test('a model inventory refused beside a heavy job closes its operation and records the refusal: '+code,async t=>{
+ const f=fixture(t,{dependencies:{createNativeEndpoint:undefined,createNativeModelInventoryEndpoint:d=>realInventoryEndpoint(d,{heavyJobs,spawnProcess:noSpawn})}});
+ await f.host.bootstrap({participant:'participant',descriptor:{managed:true,harness:'codex',cwd:f.root,mode:'read-only'}});
+ const result=await f.host.observeModelInventory();
+ assert.equal(result.blocker,code);assert.equal(f.team.model_inventory.participant.attempt.blocker,code);
+ const closed=await epochStop(f);assert.equal(closed.length,1);assert.deepEqual(closed[0].closure_proofs,[{stopped:true,owned_processes:0,process_group_closed:true}]);
+});
+for(const [when,transport] of [
+ ['at the factory',{heavyJobs:HEAVY,spawnProcess:noSpawn}],
+ ['at the registration, after the lock',{heavyJobs:()=>[],registerPeer:async()=>{throw refusedPeer();},spawnProcess:noSpawn}],
+])for(const harness of ['codex','claude'])test(`a ${harness} subscription call refused ${when} closes its operation and shows the refusal`,async t=>{
+ const f=await refusedSubscriptionFixture(t,transport,harness);
+ await assert.rejects(f.host.subscriptionBootstrap(bootstrapCall),{code:'heavy-job-live'});
+ assert.equal(f.state.subscription_invocations?.['subscription-refused'],undefined,'nothing was reserved');
+ const closed=await epochStop(f);assert.equal(closed.length,1);assert.deepEqual(closed[0].closure_proofs,[{stopped:true,owned_processes:0,process_group_closed:true}]);
+});
+test('an OpenCode inventory refused by the second check of its server still records the refusal',async t=>{
+ let reads=0;const f=fixture(t,{dependencies:{createNativeEndpoint:undefined,createNativeModelInventoryEndpoint:d=>realInventoryEndpoint(d,{heavyJobs:()=>reads++?HEAVY():[],spawnProcess:noSpawn})}});
+ await f.host.bootstrap({participant:'participant',descriptor:{managed:true,harness:'opencode',spawn_server:true,cwd:f.root,mode:'read-only'}});
+ assert.equal((await f.host.observeModelInventory()).blocker,'heavy-job-live');assert.equal(reads,2);assert.equal((await epochStop(f)).length,1);
+});
+// The restarted Codex registers again: its first process did run, and the proof of that one's stop is what closes the operation.
+const surfaced=root=>{writeFileSync(join(root,'models_cache.json'),JSON.stringify({models:[{slug:'model'}]}));return {executable:process.execPath,model_id:'model',tool_surface:'codex-no-exec-r1',codex_home:root};};
+for(const [site,answers,descriptor] of [
+ ['its MCP servers',{'config/read':()=>({config:{mcp_servers:{fixture:{}}}})}],
+ ['the skills',{'config/read':()=>({config:{}}),'skills/list':()=>({data:[{skills:[{name:'one',enabled:true}]}]})},surfaced],
+ ['the plugins it reports',{'config/read':()=>({config:{}}),'thread/start':cwd=>({thread:{id:'t',sessionId:'t',ephemeral:true,forkedFromId:null,cwd,turns:[]},sandbox:{type:'readOnly',networkAccess:false},approvalPolicy:'never',model:'m',modelProvider:'openai'}),'mcpServerStatus/list':()=>({data:[{name:'x',pluginId:'plug@1',runtimeStatus:'ready',tools:{a:{}}}]})}],
+])test(`a Codex restart without ${site}, refused beside a heavy job, closes its operation on the stopped process`,async t=>{
+ let registered=0,spawned=0,f;
+ const spawnProcess=()=>{spawned++;const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();
+  child.stdin={write(s){const m=JSON.parse(s),result=m.method==='initialize'?{}:answers[m.method]?.(f.root);if(result)queueMicrotask(()=>child.stdout.write(JSON.stringify({id:m.id,result})+'\n'));}};
+  child.kill=()=>{queueMicrotask(()=>child.emit('close',0));return true;};return child;};
+ f=await refusedSubscriptionFixture(t,{heavyJobs:()=>[],spawnProcess,registerPeer:async()=>{if(++registered>1)throw refusedPeer();return {setJob(){},release(){}};}},'codex',descriptor);
+ await assert.rejects(f.host.subscriptionBootstrap(bootstrapCall),{code:'heavy-job-live'});assert.equal(spawned,1);
+ const closed=await epochStop(f);assert.equal(closed.length,1);assert.deepEqual(closed[0].closure_proofs,[{stopped:true,owned_processes:1,process_group_closed:true}]);
+});
+test('an OpenCode server that failed to start closes its operation on its own proved stop',async t=>{
+ const spawnProcess=()=>{const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>true;queueMicrotask(()=>child.emit('close',1));return child;};
+ const f=await refusedSubscriptionFixture(t,{heavyJobs:()=>[],registerPeer:async()=>({setJob(){},release(){}}),spawnProcess},'opencode',()=>({spawn_server:true}));
+ await assert.rejects(f.host.subscriptionBootstrap(bootstrapCall),{code:'native-server-start-failed'});
+ assert.deepEqual((await epochStop(f))[0].closure_proofs,[{stopped:true,owned_processes:1,process_group_closed:true}]);
+});
+test('a start that failed without a proved stop still leaves its operation open',async t=>{
+ const f=await refusedSubscriptionFixture(t,{heavyJobs:()=>[],registerPeer:async()=>({setJob(){},release(){}}),spawnProcess:()=>{throw Object.assign(new Error('heavy-job-live'),{code:'heavy-job-live'});}});
+ await assert.rejects(f.host.subscriptionBootstrap(bootstrapCall),{code:'owned-runtime-stop-unconfirmed'});
+ await assert.rejects(epochStop(f),{code:'owned-runtime-operation-stop-unconfirmed'});
+});
+test('a handoff preflight refused beside a heavy job names it and closes its operation',async t=>{
+ const f=await handoffPreflightFixture(t);f.dependencies.createNativeEndpoint=(d,o)=>realEndpoint(d,{...o,heavyJobs:HEAVY,spawnProcess:noSpawn});
+ const result=await f.host.preflightHandoff({estimateTokens:'30'});
+ assert.equal(result.ready,false);assert.deepEqual(result.blockers,['heavy-job-live']);assert.equal(result.native.closed,false);
+ const directory=join(f.root,'host','team','runtime');assert.equal(readdirSync(directory).filter(n=>n.endsWith('.closed.json')).length,1);
 });

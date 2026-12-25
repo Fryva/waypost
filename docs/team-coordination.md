@@ -390,6 +390,10 @@ within an operation defers redistribution until that operation drains.
 If fencing arrives before callback entry, the still-live launcher records an
 unstarted closure with no consumptions or native processes. An abandoned intent
 cannot receive that proof from recovery, age or a missing PID; it stays blocked.
+A start refused before its spawn (a live heavy job, a peer that could not
+register) closes its operation too: the refusal carries the proof that nothing
+was started, or, when Codex restarts, that its previous process stopped. The
+caller sees the refusal's own code.
 
 POSIX closure verifies held roots and their original process groups. Escaped
 descendants are outside that proof; the default contract is limited to the standard
