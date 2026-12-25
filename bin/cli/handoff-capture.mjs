@@ -117,9 +117,11 @@ export async function captureCommand(options, dependencies = {}) {
     const write = dependencies.write || writeSync;
     try {
       child = (dependencies.spawn || spawn)(options.argv[0], options.argv.slice(1), { cwd: root, shell: false, detached: group, stdio: ['ignore', 'pipe', 'pipe'] });
+      // Before stdio: with no file descriptors left (EMFILE, ENFILE) the child has none, and its 'error' comes later.
+      child.once('error', e => { command.spawn_error = String(e.code || e.message).slice(0, 512); recordError('capture-spawn-error'); terminate(); });
       for (const name of ['stdout', 'stderr']) {
-        child[name].on('error', e => { recordError(e); terminate(); });
-        child[name].on('data', chunk => {
+        child[name]?.on('error', e => { recordError(e); terminate(); });
+        child[name]?.on('data', chunk => {
           if (settled || reason) return;
           const allowed = Math.min(chunk.length, options.maxLogBytes - total);
           try {
@@ -133,7 +135,6 @@ export async function captureCommand(options, dependencies = {}) {
           if (allowed < chunk.length) { recordError('capture-log-limit'); terminate(); }
         });
       }
-      child.once('error', e => { command.spawn_error = String(e.code || e.message).slice(0, 512); recordError('capture-spawn-error'); terminate(); });
       child.once('exit', (code, signal) => {
         exited = true; command.exit_code = Number.isSafeInteger(code) && code >= 0 ? code : null;
         command.signal = signal;

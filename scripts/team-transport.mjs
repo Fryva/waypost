@@ -197,12 +197,28 @@ export function ownedChildLifecycle(child) {
 // and the like. A child does not get a variable whose value is undefined.
 const peerIdentity = harness => ({ WAYPOST_HARNESS: harness, WAYPOST_SESSION_ID: `${harness}-peer-${randomBytes(4).toString('hex')}`, WAYPOST_PROC: undefined });
 
+// With no file descriptors left (EMFILE, ENFILE) Node returns the child before it
+// has a pid or stdio, and emits 'error' later. No process was started, so there is
+// nothing to stop and the failure carries that proof, like a start refused before
+// its spawn. A child with a pid never comes here.
+export function spawnedNothing(child) {
+  if (child.pid || child.stdout) return false;
+  child.on('error', () => {});
+  return true;
+}
+function refuseWithoutProcess(child, code, reg, closure) {
+  if (!spawnedNothing(child)) return;
+  reg?.release();
+  throw refusedStart(fail(code), closure);
+}
+
 function processPeer(d, argv, spawnProcess, metadataGuard = null, reg = null) {
   // A tool surface runs with a sanitized environment: no inherited keys, URLs or home.
   const env = d.tool_surface ? { PATH: '/usr/bin:/bin', HOME: homedir(), ...(d.codex_home ? { CODEX_HOME: d.codex_home } : {}) } : { ...process.env, ...peerIdentity(d.harness) };
   let child;
   try { child = spawnProcess(d.executable || d.harness, argv, { cwd: d.cwd, env, shell: false, detached:process.platform !== 'win32', stdio: ['pipe','pipe','pipe'] }); }
   catch (e) { reg?.release(); throw e; }
+  refuseWithoutProcess(child, 'native-process-failed', reg, d._restartedAfter);
   bindPeerRecord(reg, child);
   const lifecycle=ownedChildLifecycle(child);
   const listeners = new Set(); let stopped = false, pending = Buffer.alloc(0), bytes = 0;
@@ -888,6 +904,7 @@ export async function startManagedOpenCodeServer(raw, dependencies = {}, { peer 
   let child;
   try { child = (dependencies.spawnProcess || spawn)(d.executable || 'opencode',['serve','--pure','--hostname','127.0.0.1','--port','0'],{cwd:d.cwd,shell:false,detached:process.platform !== 'win32',stdio:['ignore','pipe','pipe'],env:{...process.env,...peerIdentity('opencode'),OPENCODE_SERVER_PASSWORD:password,OPENCODE_SERVER_USERNAME:'waypost',OPENCODE_CONFIG_CONTENT:JSON.stringify(config)}}); }
   catch (e) { reg?.release(); throw e; }
+  refuseWithoutProcess(child, 'native-server-start-failed', reg);
   bindPeerRecord(reg, child);
   const lifecycle=ownedChildLifecycle(child),close=()=>lifecycle.close();
   try {
@@ -930,7 +947,7 @@ async function claudeInventoryEndpoint(d,spawnProcess){
  const argv=['-p','--verbose','--input-format','stream-json','--output-format','stream-json','--session-id',session,'--tools','','--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--safe-mode','--restricted','--no-session-persistence'];
  const stop=async options=>{stopping=true;closed=true;return peer?.stopAndWait(options);};
  const failure=async error=>{
-  let proof;try{proof=await stop();}catch{throw fail('native-inventory-stop-unconfirmed');}
+  let proof;try{proof=peer?await stop():nativeInventoryFailureClosure(error);}catch{throw fail('native-inventory-stop-unconfirmed');}
   const code=typeof error?.code==='string'&&/^native-[a-z-]+$/.test(error.code)?error.code:'native-inventory-failed',e=fail(code);
   if(proof?.stopped===true)confirmedInventoryFailures.set(e,Object.freeze({...proof}));throw e;
  };

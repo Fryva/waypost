@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-25T06:28:51.035Z
+generated_at: 2026-12-25T07:46:01.403Z
 
 ---
 
@@ -77,6 +77,7 @@ Regenerate via `waypost codemap`; edit refs via `waypost codemap set`.
 | WP-19 | Same-named machines keep each other's live records | `scripts/presence-host.mjs`, `scripts/presence-process.mjs`, `scripts/presence-lease-groups.mjs`, `bin/cli/deleter.mjs`, `bin/cli/slots.mjs`, `tests/host-identity.test.mjs`, `tests/presence.test.mjs`, `tests/host-home.mjs`, `scripts/presence.mjs`, `scripts/presence-liveness.mjs`, `scripts/presence-checkout.mjs`, `scripts/brief.mjs`, `scripts/sessions.mjs` |
 | WP-19 | The presence and capture suites pass on Windows | `tests/presence-storage.test.mjs`, `tests/presence.test.mjs`, `tests/handoff-capture.test.mjs` |
 | WP-20 | A native team peer gets a session id of its own instead of the lead id its environment derives | `scripts/team-transport.mjs`, `tests/team-transport.test.mjs` |
+| WP-20 | A spawn that finds no file descriptors left fails with its named error instead of ending waypost | `scripts/team-transport.mjs`, `scripts/team-quota-native.mjs`, `scripts/team-mcp.mjs`, `scripts/handoff-benchmark.mjs`, `bin/cli/handoff-process.mjs`, `bin/cli/handoff-capture.mjs`, `tests/spawn-no-descriptors.test.mjs` |
 | WP-20 | A team start refused beside a heavy job closes its managed operation and shows the refusal | `scripts/team-transport.mjs`, `scripts/team-host.mjs`, `tests/team-host.test.mjs`, `tests/native-protocol-delivery-host.test.mjs`, `tests/native-model-inventory-transport.test.mjs`, `docs/team-coordination.md` |
 | WP-20 | Addressed messages and verified harness delivery | `harnesses/claude.json`, `harnesses/opencode.json`, `harnesses/codex.json`, `scripts/agents.mjs`, `scripts/presence.mjs`, `scripts/team-mcp.mjs`, `scripts/team-cli.mjs`, `tests/team-mcp.test.mjs`, `docs/team-coordination.md`, `docs/harnesses.md`, `scripts/team-transport.mjs`, `scripts/team-host.mjs`, `tests/team-transport.test.mjs`, `tests/team-host.test.mjs`, `scripts/team-mcp-config.mjs`, `tests/team-mcp-config.test.mjs`, `bin/waypost`, `scripts/team-native-delivery.mjs`, `tests/native-protocol-delivery-host.test.mjs`, `scripts/team-subscription.mjs`, `scripts/team-native-action.mjs`, `tests/helpers/native-protocol-host.mjs`, `scripts/team-diagnostics.mjs`, `scripts/team-state.mjs`, `scripts/team-workflow.mjs` |
 | WP-20 | Assignments supervision and stronger-model handover | `scripts/presence.mjs`, `scripts/sessions.mjs`, `scripts/ready.mjs`, `bin/waypost`, `tests/presence.test.mjs`, `scripts/team-workflow.mjs`, `tests/team-workflow.test.mjs` |
