@@ -868,17 +868,25 @@ test('an OpenCode inventory refused by the second check of its server still reco
  await f.host.bootstrap({participant:'participant',descriptor:{managed:true,harness:'opencode',spawn_server:true,cwd:f.root,mode:'read-only'}});
  assert.equal((await f.host.observeModelInventory()).blocker,'heavy-job-live');assert.equal(reads,2);assert.equal((await epochStop(f)).length,1);
 });
+// A child without a pid: `kill` ends it, unless the test hands over one that ignores it.
+const fakeChild=(kill=child=>{queueMicrotask(()=>child.emit('close',0));return true;})=>{const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>kill(child);return child;};
+const REJECTED={error:{code:1,message:'refused by the fixture'}};
+function codexChild(answers,cwd,kill){
+ const child=fakeChild(kill);
+ child.stdin={write(s){const m=JSON.parse(s),result=m.method==='initialize'?{}:answers[m.method]?.(cwd());if(result!==undefined)queueMicrotask(()=>child.stdout.write(JSON.stringify({id:m.id,...(result===REJECTED?REJECTED:{result})})+'\n'));}};
+ return child;
+}
+const startedThread=cwd=>({thread:{id:'t',sessionId:'t',ephemeral:true,forkedFromId:null,cwd,turns:[]},sandbox:{type:'readOnly',networkAccess:false},approvalPolicy:'never',model:'m',modelProvider:'openai'});
 // The restarted Codex registers again: its first process did run, and the proof of that one's stop is what closes the operation.
 const surfaced=root=>{writeFileSync(join(root,'models_cache.json'),JSON.stringify({models:[{slug:'model'}]}));return {executable:process.execPath,model_id:'model',tool_surface:'codex-no-exec-r1',codex_home:root};};
-for(const [site,answers,descriptor] of [
+const restarts=[
  ['its MCP servers',{'config/read':()=>({config:{mcp_servers:{fixture:{}}}})}],
  ['the skills',{'config/read':()=>({config:{}}),'skills/list':()=>({data:[{skills:[{name:'one',enabled:true}]}]})},surfaced],
- ['the plugins it reports',{'config/read':()=>({config:{}}),'thread/start':cwd=>({thread:{id:'t',sessionId:'t',ephemeral:true,forkedFromId:null,cwd,turns:[]},sandbox:{type:'readOnly',networkAccess:false},approvalPolicy:'never',model:'m',modelProvider:'openai'}),'mcpServerStatus/list':()=>({data:[{name:'x',pluginId:'plug@1',runtimeStatus:'ready',tools:{a:{}}}]})}],
-])test(`a Codex restart without ${site}, refused beside a heavy job, closes its operation on the stopped process`,async t=>{
+ ['the plugins it reports',{'config/read':()=>({config:{}}),'thread/start':startedThread,'mcpServerStatus/list':()=>({data:[{name:'x',pluginId:'plug@1',runtimeStatus:'ready',tools:{a:{}}}]})}],
+];
+for(const [site,answers,descriptor] of restarts)test(`a Codex restart without ${site}, refused beside a heavy job, closes its operation on the stopped process`,async t=>{
  let registered=0,spawned=0,f;
- const spawnProcess=()=>{spawned++;const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();
-  child.stdin={write(s){const m=JSON.parse(s),result=m.method==='initialize'?{}:answers[m.method]?.(f.root);if(result)queueMicrotask(()=>child.stdout.write(JSON.stringify({id:m.id,result})+'\n'));}};
-  child.kill=()=>{queueMicrotask(()=>child.emit('close',0));return true;};return child;};
+ const spawnProcess=()=>{spawned++;return codexChild(answers,()=>f.root);};
  f=await refusedSubscriptionFixture(t,{heavyJobs:()=>[],spawnProcess,registerPeer:async()=>{if(++registered>1)throw refusedPeer();return {setJob(){},release(){}};}},'codex',descriptor);
  await assert.rejects(f.host.subscriptionBootstrap(bootstrapCall),{code:'heavy-job-live'});assert.equal(spawned,1);
  const closed=await epochStop(f);assert.equal(closed.length,1);assert.deepEqual(closed[0].closure_proofs,[{stopped:true,owned_processes:1,process_group_closed:true}]);
@@ -889,6 +897,41 @@ test('an OpenCode server that failed to start closes its operation on its own pr
  await assert.rejects(f.host.subscriptionBootstrap(bootstrapCall),{code:'native-server-start-failed'});
  assert.deepEqual((await epochStop(f))[0].closure_proofs,[{stopped:true,owned_processes:1,process_group_closed:true}]);
 });
+// A start that failed after its spawn, with its process proved stopped, closes its operation the same way.
+const peerRecord={heavyJobs:()=>[],registerPeer:async()=>({setJob(){},release(){}})};
+for(const [when,code,answers,processes] of [
+ ['at thread/start','native-rpc-rejected',{'config/read':()=>({config:{}}),'thread/start':()=>REJECTED},1],
+ ['at thread/start, after a restart','native-rpc-rejected',{'config/read':()=>({config:{mcp_servers:{fixture:{}}}}),'thread/start':()=>REJECTED},2],
+ ['on an empty answer to thread/start','invalid-native-thread',{'config/read':()=>({config:{}}),'thread/start':()=>null},1],
+ ['after its thread, at the plugins it reports','native-plugin-config-budget',{'config/read':()=>({config:{}}),'thread/start':startedThread,'mcpServerStatus/list':()=>({data:[{name:'x',pluginId:'p'.repeat(257),runtimeStatus:'ready',tools:{a:{}}}]})},1],
+])test(`a Codex start that failed ${when} closes its operation on the stopped process and shows its own code`,async t=>{
+ let spawned=0,f;f=await refusedSubscriptionFixture(t,{...peerRecord,spawnProcess:()=>{spawned++;return codexChild(answers,()=>f.root);}});
+ await assert.rejects(f.host.subscriptionBootstrap(bootstrapCall),{code});assert.equal(spawned,processes);
+ const closed=await epochStop(f);assert.equal(closed.length,1);assert.deepEqual(closed[0].closure_proofs,[{stopped:true,owned_processes:1,process_group_closed:true}]);
+});
+const unhealthy=async()=>({ok:true,body:(async function*(){yield Buffer.from('{"healthy":false}');})()});
+const listening=kill=>()=>{const child=fakeChild(kill);queueMicrotask(()=>child.stdout.write('listening http://127.0.0.1:45555\n'));return child;};
+test('an OpenCode server that came up and failed its health check closes its operation and shows its own code',async t=>{
+ const f=await refusedSubscriptionFixture(t,{...peerRecord,spawnProcess:listening(),fetchImpl:unhealthy},'opencode',()=>({spawn_server:true}));
+ await assert.rejects(f.host.subscriptionBootstrap(bootstrapCall),{code:'native-version-mismatch'});
+ const closed=await epochStop(f);assert.equal(closed.length,1);assert.deepEqual(closed[0].closure_proofs,[{stopped:true,owned_processes:1,process_group_closed:true}]);
+});
+test('a Codex tool surface whose model is not in the catalog closes its operation with nothing started',async t=>{
+ const f=await refusedSubscriptionFixture(t,{...peerRecord,spawnProcess:noSpawn},'codex',root=>({...surfaced(root),model_id:'absent'}));
+ await assert.rejects(f.host.subscriptionBootstrap(bootstrapCall),{code:'native-surface-catalog-unavailable'});
+ const closed=await epochStop(f);assert.equal(closed.length,1);assert.deepEqual(closed[0].closure_proofs,[{stopped:true,owned_processes:0,process_group_closed:true}]);
+});
+// Each stop is waited for three seconds, so they all wait together. A restarted Codex must not pass off the proved
+// stop of its first process as its own, at any of the three places it restarts.
+test('a failed start whose process ignores its stop still leaves its operation open, for Codex, restarted or not, and OpenCode',t=>Promise.all([
+ ...restarts.map(([site,answers,descriptor])=>{let spawned=0;return ['codex',cwd=>spawned++?codexChild({...answers,'thread/start':()=>REJECTED},cwd,()=>true):codexChild(answers,cwd),descriptor,'codex without '+site,()=>assert.equal(spawned,2)];}),
+ ['codex',()=>codexChild({'config/read':()=>({config:{}}),'thread/start':()=>REJECTED},()=>'',()=>true)],
+ ['opencode',listening(()=>true),()=>({spawn_server:true})],
+].map(async([harness,spawnProcess,extra,label=harness,check=()=>{}])=>{
+ let f;f=await refusedSubscriptionFixture(t,{...peerRecord,spawnProcess:()=>spawnProcess(()=>f.root),fetchImpl:unhealthy},harness,extra);
+ await assert.rejects(f.host.subscriptionBootstrap(bootstrapCall),{code:'owned-runtime-stop-unconfirmed'},label);check();
+ await assert.rejects(epochStop(f),{code:'owned-runtime-operation-stop-unconfirmed'},label);
+})));
 test('a start that failed without a proved stop still leaves its operation open',async t=>{
  const f=await refusedSubscriptionFixture(t,{heavyJobs:()=>[],registerPeer:async()=>({setJob(){},release(){}}),spawnProcess:()=>{throw Object.assign(new Error('heavy-job-live'),{code:'heavy-job-live'});}});
  await assert.rejects(f.host.subscriptionBootstrap(bootstrapCall),{code:'owned-runtime-stop-unconfirmed'});

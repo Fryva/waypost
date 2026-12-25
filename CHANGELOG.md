@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `waypost team` start that fails after its peer was spawned closes its managed operation once the peer is proved stopped: a Codex that rejects `thread/start`, an OpenCode server that fails its health check. So does a Codex tool surface whose model is not in `models_cache.json`, where nothing is spawned. The caller sees the failure's own code instead of `owned-runtime-stop-unconfirmed`, and a later stop of the epoch, an automatic handover included, is no longer blocked. A peer whose stop is not confirmed still leaves its operation open, on Windows every one that was spawned, and so does an operation left open by an earlier version (WP-20).
+
 - On macOS a moved clock no longer frees the slot of a running heavy job. A record was tied to the boot by `kern.boottime`, compared to the second, and that value moves: it read four values within one boot of one Mac. After a move `waypost capacity` answered "can start", the next `run --heavy` deleted the running job's record and started beside it, a machine lock could be taken from its owner, and a run budget counted a live reservation as free. `kern.bootsessionuuid` now identifies the boot, and a boot time alone no longer deletes a record. An older Waypost on the same Mac still does: update every copy (WP-18).
 
 - `waypost capacity`, `brief` and `status` see live heavy jobs from inside a macOS sandbox that hides the boot time, as Codex's does. They read none, and `capacity` answered "can start" beside a running job (WP-18).

@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-25T05:34:21.068Z
+generated_at: 2026-12-25T08:19:18.141Z
 
 ---
 
@@ -135,6 +135,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-19/stories/story-same-named-machines-keep-each-others-live-records.md | Same-named machines keep each other's live records | story | done |
 | epics/WP-19/stories/story-the-presence-and-capture-suites-pass-on-windows.md | The presence and capture suites pass on Windows | story | done |
 | epics/WP-20/epic.md | One task coordinated across harnesses and AI models | epic | planned |
+| epics/WP-20/stories/story-a-failed-team-start-with-no-process-left-closes-its-managed-operation-and-shows-its-own-code.md | A failed team start with no process left closes its managed operation and shows its own code | story | done |
 | epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives.md | A native team peer gets a session id of its own instead of the lead id its environment derives | story | done |
 | epics/WP-20/stories/story-a-team-start-refused-beside-a-heavy-job-closes-its-managed-operation-and-shows-the-refusal.md | A team start refused beside a heavy job closes its managed operation and shows the refusal | story | done |
 | epics/WP-20/stories/story-addressed-messages-and-verified-harness-delivery.md | Addressed messages and verified harness delivery | story | planned |
@@ -588,6 +589,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-19/stories/story-ps-in-the-c-locale-so-the-process-table-exists-on-any-host.md | mdlink | epics/WP-19/epic.md |
 | epics/WP-19/stories/story-same-named-machines-keep-each-others-live-records.md | mdlink | epics/WP-19/epic.md |
 | epics/WP-19/stories/story-the-presence-and-capture-suites-pass-on-windows.md | mdlink | epics/WP-19/epic.md |
+| epics/WP-20/epic.md | epic-contains | epics/WP-20/stories/story-a-failed-team-start-with-no-process-left-closes-its-managed-operation-and-shows-its-own-code.md |
 | epics/WP-20/epic.md | epic-contains | epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives.md |
 | epics/WP-20/epic.md | epic-contains | epics/WP-20/stories/story-a-team-start-refused-beside-a-heavy-job-closes-its-managed-operation-and-shows-the-refusal.md |
 | epics/WP-20/epic.md | epic-contains | epics/WP-20/stories/story-addressed-messages-and-verified-harness-delivery.md |
@@ -604,6 +606,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-20/epic.md | wikilink | adr/model-aware-teams-across-harness-sessions-with-one-authority-and-independent-review.md |
 | epics/WP-20/epic.md | wikilink | adr/owner-assigned-team-roles-by-default-with-calibration-as-an-optional-check.md |
 | epics/WP-20/epic.md | wikilink | specs/cross-harness-team-coordination-protocol.md |
+| epics/WP-20/stories/story-a-failed-team-start-with-no-process-left-closes-its-managed-operation-and-shows-its-own-code.md | mdlink | epics/WP-20/epic.md |
 | epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives.md | mdlink | adr/find-and-ask-waypost-who-a-peer-inbox-and-refusals-that-name-the-holder-and-the-next-step.md |
 | epics/WP-20/stories/story-a-native-team-peer-gets-a-session-id-of-its-own-instead-of-the-lead-id-its-environment-derives.md | mdlink | epics/WP-20/epic.md |
 | epics/WP-20/stories/story-a-team-start-refused-beside-a-heavy-job-closes-its-managed-operation-and-shows-the-refusal.md | mdlink | epics/WP-20/epic.md |
