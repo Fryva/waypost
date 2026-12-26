@@ -8,7 +8,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 40  # the full suite takes about 25 min on a hosted runner (2026-10-11)
+    timeout-minutes: 40  # the full suite takes 9 to 15 min on a hosted runner (2026-12-26)
     strategy:
       fail-fast: false
       matrix:
