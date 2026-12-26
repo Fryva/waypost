@@ -47,8 +47,13 @@ function git(cwd, args) {
 }
 
 function machineEnv(home, extra = {}) {
+  // `waypost clean` measures $TMPDIR, and the machine's real one can hold tens
+  // of thousands of entries: the child gets its own, inside the fixture home.
+  const tmp = join(home, "tmp");
+  mkdirSync(tmp, { recursive: true });
   return {
     ...process.env, HOME: home, USERPROFILE: home, XDG_STATE_HOME: home, LOCALAPPDATA: home,
+    TMPDIR: tmp, TEMP: tmp, TMP: tmp,
     WAYPOST_NO_BEAT: "1",
     WAYPOST_CAPACITY_PROBE: JSON.stringify({ cores: 8, busy: 0, available: 8 * GB, total: 16 * GB }),
     ...extra,

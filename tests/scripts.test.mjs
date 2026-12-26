@@ -2358,6 +2358,14 @@ function emptyBinDir() {
   return mkdtempSync(join(tmpdir(), "wp-empty-bin-"));
 }
 
+// `size --global` measures $TMPDIR, and the machine's real one can hold tens of
+// thousands of entries: a test that runs it gives the child its own.
+function tmpEnv(home) {
+  const tmp = join(home, "tmp");
+  mkdirSync(tmp, { recursive: true });
+  return { TMPDIR: tmp, TEMP: tmp, TMP: tmp };
+}
+
 function discoveryEnv(home, extra = {}) {
   return {
     ...ambientEnv(), HOME: home, USERPROFILE: home, XDG_STATE_HOME: home, LOCALAPPDATA: home,
@@ -2533,6 +2541,7 @@ test("bin/waypost size --global: a profile built by real discovery still measure
   assert.ok(found, "expected at least one bins-less registry entry with a cache for this platform");
 
   const env = discoveryEnv(home, {
+    ...tmpEnv(home),
     WAYPOST_PROJECT_DIR: proj,
     WAYPOST_CAPACITY_PROBE: JSON.stringify({ cores: 8, busy: 0, available: 8 * GB, total: 16 * GB }),
   });
@@ -2566,6 +2575,7 @@ test("bin/waypost size --global: without a fresh machine profile, falls back to 
   const home = mkdtempSync(join(tmpdir(), "wp-size-noprofile-home-"));
   const env = {
     ...ambientEnv(), HOME: home, USERPROFILE: home, XDG_STATE_HOME: home, LOCALAPPDATA: home, WAYPOST_NO_BEAT: "1",
+    ...tmpEnv(home),
     WAYPOST_CAPACITY_PROBE: JSON.stringify({ cores: 8, busy: 0, available: 8 * GB, total: 16 * GB }),
   };
   const json = spawnSync(process.execPath, [join(REPO, "bin", "waypost"), "size", "--global", "--json"],
