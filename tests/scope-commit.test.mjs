@@ -4,12 +4,21 @@ import "./env.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { START, STORY, ZONE, checkout, story, storyLines } from "./helpers/scope-checkout.mjs";
 import { adr, command } from "./helpers/scope-repo.mjs";
 
 const NO_BASIS = /a protected path has no basis, and nothing was committed/;
+
+// An environment where a shell script runs `first` before each git.
+const SHIM = { skip: process.platform === "win32" && "a shell script stands in for git" };
+function shimmed(dir, first) {
+  const bin = join(dir, ".git", "bin"), { stdout } = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" });
+  mkdirSync(bin);
+  writeFileSync(join(bin, "git"), `#!/bin/sh\nreal='${stdout.trim()}'\n${first}\nexec "$real" "$@"\n`, { mode: 0o755 });
+  return { PATH: `${bin}:${process.env.PATH}` };
+}
 
 test("a commit into a zone is refused before it is made, and the index stays as it was", async (t) => {
   const { dir, git, base, put, commit, head } = checkout(t), index = join(dir, ".git", "index");
@@ -35,7 +44,7 @@ test("a commit into a zone is refused before it is made, and the index stays as 
   await refused(["-m", "x", "--task", "T-1", "--", "src"]);
   const r = await commit(["-m", "x", "--story", "WP-2/story-c", "--", "src/auth/a"]);
   assert.equal(r.status, 4);
-  assert.doesNotMatch(r.stderr, /names no story/);
+  assert.doesNotMatch(r.stderr, /names no story|counts once/);
 });
 
 test("a story the zone allows passes, from --story or from the claim", async (t) => {
@@ -71,16 +80,29 @@ test("a claim on a story already done names no story", async (t) => {
   assert.deepEqual(storyLines(git("log", "-1", "--format=%B")), []);
   put("src/auth/a", "2\n");
   assert.equal((await commit(["-m", "x", "--", "src/auth/a"])).status, 4);
+  // Nor does one on what is no story, which --story would not take.
+  assert.equal((await command(dir, ["sessions", "--claim", "my work"])).status, 0);
+  put("src/b", "3\n");
+  const loose = await commit(["-m", "x", "--", "src/b"]);
+  assert.equal(loose.status, 0, loose.stderr);
+  assert.match(loose.stderr, /still claims my work, which is no story of the vault, so the commit names no story/);
+  assert.deepEqual(storyLines(git("log", "-1", "--format=%B")), []);
 });
 
 test("a claimed story the base does not hold yet is named, and opens no zone", async (t) => {
-  const { dir, git, put, commit } = checkout(t), fresh = "docs/epics/WP-1/stories/story-new.md";
+  const { dir, git, base, put, commit } = checkout(t), fresh = "docs/epics/WP-1/stories/story-new.md";
   put(fresh, story());
   assert.equal((await command(dir, ["sessions", "--claim", fresh])).status, 0);
   const r = await commit(["-m", "x", "--", fresh]);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stderr, "");
   assert.deepEqual(storyLines(git("log", "-1", "--format=%B")), ["Waypost-Story: WP-1/story-new"]);
+  git("remote", "add", "origin", "https://example.invalid/x");
+  git("update-ref", "refs/remotes/origin/main", base);
+  put("src/auth/a", "2\n");
+  const inside = await commit(["-m", "x", "--", "src/auth/a"]);
+  assert.equal(inside.status, 4, inside.stderr);
+  assert.ok(inside.stderr.includes(`WP-1/story-new counts once it is on ${base.slice(0, 12)}, and while it is not done there: a new story has to land first.`), inside.stderr);
 });
 
 test("the ADR that holds the only zone is not removed without its owner", async (t) => {
@@ -92,12 +114,16 @@ test("the ADR that holds the only zone is not removed without its owner", async 
 });
 
 test("without a zone a commit is as it was: no story from the claim, no word on the message", async (t) => {
-  const { [ZONE]: _, ...start } = START, { git, put, commit, dir } = checkout(t, start);
+  const { [ZONE]: _, ...start } = START, { git, put, commit, dir, hook } = checkout(t, start);
   assert.equal((await command(dir, ["sessions", "--claim", STORY])).status, 0);
   put("src/auth/a", "2\n");
+  hook("pre-commit", "echo ran >> .git/ran; echo 2 > src/auth/new; git add src/auth/new");
   const r = await commit(["-m", "x\n\nWaypost-Scope-Approval: yes", "--", "src/auth/a"]);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stderr, "");
+  assert.equal(readFileSync(join(dir, ".git", "ran"), "utf8"), "ran\n");
+  assert.equal(git("diff", "--name-only", "HEAD~1", "HEAD"), "src/auth/a\nsrc/auth/new");
+  hook("pre-commit", "exit 0");
   assert.deepEqual(storyLines(git("log", "-1", "--format=%B")), []);
   // The first candidate makes a repository one with zones, and lands as an owner's.
   put(ZONE, START[ZONE]);
@@ -202,6 +228,71 @@ test("the tree that is judged is the tree that is committed, in every mode", asy
   assert.match(r.stderr, /src\/auth\/b: changed without/);
 });
 
+test("what git left in progress is judged as it is committed, and is over then", async (t) => {
+  const { dir, git, base, put, plain, commit } = checkout(t);
+  put("src/b", "side\n");
+  plain("side", "src/b");
+  git("branch", "side");
+  git("reset", "-q", "--hard", base);
+  put("src/b", "first\n");
+  plain("first", "src/b");
+  put("src/b", "second\n");
+  const ours = plain("second", "src/b");
+  for (const [start, state] of [[["merge", "side"], "MERGE_HEAD"], [["cherry-pick", "side"], "CHERRY_PICK_HEAD"], [["revert", "HEAD~1"], "REVERT_HEAD"], [["rebase", "side"], null]]) {
+    judged(git);
+    assert.throws(() => git(...start));
+    if (state) assert.ok(existsSync(join(dir, ".git", state)), state);
+    put("src/b", `${start[0]}\n`);
+    git("add", "src/b");
+    const r = await commit(["-m", "x"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stderr, /WARNING/);
+    assert.deepEqual(judged(git), [git("rev-parse", "HEAD^{tree}", "HEAD^1")], start[0]);
+    if (state) assert.equal(existsSync(join(dir, ".git", state)), false, state);
+    else git("rebase", "--quit");
+    git("checkout", "-q", "-B", "main", ours);
+  }
+});
+
+test("a folder that became a link, a file or a repository hides no change beside it", async (t) => {
+  const { dir, git, base, put, commit, head } = checkout(t, { ...START, "site/v1/index": "1\n", "site/v1/only": "1\n" });
+  const refused = async (paths, change) => {
+    change();
+    const r = await commit(["-m", "x", "--", ...paths]);
+    assert.equal(r.status, 4, r.stdout + r.stderr);
+    assert.doesNotMatch(r.stderr, /WARNING/);
+    assert.match(r.stderr, /src\/auth\/a: changed without/);
+    assert.equal(head(), base);
+    for (const path of paths) rmSync(join(dir, path), { recursive: true });
+    git("reset", "-q", "--hard");
+  };
+  // What is staged but kept out of the working tree is no part of such a commit.
+  put("src/auth/a", "2\n");
+  git("add", "src/auth/a");
+  git("update-index", "--skip-worktree", "src/auth/a");
+  put("src/b", "2\n");
+  const kept = await commit(["-m", "x", "--", "src"]);
+  assert.equal(kept.status, 0, kept.stderr);
+  assert.equal(git("diff", "--name-only", "HEAD~1", "HEAD"), "src/b");
+  git("update-index", "--no-skip-worktree", "src/auth/a");
+  git("reset", "-q", "--hard", base);
+
+  const linked = (path, target) => { renameSync(join(dir, path), join(dir, target)); symlinkSync(basename(target), join(dir, path)); };
+  // Windows gives links only to some users.
+  if (process.platform !== "win32") {
+    await refused(["site", "src"], () => { linked("site/v1", "site/v2"); put("src/auth/a", "2\n"); });
+    await refused(["src"], () => linked("src/auth", "src/moved"));
+  }
+  await refused(["src"], () => { rmSync(join(dir, "src/auth"), { recursive: true }); put("src/auth", "a file\n"); });
+  await refused(["src"], () => { rmSync(join(dir, "src/auth/a")); put("src/auth/a/one", "1\n"); });
+  await refused(["site", "src"], () => {
+    rmSync(join(dir, "site/v1"), { recursive: true });
+    git("init", "-q", "site/v1");
+    git("-C", "site/v1", "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x");
+    put("src/auth/a", "2\n");
+  });
+});
+
 test("a commit is judged where its branch left the remote's", async (t) => {
   const { git, base, put, plain, commit } = checkout(t);
   git("remote", "add", "origin", "https://example.invalid/x");
@@ -219,9 +310,24 @@ test("a commit is judged where its branch left the remote's", async (t) => {
   assert.match(again.stderr, new RegExp(`in ${earlier.slice(0, 12)}\n`));
   // Put back as the base has it, it needs no story.
   put("src/auth/a", "1\n");
-  const back = await commit(["-m", "x", "--", "src/auth/a"]);
+  const back = await commit(["-m", "x", "--dry-run", "--", "src/auth/a"]);
   assert.equal(back.status, 0, back.stderr);
-  assert.equal(back.stderr, "");
+  assert.match(back.stderr, new RegExp(`^waypost commit: warning: this takes back a change of a protected path:\n  src/auth/a\n  made as ${base.slice(0, 12)} has it, without what was done in ${earlier.slice(0, 12)}\\.\n$`));
+  const own = await commit(["-m", "x", "--story", "WP-1/story-a", "--", "src/auth/a"]);
+  assert.equal(own.status, 0, own.stderr);
+  assert.equal(own.stderr, "");
+  // An ADR in force the same way, unless only its text goes back.
+  const text = `${START[ZONE]}More words.\n`, wider = adr(["src/auth"], ["WP-1", "WP-2"]);
+  for (const [first, isWarned] of [[text, false], [wider, true]]) {
+    git("reset", "-q", "--hard", base);
+    put(ZONE, first);
+    const fence = plain("the owner's", ZONE);
+    put(ZONE, START[ZONE]);
+    const r = await commit(["-m", "x", "--story", "WP-1/story-a", "--", ZONE]);
+    assert.equal(r.status, 0, r.stderr);
+    if (isWarned) assert.match(r.stderr, new RegExp(`takes back a change of a protected path:\n  ${ZONE}\n.*without what was done in ${fence.slice(0, 12)}\\.\n$`));
+    else assert.equal(r.stderr, "");
+  }
 });
 
 test("a merge in progress is judged as a merge; one not resolved is git's to refuse", async (t) => {
@@ -272,16 +378,36 @@ test("a check that cannot run warns, and the commit goes on", async (t) => {
   assert.match(r.stdout, /recorded /);
 });
 
+test("git failing under the check holds no commit back", SHIM, async (t) => {
+  const { dir, git, put, commit } = checkout(t);
+  git("remote", "add", "origin", "https://example.invalid/x");
+  put("src/auth/a", "2\n");
+  for (const [i, name] of ["remote", "for-each-ref", "ls-tree", "commit-tree"].entries()) {
+    const env = shimmed(dir, `case " $* " in *" ${name} "*) echo "fatal: no ${name}" >&2; exit 128;; esac`);
+    const r = await commit(["-m", "x", "--", "src/auth/a"], env);
+    rmSync(join(dir, ".git", "bin"), { recursive: true });
+    assert.equal(r.status, 0, `${name}: ${r.stderr}`);
+    assert.match(r.stderr, new RegExp(`WARNING: the scope rule was not checked: git ${name} failed: fatal: no ${name}`));
+    put("src/auth/a", `after ${i}\n`);
+  }
+});
+
 test("each hook runs once, and what one adds to the commit is judged after it", async (t) => {
   const { dir, git, put, commit, head, hook } = checkout(t), ran = join(dir, ".git", "ran");
   const names = ["pre-commit", "prepare-commit-msg", "commit-msg", "post-commit"];
   const note = (name) => `echo ${name} >> .git/ran`;
   for (const name of names) hook(name, note(name));
   const hooks = () => { const all = readFileSync(ran, "utf8").trim().split("\n"); rmSync(ran); return all; };
+  // Git 2.54 and later also runs the hooks its configuration names.
+  git("config", "hook.named.event", "pre-commit");
+  git("config", "hook.named.command", note("configured"));
+  git("commit", "-q", "--allow-empty", "-m", "past Waypost");
+  const usual = hooks();
+  assert.deepEqual(usual.filter((name) => name !== "configured"), names);
   put("src/b", "2\n");
   const quiet = await commit(["-m", "x", "--", "src/b"]);
   assert.equal(quiet.status, 0, quiet.stderr);
-  assert.deepEqual(hooks(), names);
+  assert.deepEqual(hooks(), usual);
   put("src/auth/a", "2\n");
   assert.equal((await commit(["-m", "x", "--", "src/auth/a"])).status, 4);
   assert.equal(existsSync(ran), false);
@@ -371,15 +497,6 @@ test("a commit git signs is made signed", async (t) => {
   assert.equal(r.stderr, "");
   assert.match(git("cat-file", "commit", "HEAD"), /^gpgsig /m);
 });
-
-// An environment where a shell script runs `first` before each git.
-const SHIM = { skip: process.platform === "win32" && "a shell script stands in for git" };
-function shimmed(dir, first) {
-  const bin = join(dir, ".git", "bin"), { stdout } = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" });
-  mkdirSync(bin);
-  writeFileSync(join(bin, "git"), `#!/bin/sh\nreal='${stdout.trim()}'\n${first}\nexec "$real" "$@"\n`, { mode: 0o755 });
-  return { PATH: `${bin}:${process.env.PATH}` };
-}
 
 test("another session's commit that slips in under this one is seen", SHIM, async (t) => {
   const { dir, git, base, put, plain, commit, head } = checkout(t);

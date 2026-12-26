@@ -3,7 +3,7 @@ import { realpathSync } from 'node:fs';
 import { join, relative, resolve, isAbsolute } from 'node:path';
 import { projectRoot } from './lib.mjs';
 import { coordinationDirs } from './presence.mjs';
-import { withAuthorityGate } from './team-store.mjs';
+import { readAuthority, withAuthorityGate } from './team-store.mjs';
 import { reduceTeamEvent } from './team-state.mjs';
 export function withTeamArtifactGate(vault,path,operation,write) {
  const root=join(coordinationDirs(vault).primary,'teams','authority');
@@ -13,6 +13,15 @@ export function withTeamArtifactGate(vault,path,operation,write) {
   if(id)throw new Error('team-bound-artifact-use-team-workflow:'+id+':'+operation);
   return write();
  });
+}
+
+// The team an artifact is bound to, or null. Read without the lock and only to say
+// so early: the gates above and below decide, on a state they hold still.
+export function teamOf(vault,path) {
+ try {
+  const {state}=readAuthority(join(coordinationDirs(vault).primary,'teams','authority'),reduceTeamEvent);
+  return state?.task_bindings[relative(resolve(vault),resolve(path)).replace(/\\/g,'/')]??null;
+ } catch { return null; }
 }
 
 // Ordinary commits cannot acquire team rights by omitting story trailers or forcing.

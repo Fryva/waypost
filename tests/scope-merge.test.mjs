@@ -5,10 +5,10 @@ import "./env.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, utimesSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { START, STORY, ZONE, checkout, storyLines } from "./helpers/scope-checkout.mjs";
-import { adr, command, files, owner } from "./helpers/scope-repo.mjs";
+import { adr, bytesOf, command, files, owner } from "./helpers/scope-repo.mjs";
 import { ambientEnv } from "./env.mjs";
 
 const { [ZONE]: _, ...NO_ZONE } = START;
@@ -34,7 +34,8 @@ function diverged(t, start = START) {
 
 const DRY = ["--dry-run"];
 const listed = (stdout) => stdout.split("--- would commit ---\n")[1].split("\n").filter(Boolean).map((line) => line.trim());
-const restoring = (stderr) => /^ {4}(git .*)$/m.exec(stderr)?.[1] ?? null;
+const commands = (stderr) => [...stderr.matchAll(/^ {4}(git .*)$/gm)].map(([, one]) => one);
+const restoring = (stderr) => commands(stderr)[0] ?? null;
 const run = (script, cwd) => spawnSync("sh", ["-c", script], { cwd, encoding: "utf8", env: ambientEnv() });
 
 test("a refused merge stays in progress, and its command puts back the refused paths alone", async (t) => {
@@ -66,6 +67,131 @@ test("a refused merge stays in progress, and its command puts back the refused p
   const done = await commit(["-m", "merge"]);
   assert.equal(done.status, 0, done.stderr);
   assert.equal(head("HEAD^2"), side);
+});
+
+test("what another session stages during a merge leaves it, and the file stays as it is", async (t) => {
+  const { dir, git, put, commit, other, merge, head } = diverged(t), side = other({ "src/b": "3\n", "src/auth/a": "2\n" });
+  const stopped = await merge(side, ["--story", "WP-2/story-c", "--task", "T-1"]);
+  assert.equal(stopped.status, 1, stopped.stderr);
+  assert.match(stopped.stderr, /resolve them, then run `waypost commit -m "…"`:\n +src\/b\nwaypost commit: the merge is still in progress; finish it with waypost commit -m "…" --story WP-2\/story-c --task T-1\n$/);
+  put("src/b", "both\n");
+  put("src/auth/b", "theirs, not committed\n");
+  git("add", "src/b", "src/auth/b");
+  const place = join(dir, ".git", "waypost");
+  writeFileSync(place, ""); // no room for the lists of paths
+  const bare = await commit(["-m", "merge"]);
+  assert.equal(bare.status, 4, bare.stderr);
+  assert.deepEqual(commands(bare.stderr), []);
+  assert.match(bare.stderr, /Put each path these commits changed back as it is there\.\n.*leave the file as it is, unstage it\.\n/);
+  rmSync(place);
+  const r = await commit(["-m", "merge", "--story", "WP-2/story-c"]);
+  assert.equal(r.status, 4, r.stderr);
+  assert.match(r.stderr, /src\/auth\/b: changed by no ordinary commit, only in a merge/);
+  assert.match(r.stderr, /may be another session's \(waypost who <path>\)/);
+  assert.match(r.stderr, /\n +Then finish it with waypost commit\.\n[^]*\nwaypost commit: the merge is still in progress; finish it with waypost commit -m "…" --story WP-2\/story-c\n$/);
+  const both = commands(r.stderr);
+  assert.equal(both.length, 2);
+  for (const one of both) assert.equal(run(one, dir).status, 0);
+  assert.equal(readFileSync(join(dir, "src/auth/a"), "utf8"), "1\n");
+  assert.equal(readFileSync(join(dir, "src/auth/b"), "utf8"), "theirs, not committed\n");
+  assert.equal(git("diff", "--cached", "--name-only"), "src/b");
+  assert.equal((await commit(["-m", "merge"])).status, 0);
+  assert.equal(head("HEAD^2"), side);
+});
+
+test("a folder staged in place of a protected file leaves the merge the same way", async (t) => {
+  const { dir, git, put, commit, other, merge } = diverged(t), start = git("rev-parse", "HEAD");
+  const staged = () => { rmSync(join(dir, "src/auth/b")); put("src/auth/b/one", "theirs, not committed\n"); git("add", "-A", "src/auth/b"); };
+  // The merge did not touch the file.
+  assert.equal((await merge(other({ "src/b": "3\n" }))).status, 1);
+  put("src/b", "both\n");
+  git("add", "src/b");
+  staged();
+  const r = await commit(["-m", "merge"]);
+  assert.equal(r.status, 4, r.stderr);
+  assert.doesNotMatch(r.stderr, /is a folder now/);
+  assert.deepEqual(commands(r.stderr).map((one) => run(one, dir).status), [0]);
+  assert.equal(git("diff", "--cached", "--name-only"), "src/b");
+  assert.equal(readFileSync(join(dir, "src/auth/b/one"), "utf8"), "theirs, not committed\n");
+  // The merge changed it too, and with the file back the folder has no place.
+  git("reset", "-q", "--hard", start);
+  assert.equal((await merge(other({ "src/b": "3\n", "src/auth/b": "2\n" }))).status, 1);
+  put("src/b", "both\n");
+  git("add", "src/b");
+  staged();
+  const both = await commit(["-m", "merge"]);
+  assert.equal(both.status, 4, both.stderr);
+  assert.match(both.stderr, /src\/auth\/b is a folder now: whatever else is in it goes too, so move out what is yours first/);
+  assert.deepEqual(commands(both.stderr).map((one) => run(one, dir).status), [0]);
+  assert.equal((await commit(["-m", "merge"])).status, 0);
+  assert.equal(readFileSync(join(dir, "src/auth/b"), "utf8"), "1\n");
+});
+
+test("a merge that a hook stops says how it is finished", async (t) => {
+  const { git, dir, hook, other, merge, commit, merging } = diverged(t), starter = join(dir, ".git", "waypost-merge-starter");
+  hook("pre-commit", "exit 1");
+  const r = await merge(other({ "src/c": "1\n" }), ["--story", "WP-2/story-c"]);
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /finish it with waypost commit -m "…" --story WP-2\/story-c\n$/);
+  assert.ok(merging() && existsSync(starter));
+  hook("pre-commit", "exit 0");
+  const done = await commit(["-m", "merge", "--story", "WP-2/story-c"]);
+  assert.equal(done.status, 0, done.stderr);
+  assert.equal(done.stderr, "");
+  assert.ok(!merging() && !existsSync(starter));
+  assert.deepEqual(storyLines(git("log", "-1", "--format=%B")), ["Waypost-Story: WP-2/story-c"]);
+});
+
+test("a path goes back that is a folder now, or lies outside a sparse checkout", async (t) => {
+  const start = { ...START, "src/auth/d/x": "1\n" }, { dir, git, head, object, merge, commit } = diverged(t, start), base = head("HEAD^1");
+  const { "src/auth/a": _a, "src/auth/d/x": _x, ...rest } = start;
+  const side = object([base], files({ ...rest, "src/auth/a/one": "1\n", "src/auth/d": "1\n", "src/auth/new": "1\n", "far/auth": "1\n" }), "theirs\n");
+  const back = async () => {
+    const r = await merge(side);
+    assert.equal(r.status, 4, r.stdout + r.stderr);
+    assert.match(r.stderr, /src\/auth\/a is a folder now: whatever else is in it goes too/);
+    assert.deepEqual(readFileSync(join(dir, ".git", "waypost", `restore-paths-${head()}`), "latin1").split("\0").sort(), ["", "src/auth/a", "src/auth/d", "src/auth/d/x", "src/auth/new"]);
+    const restored = run(restoring(r.stderr), dir);
+    assert.equal(restored.status, 0, restored.stderr);
+    const made = await commit(["-m", "merge"]);
+    assert.equal(made.status, 0, made.stderr);
+    assert.equal(git("diff", "--name-only", "HEAD~1", "HEAD", "--", "src", "far"), "far/auth");
+    git("reset", "-q", "--hard", "HEAD~1");
+  };
+  await back();
+  assert.equal(readFileSync(join(dir, "src/auth/a"), "utf8"), "1\n");
+  git("sparse-checkout", "set", "docs");
+  await back();
+});
+
+test("a merge that takes back what this side did in a zone says whose work goes", async (t) => {
+  const { git, base, head, object, other, merge, commit, dir } = diverged(t);
+  git("remote", "add", "origin", "https://example.invalid/x");
+  git("update-ref", "refs/remotes/origin/main", base);
+  const mine = other({ "src/auth/a": "2\n" }, "in the zone\n"), feature = other({ "src/c": "1\n" });
+  git("reset", "-q", "--hard", feature);
+  const refused = await merge(mine);
+  assert.equal(refused.status, 4, refused.stderr);
+  assert.match(refused.stderr, /Merged back later, this undoes the change there as well/);
+  assert.equal(run(restoring(refused.stderr), dir).status, 0);
+  assert.equal((await commit(["-m", "merge"])).status, 0);
+  const without = head();
+  git("reset", "-q", "--hard", mine);
+  const r = await merge(without);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, new RegExp(`warning: this takes back a change of a protected path:\n  src/auth/a\n  made as ${base.slice(0, 12)} has it, without what was done in ${mine.slice(0, 12)}\\.\n`));
+  // Names git carries and no file here can have: seen in a dry run.
+  const odd = other({ "src/auth/\xff[x]": "1\n" }, "in the zone\n"), broken = other({ "src/auth/x\ny": "1\n", y: "1\n" }, "in the zone\n");
+  const hidden = bytesOf("src/\u202ex");
+  for (const [tip, name, work] of [[odd, "\\x{ff}[x]", `, without what was done in ${odd.slice(0, 12)}`], [broken, "x\\u{a}y", ""]]) {
+    git("update-ref", "HEAD", tip);
+    git("read-tree", "HEAD");
+    const same = object([tip, base], files({ ...START, [hidden]: "1\n" }), "merge\n");
+    const dry = await merge(same, DRY);
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.ok(dry.stderr.includes(`\n  src/auth/${name}\n  made as ${base.slice(0, 12)} has it${work}.\n`), dry.stderr);
+    assert.ok(dry.stdout.includes("\n  src/\\u202ex\n"), dry.stdout);
+  }
 });
 
 test("a tag is merged as its commit, and a linked worktree keeps its own list of paths", async (t) => {

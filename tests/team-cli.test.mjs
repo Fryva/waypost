@@ -13,8 +13,9 @@ import { rolesListing, ownerAssignFields, participantBinary } from '../scripts/t
 const cli = fileURLToPath(new URL('../bin/waypost', import.meta.url));
 const tmp = [];
 after(() => tmp.forEach(p => rmSync(p, { recursive: true, force: true })));
-function fixture({ storyStatus } = {}) {
+function fixture({ storyStatus, isRepository } = {}) {
  const root = realpathSync(mkdtempSync(join(tmpdir(), 'waypost-team-cli-'))); tmp.push(root);
+ if (isRepository) assert.equal(spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: root, env: ambientEnv() }).status, 0);
  mkdirSync(join(root, '.waypost')); mkdirSync(join(root, 'vault'));
  writeFileSync(join(root, '.waypost/projectstore.json'), JSON.stringify({ vault_path: 'vault', language: 'en', layout: 'engineering' }));
  const task = storyStatus ? 'epics/FX/stories/story-fixture.md' : 'task.md';
@@ -57,6 +58,22 @@ test('`team create --id` names the team: the caller keeps its own session and cl
  const joined=as('lead','team','join','a-team','--id','member','--model','model.json','--credential','m.json'); assert.equal(joined.status,0,joined.stderr);
  const [participant]=Object.values(JSON.parse(as('lead','team','status','a-team').stdout).teams[0].participants);
  assert.equal(participant.session,'member'); assert.deepEqual(seen(),['lead.json','member.json','other.json']);
+});
+
+test('a claim from before the team names no story in an ordinary commit, and stops none', () => {
+ const f=fixture({storyStatus:'in-progress',isRepository:true});
+ const git=(...args)=>{const r=spawnSync('git',args,{cwd:f.root,encoding:'utf8',env:ambientEnv()});assert.equal(r.status,0,r.stderr);return r.stdout;};
+ git('config','user.name','T');git('config','user.email','t@example.com');
+ mkdirSync(join(f.root,'vault/adr'));writeFileSync(join(f.root,'vault/adr/zone.md'),'---\ntype: adr\nstatus: proposed\nprotect: [{"paths": ["src"], "allow": ["FX"], "why": "settled"}]\n---\n');
+ git('add','vault/adr');git('commit','-q','-m','base');
+ writeFileSync(join(f.root,'other'),'1\n');
+ const made=f.runCli('commit','--no-reconcile','-m','x','--','other');
+ assert.equal(made.status,0,made.stderr);
+ assert.match(made.stderr,/still claims FX\/story-fixture, which the team fixture-team works on, so the commit names no story/);
+ assert.doesNotMatch(git('log','-1','--format=%B'),/Waypost-Story/);
+ writeFileSync(join(f.root,'other'),'2\n');
+ const named=f.runCli('commit','--no-reconcile','-m','x','--story','FX/story-fixture','--','other');
+ assert.equal(named.status,1);assert.match(named.stderr,/team-bound-artifact-use-team-workflow:fixture-team:commit/);
 });
 
 test('real CLI refuses team-bound story writes before lifecycle, authority, claims or views change', () => {

@@ -162,18 +162,18 @@ function bound(t) {
 
 test("scope check answers before an edit, each path on its line", async (t) => {
   const { dir } = bound(t), check = (...args) => ["scope", "check", ...args], as = (name, ...args) => check("--story", name, ...args);
-  const settled = `protected (${ZONE}, "settled"; allow: WP-1)\n`;
+  const settled = `protected (${ZONE}, "settled"; allow: WP-1)\n`, allowed = `allowed (${ZONE}, "settled"; allow: WP-1)\n`;
   await all(dir, [
     [check("src/b", "src/new/x", "docs/adr/plain.md", "docs/kanban.md"), 0, "src/b: ok\nsrc/new/x: ok\ndocs/adr/plain.md: ok\ndocs/kanban.md: ok\n"],
     [check("src/b", "src/auth/new"), 4, ["src/b: ok\n", `src/auth/new: ${settled}`, "name the story you work on with --story"]],
     [check("SRC/Auth/a"), 4, settled],
     [check("src/authx"), 0, "src/authx: ok\n"],
-    [as("WP-1/story-a", "src/auth/a", "src/auth", "src/b"), 0, "src/auth/a: allowed\nsrc/auth: allowed\nsrc/b: ok\n"],
-    [as("story-a", "src/auth/a"), 0, "src/auth/a: allowed\n"],
+    [as("WP-1/story-a", "src/auth/a", "src/auth", "src/b"), 0, `src/auth/a: ${allowed}src/auth: ${allowed}src/b: ok\n`],
+    [as("story-a", "src/auth/a"), 0, `src/auth/a: ${allowed}`],
     [as("WP-2/story-c", "src/auth/a", "src/x"), 4, [`src/auth/a: ${settled}`, "src/x: ok\n"]],
     [as("WP-1/story-a", "src/x", "src/auth/a", STORY, "docs/kanban.md"), 3,
-      [`src/x: outside (story scope)\nsrc/auth/a: allowed\n${STORY}: ok\ndocs/kanban.md: ok\n`, "waypost story scope add WP-1/story-a --touches <path>"]],
-    [as("WP-1/story-a", "src"), 3, "src: outside (story scope)\n"],
+      [`src/x: outside (story scope)\nsrc/auth/a: ${allowed}${STORY}: ok\ndocs/kanban.md: ok\n`, "waypost story scope add WP-1/story-a --touches <path>"]],
+    [as("WP-1/story-a", "src"), 3, `src: outside (story scope; allowed by ${ZONE}, "settled"; allow: WP-1; protected once accepted: docs/adr/later.md, "settled"; allow: WP-2)\n`],
     // A folder is asked about for what lies in it.
     [check("src"), 4, `src: ${settled}`],
     [check("."), 4, `.: protected (candidate, ${ZONE}; and ${ZONE}, "settled"; allow: WP-1)\n`],
@@ -196,10 +196,10 @@ test("scope check takes the claimed story, and paths as commit takes them", asyn
   assert.equal((await command(dir, ["sessions", "--claim", STORY])).status, 0);
   mkdirSync(join(dir, "src", "sub"));
   const cases = [
-    [["scope", "check", "src/auth/a"], 0, "src/auth/a: allowed\n"],
+    [["scope", "check", "src/auth/a"], 0, "src/auth/a: allowed (docs/adr/auth.md"],
     [["scope", "check", "src/auth/a"], 4, "protected", { WAYPOST_SESSION_ID: "another" }],
-    [["scope", "check", "--id", "scope-test", "src/auth/a"], 0, "src/auth/a: allowed\n", { WAYPOST_SESSION_ID: "another" }],
-    [["scope", "check", join(dir, "src", "auth", "a")], 0, "src/auth/a: allowed\n"],
+    [["scope", "check", "--id", "scope-test", "src/auth/a"], 0, "src/auth/a: allowed (docs/adr/auth.md", { WAYPOST_SESSION_ID: "another" }],
+    [["scope", "check", join(dir, "src", "auth", "a")], 0, "src/auth/a: allowed (docs/adr/auth.md"],
     [["scope", "check", "../auth/a", "x"], 4, ["src/auth/a: protected", "src/sub/x: ok\n"], { WAYPOST_PROJECT_DIR: join(dir, "src", "sub") }],
   ];
   try {
@@ -213,7 +213,11 @@ test("scope check without a vault, a commit or a zone, and with the audit's own 
   const { dir, git, change, base } = zoned(t), empty = scopeRepo(t);
   const pinned = change([base], { [ZONE]: adr(["src/auth"], [], "superseded"), ".github/waypost/pin": "x", ".github/workflows/ci.yml": "x" });
   git("update-ref", "HEAD", base);
-  await all(dir, [[["scope", "check", "--story", "WP-1/story-a", "src/auth/a"], 0, "src/auth/a: allowed\n"]]);
+  await all(dir, [[["scope", "check", "--story", "WP-1/story-a", "src/auth/a"], 0, "src/auth/a: allowed (docs/adr/auth.md"]]);
+  // Two zones over one path: the story has to be let in by each.
+  git("update-ref", "HEAD", change([base], { "docs/adr/both.md": adr(["src"], ["WP-2"]) }));
+  await all(dir, [[["scope", "check", "--story", "WP-1/story-a", "src/auth/a"], 4, 'src/auth/a: protected (docs/adr/both.md, "settled"; allow: WP-2)\n'],
+    [["scope", "check", "src/auth/a"], 4, `src/auth/a: protected (${ZONE}, "settled"; allow: WP-1; and docs/adr/both.md, "settled"; allow: WP-2)\n`]]);
   git("update-ref", "HEAD", pinned);
   await all(empty.dir, [[["scope", "check", "a", "."], 0, "a: ok\n.: ok\n"]]);
   await all(dir, [

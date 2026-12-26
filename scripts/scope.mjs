@@ -15,6 +15,7 @@ import { fold, foldPath, isUnder } from "./audit/fold.mjs";
 import { isRepositoryId } from "./audit/forms.mjs";
 import { openRepository } from "./audit/git.mjs";
 import { gitHistory } from "./audit/history.mjs";
+import { classifyChange } from "./audit/reader.mjs";
 import { changedPaths, judge } from "./audit/rule.mjs";
 import { escapeBytes, escapeText } from "./audit/text.mjs";
 import { PIN, candidatesOf, isInForce, viewsOf, zonesOf } from "./audit/zones.mjs";
@@ -26,7 +27,7 @@ import { readScope } from "./story-scope.mjs";
 
 // The closure carries a path as git's bytes, one character per byte.
 const bytesOf = (text) => Buffer.from(text).toString("latin1");
-const shown = (path) => escapeBytes(Buffer.from(path, "latin1"));
+export const shown = (path) => escapeBytes(Buffer.from(path, "latin1"));
 const lines = (bytes) => (bytes?.toString("utf8") ?? "").split("\n").filter(Boolean);
 
 // ─── the verdict on a commit not yet pushed ────────────────────────────
@@ -93,15 +94,28 @@ export function zonesAt(history, bases) {
 
 // The verdict on `head`, whose first parent is `from` (null: none). It passes when
 // it passes against any base, so the best one speaks. `refused` is what the commit
-// itself touches; `warned` stood without a basis before it.
+// itself touches; `warned` stood without a basis before it. `returned` is what it
+// makes as the base has it, where the rule sees no change: { path, zones, isFence },
+// a path of a zone, or an ADR (`isFence`) in what only the owner may change.
 export function localVerdict({ history, bases, zones, head, from }) {
-  const own = changedPaths(from ? history.tree(from) : new Map(), history.tree(head));
+  const old = from ? history.tree(from) : new Map(), after = history.tree(head), own = changedPaths(old, after);
+  const isCrossed = (...change) => ["crossing", "unreadable"].includes(classifyChange(...change));
+  const undone = (paths) => {
+    const [was, now] = [old, after].map((tree) => candidatesOf(new Map(paths.map((path) => [path, tree.get(path)])), history.blobs));
+    const isFence = (path) => isCrossed(was.get(path), now.get(path)) || isCrossed(now.get(path), was.get(path));
+    return paths.map((path) => ({ path, zones: zones.over(path), isFence: isFence(path) })).filter((one) => one.zones.length || one.isFence);
+  };
   const verdicts = bases.map((base) => {
-    const found = judge({ history, base, head, zones });
-    return { base, refused: found.filter(({ path }) => own.has(path)), warned: found.filter(({ path }) => !own.has(path)) };
+    const found = judge({ history, base, head, zones }), before = history.tree(base);
+    return {
+      base,
+      refused: found.filter(({ path }) => own.has(path)),
+      warned: found.filter(({ path }) => !own.has(path)),
+      returned: undone([...own].filter((path) => after.get(path) === before.get(path))),
+    };
   });
   verdicts.sort((a, b) => a.refused.length - b.refused.length || a.warned.length - b.warned.length);
-  return verdicts[0] ?? { base: null, refused: [], warned: [] };
+  return verdicts[0] ?? { base: null, refused: [], warned: [], returned: [] };
 }
 
 // ─── the same in words ─────────────────────────────────────────────────
@@ -196,10 +210,14 @@ function checkPath(path, { zones, proposed, inForce, story, scope }) {
     const why = [...crossed.map((adr) => `candidate, ${shown(adr)}`), ...(barred.length ? [zonesInWords(barred, path)] : [])];
     return { verdict: "protected", why: why.join("; and ") };
   }
-  if (scope && !(name !== null && (scope.own.has(name) || scope.touches.some((prefix) => isUnder(name, prefix))))) return { verdict: "outside", why: "story scope" };
+  const isOutside = scope && !(name !== null && (scope.own.has(name) || scope.touches.some((prefix) => isUnder(name, prefix))));
   const later = meets(proposed).filter((zone) => !proposed.admits(zone, story));
-  const why = later.length ? `protected once accepted: ${zonesInWords(later, path)}` : null;
-  return { verdict: met.length ? "allowed" : "ok", why };
+  const why = [
+    ...(isOutside ? ["story scope"] : []),
+    ...(met.length ? [`${isOutside ? "allowed by " : ""}${zonesInWords(met, path)}`] : []),
+    ...(later.length ? [`protected once accepted: ${zonesInWords(later, path)}`] : []),
+  ];
+  return { verdict: isOutside ? "outside" : met.length ? "allowed" : "ok", why: why.join("; ") };
 }
 
 function check(args) {

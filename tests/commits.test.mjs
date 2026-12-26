@@ -76,6 +76,11 @@ test("the trailer block is a trailer block, by git's own parser", () => {
   assert.match(msg, /^Do the thing\n\n/, "the subject keeps its own paragraph");
 });
 
+test("each co-author is a trailer of its own", () => {
+  const msg = composeMessage("x", { harness: "claude", session: "s", coauthor: "A <a@example.com>\nCo-Authored-By: B <b@example.com>\n" });
+  assert.deepEqual(msg.split("\n").slice(-3), ["Co-Authored-By: A <a@example.com>", "Co-Authored-By: B <b@example.com>", ""]);
+});
+
 test("a message that already ends in trailers gains ours without breaking the block", () => {
   const msg = composeMessage("Subject\n\nSigned-off-by: X <x@example.com>", {
     harness: "claude", session: "s2",

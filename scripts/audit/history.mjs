@@ -127,7 +127,7 @@ export function gitHistory(git) {
       total = 0;
     };
     for (const [i, id] of asked.entries()) {
-      if (!found[i]) throw new Error(`git has no object ${id}`);
+      if (!found[i]) throw new Error(`git has no object ${id}; a partial clone fetches it with: git cat-file -p ${id}`);
       const { type, size } = found[i];
       if (total + size > READ_BATCH) flush();
       types.set(id, type);

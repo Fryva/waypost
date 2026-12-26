@@ -7,10 +7,10 @@ status: in-progress
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-12-21
-updated: 2026-12-24
+updated: 2026-12-26
 external_refs: {}
 tags: []
-code_refs: ["scripts/scope.mjs", "scripts/commit-scope.mjs", "scripts/story-ref.mjs", "scripts/commit.mjs", "scripts/audit/rule.mjs", "scripts/audit/zones.mjs", "scripts/audit/trailers.mjs", "scripts/doctor-scope.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "docs/how-it-works.md", "tests/scope-cli.test.mjs", "tests/scope-commit.test.mjs", "tests/scope-merge.test.mjs", "tests/helpers/scope-checkout.mjs", "tests/commits.test.mjs", "scripts/brief.mjs", "scripts/diff-refs.mjs"]
+code_refs: ["scripts/scope.mjs", "scripts/commit-scope.mjs", "scripts/story-ref.mjs", "scripts/commit.mjs", "scripts/audit/rule.mjs", "scripts/audit/zones.mjs", "scripts/audit/history.mjs", "scripts/doctor-scope.mjs", "scripts/team-legacy.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "docs/how-it-works.md", "tests/scope-cli.test.mjs", "tests/scope-commit.test.mjs", "tests/scope-merge.test.mjs", "tests/scope-history.test.mjs", "tests/helpers/scope-checkout.mjs", "tests/helpers/scope-repo.mjs", "tests/commits.test.mjs", "tests/team-cli.test.mjs", "scripts/brief.mjs", "scripts/diff-refs.mjs"]
 specs: []
 blocked_by: ["WP-26/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories", "WP-26/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one"]
 started_at: "2026-12-24T15:55:18.222Z"
@@ -58,7 +58,7 @@ Each step is a commit with its tests, and `main` works after each.
 - [x] 4. `waypost merge` with zones: a refusal that leaves the merge in
       progress and prints the restore command. Lands together with step 3,
       after the owner and the live sessions are told.
-- [ ] 5. `agents/reviewer.md` and its rendered copies, the docs, the ADR
+- [x] 5. `agents/reviewer.md` and its rendered copies, the docs, the ADR
       aligned with the code; a critic and a reviewer pass.
 
 ## Implementation Plan
@@ -108,16 +108,19 @@ names its zones, of which the union is made.
    `die` comes with step 3, its first user.
 3. **`commit` with zones**, between the lease check and the team gate, since
    an exit inside the gate would keep its lock.
-   - The tree: with paths, a new index from `read-tree HEAD` and
-     `update-index --add --remove --replace -z --stdin` over the staged
-     list; in every other mode, a merge, cherry-pick, revert or rebase in
+   - The tree: with paths, a new index from `read-tree HEAD` and the
+     entries of the scratch index for the staged list (`update-index
+     --index-info`: over the working tree it stops at a path behind a folder
+     that became a link, and left the whole commit unjudged); in every other mode, a merge, cherry-pick, revert or rebase in
      progress included, `write-tree` of the scratch index. An index with
      unmerged entries is not judged: `git commit` refuses it in its own
      words.
    - No candidate and no pin in the bases or the tree: today's code runs as
      it is.
    - The story is `--story`, else the session's own live claim. A claim on
-     a story that is done in the base is left out, with a note.
+     a story that is done in the base, that a team works on (the team gate
+     refuses an ordinary commit naming it) or that the vault does not have is
+     left out, with a note.
    - The message is refused when its `Waypost-*` trailers are not exactly
      the composed ones, or an author's line begins with `Waypost-Scope-…:`.
    - A refusal exits 4, `--dry-run` as well; the real index is as it was.
@@ -135,9 +138,16 @@ names its zones, of which the union is made.
      annotated tag's own id, over which `commit-tree` failed and the check
      would have warned and let the merge through.
    - The restore file lists the refused paths, but not one a fence commit
-     signed: putting it back would undo the owner's decision. The rest
-     differ from the base, so the base or the index holds each: one path in
-     neither would make git restore none.
+     signed, since putting it back would undo the owner's decision, nor what
+     lies in a folder that the base has as a file: one path git cannot find
+     makes it restore none. A path that no parent of the merge changed may be
+     what another session staged meanwhile: it gets a command that unstages it
+     and leaves its text.
+   - What puts a path back to the base passes the rule, so a commit or a merge
+     that undoes a zone change of this side, not on a remote yet, says whose;
+     the same for an ADR, where undoing or redoing the change is a fence crossing.
+   - A merge that stops, for whatever reason, ends with the command that
+     finishes it, its `--story` and `--task` included.
    - A merge that leaves our side as it was is committed, in every
      repository: after the restore that can be all that is left, and
      `commit` ended in "nothing staged" with the merge in progress.
@@ -147,18 +157,20 @@ names its zones, of which the union is made.
      real one run over a scratch index. An option `merge` does not take is
      refused, and `--force` is forwarded: the claim it passes before the merge
      would otherwise stop the commit after it.
-5. **The ADR**, still `proposed`, is aligned where it says two things or
-   nothing: "cached" discovery is dropped (reading a tree's candidates
+5. **The reviewer role** asks `scope check` about every path of the diff and
+   `scope audit` about commits already made; its report names the zones
+   touched. **The ADR**, still `proposed`, is aligned where it says two things or
+   nothing (its revision 98): "cached" discovery is dropped (reading a tree's candidates
    takes under 0.1 s here); a commit under another first parent is judged, not refused
    unread; an amended commit is judged against the local bases; the exit
-   code of `--dry-run`; an evaluation that cannot run.
+   code of `--dry-run`; an evaluation that cannot run; the flags of `merge`.
 
 **When the check itself cannot run** (git fails, the history is cut):
 a loud warning, and the commit goes on. The ADR says so for a missing blob;
 there is no local override, and a refusal would send the agent to plain git,
 past the leases and the trailers as well. CI decides.
 
-**Cost.** 43 git processes on a refusal and 52 on a pass, the same for 1 and
+**Cost.** 44 git processes on a refusal and 53 on a pass, the same for 1 and
 for 30 zone paths; about 0.75 s more for a commit here, and 0.3 s more in a
 repository without zones, where the bases and the candidates of two trees are
 read to find that out.
@@ -175,24 +187,24 @@ checks, the hook.
 Each names items of the ADR's Acceptance; the list there is the contract
 and is not repeated here.
 
-- [ ] **No zones**: `waypost commit` and `waypost merge` give the same
-      commits, trailers, hooks and index as before.
-- [ ] **Local base**, **Local verdict**, **`commit` with zones**, **`commit`
+- [x] **No zones**: `waypost commit` and `waypost merge` give the same
+      commits, trailers, hooks and index as before. — evidence: tests/scope-commit.test.mjs#"without a zone a commit is as it was: no story from the claim, no word on the message"; tests/scope-merge.test.mjs#"the story and the tasks of a merge are recorded"; tests/scope-merge.test.mjs#"a merge that leaves our side as it was is made"; the reviewer pass compared 24 scenarios with the CLI at 2ca91c7
+- [x] **Local base**, **Local verdict**, **`commit` with zones**, **`commit`
       modes**, **`merge`** and **Messages** hold; a refusal exits 4 before
-      `git commit` with the real index unchanged.
-- [ ] The commands' half of **Zones**, **Story** (a missing claim names
-      `--story`) and **Trailer keys** holds.
-- [ ] **The audit's own zone** holds locally, in `commit` and `scope check`.
-- [ ] A zone of a `proposed` ADR refuses nothing: `commit` and `scope check`
-      say what it would refuse, as a note.
-- [ ] **Text**: printed ids, paths and `why` are escaped.
-- [ ] **CLI**: `scope check` exits 0, 2, 3 and 4 as the ADR says;
-      `scope audit --keys` never passes while signatures are not verified.
-- [ ] **Scale**: the number of git processes a command starts does not grow
+      `git commit` with the real index unchanged. — evidence: tests/scope-cli.test.mjs#"the bases are where a commit left the default branch of each remote"; tests/scope-cli.test.mjs#"the local verdict refuses what the commit touches and warns of the rest"; tests/scope-commit.test.mjs#"a commit is judged where its branch left the remote's"; tests/scope-commit.test.mjs#"a commit into a zone is refused before it is made, and the index stays as it was"; tests/scope-commit.test.mjs#"each hook runs once, and what one adds to the commit is judged after it"; tests/scope-commit.test.mjs#"a check that cannot run warns, and the commit goes on"; tests/scope-commit.test.mjs#"git failing under the check holds no commit back"; tests/scope-commit.test.mjs#"the tree that is judged is the tree that is committed, in every mode"; tests/scope-commit.test.mjs#"what git left in progress is judged as it is committed, and is over then"; tests/scope-commit.test.mjs#"a folder that became a link, a file or a repository hides no change beside it"; tests/scope-merge.test.mjs#"a refused merge stays in progress, and its command puts back the refused paths alone"; tests/scope-merge.test.mjs#"what another session stages during a merge leaves it, and the file stays as it is"; tests/scope-merge.test.mjs#"a folder staged in place of a protected file leaves the merge the same way"; tests/scope-merge.test.mjs#"a path goes back that is a folder now, or lies outside a sparse checkout"; tests/scope-merge.test.mjs#"a merge that takes back what this side did in a zone says whose work goes"; tests/scope-merge.test.mjs#"a dry run refuses what the merge would, and starts none"; tests/commits.test.mjs#"our trailers are read back whatever the message's last paragraph looks like"; tests/scope-history.test.mjs#"trailers are read by git's parser with no repository or configuration"
+- [x] The commands' half of **Zones**, **Story** (a missing claim names
+      `--story`) and **Trailer keys** holds. — evidence: tests/scope-cli.test.mjs#"scope check without a vault, a commit or a zone, and with the audit's own zone"; tests/scope-commit.test.mjs#"a story the zone allows passes, from --story or from the claim"; tests/scope-commit.test.mjs#"a claimed story the base does not hold yet is named, and opens no zone"; tests/scope-commit.test.mjs#"the message names what Waypost writes, and nothing an owner would"; tests/scope-rule.test.mjs#"overlapping zones need the allow of each"
+- [x] **The audit's own zone** holds locally, in `commit` and `scope check`. — evidence: tests/scope-cli.test.mjs#"scope check without a vault, a commit or a zone, and with the audit's own zone"; tests/scope-commit.test.mjs#"without a zone a commit is as it was: no story from the claim, no word on the message"
+- [x] A zone of a `proposed` ADR refuses nothing: `commit` and `scope check`
+      say what it would refuse, as a note. — evidence: tests/scope-commit.test.mjs#"what a proposed ADR would protect is a note"; tests/scope-cli.test.mjs#"scope check answers before an edit, each path on its line"
+- [x] **Text**: printed ids, paths and `why` are escaped. — evidence: tests/scope-cli.test.mjs#"a refusal says which zone, whose commits and what would settle it"; tests/scope-merge.test.mjs#"a merge that takes back what this side did in a zone says whose work goes"
+- [x] **CLI**: `scope check` exits 0, 2, 3 and 4 as the ADR says;
+      `scope audit --keys` never passes while signatures are not verified. — evidence: tests/scope-cli.test.mjs#"scope check answers before an edit, each path on its line"; tests/scope-cli.test.mjs#"scope check and audit exit 2 on what they cannot take"; tests/scope-cli.test.mjs#"scope audit is the rule over a range, without the signatures"
+- [x] **Scale**: the number of git processes a command starts does not grow
       with the number of zone paths; a path that is not valid UTF-8 is
-      named in a refusal and in `scope check` once, as "lies in every zone".
+      named in a refusal and in `scope check` once, as "lies in every zone". — evidence: tests/scope-commit.test.mjs#"a commit of many protected paths starts as many git processes as one of a single path"; tests/scope-history.test.mjs#"the number of git processes does not follow the number of zone paths"; tests/scope-rule.test.mjs#"a path that is not valid UTF-8 lies in every zone, and only where there is one"
 - [ ] `npm test` passes on Node 20, 22 and 24.
-- [ ] A critic pass on the code.
+- [x] A critic pass on the code. — evidence: docs/vault/adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md, the entry "Revision 98" under Verification
 
 ## Final Summary
 
@@ -236,4 +248,4 @@ and is not repeated here.
 
 ---
 
-*Last updated: 2026-12-24*
+*Last updated: 2026-12-26*

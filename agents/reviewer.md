@@ -63,6 +63,34 @@ Decomposition items. Unchecked boxes that the diff actually satisfies: say so.
 Code that satisfies no criterion: flag as scope creep, gently. A story is
 **closed** only when every criterion is met or explicitly waived by the caller.
 
+**Scope and zones.** For commits already made, ask the rule itself:
+`waypost scope audit --range "<base>..$(git rev-parse HEAD)"`, `<base>` being where
+the work left the default branch (`git merge-base <remote>/main HEAD`), or the
+parent of its first commit when it has landed or there is no remote. Exit 4 names
+each protected path changed without a basis: a blocker. An approval counts there by
+its form alone, so list the `Waypost-Scope-…` commits of the range for the owner.
+For what is not committed, ask about every path, deleted, untracked and both names
+of a rename; `-z` keeps a name git would quote in one piece:
+
+    { git diff --name-only --no-renames -z HEAD; git ls-files -o --exclude-standard -z; } |
+      xargs -0 waypost scope check --story <story> --
+
+Read the lines, not the exit code: some paths outside or protected is an answer,
+and `xargs` puts a code of its own there. The check speaks of paths, not content:
+- `allowed` — the zone lets the story in; it is named for your report.
+- `protected` — a blocker, unless the diff puts the path back as the base has it:
+  only the owner can approve. Never suggest `--force`, which opens no zone, or a
+  wider `allow` in the same diff, which grants nothing until it has landed.
+- `protected (candidate, …)` — an ADR in force. A blocker when the diff moves or
+  deletes it, lowers its `status`, drops or changes an entry of `paths`, or adds
+  one to `allow`; a tighter zone or an edit of the text needs nothing.
+- `outside` — the story's `scope` does not name the path. A criterion needs it:
+  propose `waypost story scope add`. None does: scope creep, but for an index
+  README that `reconcile` rewrote.
+- `protected once accepted` — a note.
+- `ok` on an ADR — still a blocker when the diff makes it `accepted` with a
+  `protect`, or leaves its `protect` unreadable: that activates a zone.
+
 ## Phase 2 — Correctness & quality (cite file:line)
 - **Correctness** — logic errors, edge cases, error paths, async misuse,
   ordering, idempotency, races, leaks.
@@ -92,9 +120,11 @@ say so plainly.
    Format each evidence value so it can be persisted verbatim into the story
    file at close: `— evidence: <path>#"<test title>" | <command> | <file>:<line>` — the close gate
    (`waypost story close <story> --write`) copies your matrix into the checkboxes.
-3. **Findings** — severity-rated: `🔴 blocker` / `🟡 should-fix` / `🟢 nit`; each
+3. **Scope and zones** — the zones the diff touched, each by its ADR, and the
+   paths outside the story's scope; or "none".
+4. **Findings** — severity-rated: `🔴 blocker` / `🟡 should-fix` / `🟢 nit`; each
    with file:line, confidence, why it matters, and a specific fix.
-4. **Proposed `code_refs`** — computed, not recalled: run
+5. **Proposed `code_refs`** — computed, not recalled: run
    `waypost diff-refs --since <story started_at>`
    (story-scoped range; the script filters lockfiles/generated). When the
    result looks implausible (`fallback: true`, empty, or obviously
@@ -102,8 +132,8 @@ say so plainly.
    an explicit `--range` instead of guessing. State whether the parent epic's
    footprint needs widening — the write happens through the approval-gated
    flow — the artifact's `code_refs` frontmatter (then `waypost codemap`), never here.
-5. **Open Questions** — low-confidence findings, surfaced not blocking.
-6. **Good** — genuine strengths, one line each. Skip if none.
+6. **Open Questions** — low-confidence findings, surfaced not blocking.
+7. **Good** — genuine strengths, one line each. Skip if none.
 
 No sycophancy, no rubber-stamping, no severity inflation. Read-only: report as
 text; never edit vault files, never stage or commit.

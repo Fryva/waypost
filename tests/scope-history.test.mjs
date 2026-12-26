@@ -2,6 +2,7 @@
 import "./env.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -148,9 +149,17 @@ test("trailers are read by git's parser with no repository or configuration", (t
   };
   const read = () => readTrailers(Object.keys(messages).map((m) => Buffer.from(m)));
   assert.deepEqual(read(), Object.values(messages));
-  writeFileSync(join(repo.dir, ".gitconfig"), '[trailer "ok"]\n\tkey = Waypost-Scope-Approval\n');
-  withEnv({ HOME: repo.dir, USERPROFILE: repo.dir, XDG_CONFIG_HOME: undefined, GIT_CONFIG_GLOBAL: undefined }, () =>
-    assert.deepEqual(read(), Object.values(messages)));
+  // Each way git reads an alias from outside a repository, `clean` having none.
+  const clean = scopeRepo(t), at = (name, text) => { writeFileSync(join(repo.dir, name), text); return join(repo.dir, name); };
+  const alias = at(".gitconfig", '[trailer "ok"]\n\tkey = Waypost-Scope-Approval\n'), conditional = at("conditional", '[includeIf "gitdir:**"]\n\tpath = .gitconfig\n');
+  for (const env of [{ HOME: repo.dir, USERPROFILE: repo.dir, XDG_CONFIG_HOME: undefined, GIT_CONFIG_GLOBAL: undefined }, { GIT_CONFIG_GLOBAL: conditional }, { GIT_CONFIG_SYSTEM: alias, GIT_CONFIG_NOSYSTEM: undefined },
+    { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "trailer.ok.key", GIT_CONFIG_VALUE_0: "Waypost-Scope-Approval" }, { GIT_CONFIG_PARAMETERS: "'trailer.ok.key'='Waypost-Scope-Approval'" }]) {
+    withEnv(env, () => {
+      const git = spawnSync("git", ["interpret-trailers", "--parse"], { cwd: clean.dir, input: "subject\n\nok: yes\n", encoding: "utf8" });
+      assert.match(git.stdout, /^Waypost-Scope-Approval: yes$/m, `git itself reads it: ${Object.keys(env)}`);
+      assert.deepEqual(read(), Object.values(messages));
+    });
+  }
   let head = root;
   const ids = Object.keys(messages).map((message, i) => (head = repo.commit([head], files({ a: String(i) }), message)));
   const range = new Map(gitHistory(openRepository(repo.dir)).range(root, head).map((c) => [c.id, c.trailers]));
