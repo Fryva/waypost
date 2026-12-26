@@ -13,7 +13,7 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 40  # the full suite takes about 25 min on a hosted runner (2026-10-11)
+    timeout-minutes: 40  # the full suite takes 9 to 15 min on a hosted runner (2026-12-26)
     permissions:
       contents: write  # the GitHub Release below
       id-token: write   # lets npm attach build provenance to the release
@@ -38,8 +38,9 @@ jobs:
             exit 1
           fi
 
-      # No dependencies, so nothing to install — just the invariant tests.
-      - run: npm test
+      # No dependencies, so nothing to install — just the invariant tests, on
+      # every core of the runner, as in ci.yml.
+      - run: npm test -- --test-concurrency=$(nproc)
 
       - run: npm publish --provenance --access public
         env:

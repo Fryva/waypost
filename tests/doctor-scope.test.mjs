@@ -394,9 +394,12 @@ test("the release before these fields reads a vault that holds them, and finds w
   assert.deepEqual(doctor(OLD).filter((f) => f.level === "issue"), []);
 });
 
-test("every workflow that runs the tests fetches the tags", () => {
+test("every workflow that runs the tests fetches the tags and takes the whole runner", () => {
   const dir = join(ROOT, ".github", "workflows");
-  const running = readdirSync(dir).map((name) => readFileSync(join(dir, name), "utf8")).filter((text) => /run: npm test$/m.test(text));
+  const running = readdirSync(dir).map((name) => readFileSync(join(dir, name), "utf8")).filter((text) => /\bnpm test\b/.test(text));
   assert.ok(running.length >= 2);
-  for (const text of running) assert.match(text, /uses: actions\/checkout@\S+\n\s+with:\n\s+fetch-depth: 0$/m);
+  for (const text of running) {
+    assert.match(text, /uses: actions\/checkout@\S+\n\s+with:\n\s+fetch-depth: 0$/m);
+    assert.match(text, /run: npm test -- --test-concurrency=\$\(nproc\)$/m);
+  }
 });
