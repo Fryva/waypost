@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `waypost prompt heavy` says a full test run goes to the end: `cargo test --no-fail-fast`, `./gradlew test --continue`, so one red test does not hide the suites after it and cost another full run.
 
+- A span of time is read the same way wherever one is typed: `run --heavy --wait`, `--stall` and `--max-time`, `capacity --stall`, `WAYPOST_HEAVY_WAIT` and `sessions --older-than` take `90s`, `30m`, `2h`, `1.5h`, `1h30m`, `1d` and the words (`2 hours`). `run --heavy` knew only whole seconds and minutes, so agents kept passing `--wait 2h` and nothing was started. A number with no unit is still refused, never guessed, and a refusal now prints a whole command that works. A `--stall` longer than the standing value stays the owner's in any unit. `--max-time 0s` is refused, where it killed the job at once, and `capacity --stall=<dur>`, which was ignored without a word, is read (WP-18).
+
 ### Fixed
 
 - Several co-authors in `WAYPOST_COAUTHOR`, a line each, are a trailer each.

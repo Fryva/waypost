@@ -16,7 +16,7 @@ import {
   beat, peers, acquire, release, readLeases, winnerOf, storageOf, presenceDir, leaseDir, vaultRel,
   prunePresence, pruneOldPlace, clearPresence, harnessProcess, LIVE_WINDOW_MS, sharedTree, vaultOffset, processGone, processTable, startTicks, coordinationDirs,
 } from "../scripts/presence.mjs";
-import { claimsOf, parseDuration } from "../scripts/sessions.mjs";
+import { claimsOf } from "../scripts/sessions.mjs";
 import { leaseRunEnd } from "../scripts/presence-lease-groups.mjs";
 import { gitCommonDir } from "../scripts/lib.mjs";
 import { checkPortableNames, checkProcessTable } from "../scripts/doctor.mjs";
@@ -189,13 +189,6 @@ test("`waypost sessions --prune` also prunes stale presence, and the text mode h
 });
 
 test("`--older-than` lowers the reaping threshold explicitly, and never reaps a session still running here", () => {
-  assert.equal(parseDuration("90m"), 5_400_000);
-  assert.equal(parseDuration("1.5h"), 5_400_000);
-  assert.equal(parseDuration("2d"), 172_800_000);
-  assert.equal(parseDuration("0s"), null, "a threshold of nothing is not a threshold");
-  assert.equal(parseDuration("6"), null);
-  assert.equal(parseDuration("6x"), null);
-
   const { proj, vault } = project();
   const me = hostname().split(".")[0];
   const run = (args) => spawnSync(process.execPath, [Waypost, ...args], {
@@ -213,14 +206,19 @@ test("`--older-than` lowers the reaping threshold explicitly, and never reaps a 
     assert.equal(prunePresence(vault, { self: "me", maxAgeMs: 6 * 3600e3, dryRun: true }), 1);
   });
 
-  const bad = run(["sessions", "--prune", "--older-than", "6x", "--json"]);
-  assert.notEqual(bad.status, 0);
-  assert.match(bad.stderr, /span like 6h/);
+  // "0s" and "0.0001s": a threshold of nothing is not a threshold.
+  for (const [span, why] of [["6x", /not a span of time/], ["6", /no unit/], ["0s", /too short/], ["0.0001s", /too short/]]) {
+    const bad = run(["sessions", "--prune", "--older-than", span, "--json"]);
+    assert.equal(bad.status, 1, span);
+    assert.match(bad.stderr, why);
+    assert.match(bad.stderr, /nothing was pruned\n  for example: waypost sessions --prune --older-than 6h$/m);
+    assert.ok(readdirSync(pdir(vault)).includes("seven-h.json"), span);
+  }
   const alone = run(["sessions", "--older-than", "6h", "--json"]);
   assert.notEqual(alone.status, 0);
   assert.match(alone.stderr, /only means something with --prune/);
 
-  const pruned = JSON.parse(run(["sessions", "--prune", "--older-than", "6h", "--json"]).stdout);
+  const pruned = JSON.parse(run(["sessions", "--prune", "--older-than", "5h60m", "--json"]).stdout);
   assert.equal(pruned.older_than_ms, 6 * 3600e3);
   assert.equal(pruned.pruned_presence, 1, "seven hours is past six; five is not");
   const left = readdirSync(pdir(vault));

@@ -35,6 +35,7 @@ import {
   sharedTree, sharedWith, SHARED_TREE_ADVICE, coordinationDirs,
 } from "./presence.mjs";
 import { leaseRunEnd } from "./presence-lease-groups.mjs";
+import { badDuration, parseDuration } from "./lib-duration.mjs";
 import {
   readConfig,
   projectRoot,
@@ -86,15 +87,6 @@ export function claimsOf(vault, { windowMs = CLAIM_WINDOW_MS, now = Date.now() }
 function die(msg) {
   process.stderr.write(`waypost sessions: ${msg}\n`);
   process.exit(1);
-}
-
-// `--older-than 6h`: a span as <number><s|m|h|d>. Null for anything else,
-// including zero — a threshold of nothing is not a threshold.
-export function parseDuration(s) {
-  const m = String(s || "").trim().match(/^(\d+(?:\.\d+)?)\s*([smhd])$/i);
-  if (!m) return null;
-  const ms = Math.round(Number(m[1]) * { s: 1e3, m: 60e3, h: 3600e3, d: 86400e3 }[m[2].toLowerCase()]);
-  return ms > 0 ? ms : null;
 }
 
 const BARE = ["--touch", "--release", "--end", "--prune", "--json"], VALUED = ["--claim", "--older-than", "--id"];
@@ -153,7 +145,8 @@ function main() {
   if (oi !== -1) {
     if (!args.includes("--prune")) die("--older-than only means something with --prune");
     maxAgeMs = parseDuration(args[oi + 1]);
-    if (!maxAgeMs) die(`--older-than needs a span like 6h, 90m or 2d (got ${JSON.stringify(args[oi + 1] || "")})`);
+    // Zero is refused too: a threshold of nothing is not a threshold.
+    if (!maxAgeMs) die(`--older-than ${badDuration(args[oi + 1])}; nothing was pruned\n  for example: waypost sessions --prune --older-than 6h`);
     out.older_than_ms = maxAgeMs;
   }
   if (args.includes("--prune")) {

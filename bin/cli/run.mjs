@@ -3,10 +3,11 @@ import { askYesNo, ensureMachineStateDir, stateWriteHint } from "../../scripts/l
 import { autoCleanup } from "./auto-clean.mjs";
 import { INHERITED_HARNESS, INHERITED_PROC, INHERITED_SESSION_ID, ROOT, SCRIPT_URL, fail, flag, opt, projectRoot, splitAtTerminator } from "./core.mjs";
 import { appendCleanLog } from "./remove.mjs";
-import { EX_TEMPFAIL, REASON_PRINT_MS, WAIT_POLL_MS, claimSlot, delay, parseDuration, recordAuthority, recordJob, shellQuote, signalNumber, slotWhere, slotsDir } from "./slots.mjs";
+import { EX_TEMPFAIL, REASON_PRINT_MS, WAIT_POLL_MS, claimSlot, delay, recordAuthority, recordJob, shellQuote, signalNumber, slotWhere, slotsDir } from "./slots.mjs";
 import { DEFAULT_STALL_MS, SAMPLE_MS, Watch, diagnostics, killJob, redact, sample, scopeOf, treeLines } from "../../scripts/watchdog.mjs";
 import { readStallSetting, writeStallRecord } from "../../scripts/stall-record.mjs";
 import { settleSessionProject } from "../../scripts/session-project.mjs";
+import { badDuration, parseDuration } from "../../scripts/lib-duration.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants as fsConstants, readFileSync, statSync, writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
@@ -224,11 +225,17 @@ async function runHeavy(argv, claim, where, mods, opts = { stallMs: null, maxMs:
   if (killed) { if (killed.block) process.stderr.write(killed.block); process.exit(status); }
 }
 
-// waypost run --heavy [--wait <Ns|Nm|Nh>] [--beside-agents] -- <argv…>. No wait: refuse at once,
+// waypost run --heavy [--wait <dur>] [--beside-agents] -- <argv…>. No wait: refuse at once,
 // with the reason and the exact retry command, exit EX_TEMPFAIL. --wait
 // retries every 5 seconds until the deadline, repeating the reason every 30.
 // How long a disk refusal waits for the deleter of what its own cleanup renamed.
 const DELETER_GRACE_MS = 30000;
+
+// A refused span comes with a whole command that works: an agent that sent the
+// run to the background reads the refusal late, and must not guess again.
+function spanRefusal(argv, name, spec, example, least) {
+  return `${name} ${badDuration(spec, least)}; nothing was started\n  for example: waypost run --heavy ${name} ${example} -- ${argv.map(shellQuote).join(" ")}`;
+}
 
 // --stall <dur>|off, --on-stall kill|report, --max-time <dur>. The standing
 // value is the owner's (`capacity --stall`); a switch that weakens the watchdog
@@ -242,14 +249,15 @@ async function watchOptions(args, argv, presence) {
   const stallSpec = opt(args, "--stall"), onSpec = opt(args, "--on-stall"), maxSpec = opt(args, "--max-time");
   if (maxSpec != null) {
     out.maxMs = parseDuration(maxSpec);
-    if (out.maxMs == null) return { refused: `--max-time expects <N>s, <N>m or <N>h, got "${maxSpec}"` };
+    // Zero would kill every job at its first sample.
+    if (out.maxMs == null || out.maxMs < 1000) return { refused: spanRefusal(argv, "--max-time", maxSpec, "1h", "at least 1s") };
   }
   const weakens = [];
   if (stallSpec != null) {
     if (stallSpec === "off") { out.stallMs = null; weakens.push("--stall off"); }
     else {
       const ms = parseDuration(stallSpec);
-      if (ms == null || ms < 6000) return { refused: `--stall expects off or <N>s/<N>m/<N>h of at least 6s, got "${stallSpec}"` };
+      if (ms == null || ms < 6000) return { refused: spanRefusal(argv, "--stall", stallSpec, "2m", "at least 6s") };
       if (base == null || ms > base) weakens.push(`--stall ${stallSpec}`);
       out.stallMs = ms;
     }
@@ -279,13 +287,13 @@ async function watchOptions(args, argv, presence) {
 async function handleRun(args) {
   if (!flag(args, "--heavy")) fail('run: only "run --heavy -- <argv…>" is supported (see `waypost help`)');
   const { tail: argv } = splitAtTerminator(args);
-  if (!argv.length) fail("run --heavy: usage: waypost run --heavy [--wait <Ns|Nm|Nh>] [--beside-agents] -- <argv…>");
+  if (!argv.length) fail("run --heavy: usage: waypost run --heavy [--wait <dur>] [--beside-agents] -- <argv…>");
 
   let waitMs = null;
   const waitSpec = opt(args, "--wait");
   if (waitSpec != null) {
     waitMs = parseDuration(waitSpec);
-    if (waitMs == null) fail(`run --heavy: --wait expects <N>s, <N>m or <N>h, got "${waitSpec}"`);
+    if (waitMs == null) fail(`run --heavy: ${spanRefusal(argv, "--wait", waitSpec, "30m")}`);
   }
 
   let capacity, presence;

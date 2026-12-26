@@ -195,14 +195,6 @@ function recordJob(file, pid, presence) {
   try { writeFileAtomic(file, JSON.stringify({ ...rec, job }, null, 2) + "\n"); } catch {}
 }
 
-// <N>s, <N>m or <N>h (30s, 10m, 2h) — anything else fails fast rather than
-// guessing.
-function parseDuration(spec) {
-  const m = String(spec).match(/^(\d+)([smh])$/);
-  if (!m) return null;
-  return Number(m[1]) * { s: 1000, m: 60_000, h: 3_600_000 }[m[2]];
-}
-
 function signalNumber(sig) {
   return (osConstants.signals && osConstants.signals[sig]) || 0;
 }
@@ -216,4 +208,4 @@ function shellQuote(arg) {
   return process.platform === "win32" ? `"${s.replace(/"/g, '\\"')}"` : `'${s.replace(/'/g, "'\\''")}'`;
 }
 
-export { slotsDir, legacySlotsDirs, EX_TEMPFAIL, WAIT_POLL_MS, REASON_PRINT_MS, delay, selfMarker, slotWhere, claimSlot, recordAuthority, recordJob, parseDuration, signalNumber, shellQuote };
+export { slotsDir, legacySlotsDirs, EX_TEMPFAIL, WAIT_POLL_MS, REASON_PRINT_MS, delay, selfMarker, slotWhere, claimSlot, recordAuthority, recordJob, signalNumber, shellQuote };

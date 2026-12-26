@@ -1,6 +1,6 @@
 ---
 description: Run heavy work (builds, full test suites, simulator/emulator boots, whole-disk scans, background agents that build or test) through waypost's machine-wide slot instead of outside it, and check capacity before launching parallel heavy agents.
-argument-hint: "-- <cmd…> [--wait <Ns|Nm>]"
+argument-hint: "[--wait 2h] -- <cmd…>"
 ---
 
 You are about to run heavy work under waypost.
@@ -49,7 +49,7 @@ this is not scoped to the current project.
    and what was idle. **On 124, read that block** (a command can return 124
    on its own; without the block it is the command's code). Do not rerun the
    same command outside waypost: find why it hangs (diagnostics path in the
-   block, `waypost capacity` lists the last 24 h). `--max-time <Nm>` kills
+   block, `waypost capacity` lists the last 24 h). `--max-time 1h` kills
    after a duration as "overrun": report that, it is not a hang. `--stall off`,
    `--on-stall report` and a longer `--stall` are the owner's call, refused
    to an agent. Do not poll a running job: use the harness's completion
@@ -76,8 +76,9 @@ this is not scoped to the current project.
    owner's call, not an agent's. Either:
    - report the reason to whoever is waiting on it and stop, or
    - retry later, or
-   - pass `--wait <Ns|Nm>` to wait for a slot instead of failing at once (it
-     still exits 75 at the deadline if none opened up).
+   - pass `--wait 2h` (`90s`, `30m`, `1h30m`), before the `--`, to wait for a
+     slot instead of failing at once (it still exits 75 at the deadline if none
+     opened up).
 
    Falling back to running the command directly is exactly the pattern that
    froze the machine this rule exists to prevent.

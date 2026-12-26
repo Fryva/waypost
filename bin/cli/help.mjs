@@ -205,13 +205,13 @@ PROCEDURES
                            live-looking holder unless --force is given
   run --heavy -- <cmd…>    claim a machine-wide slot, run at lowered priority
                            (nice +10), and release it on exit
-                           [--wait <Ns|Nm|Nh>] (refused: exit 75, with the
+                           [--wait <dur>] (refused: exit 75, with the
                            reason and the retry command); refused beside
                            live waypost team peers too, unless the owner
                            passes [--beside-agents]
                            [--stall <dur>|off] [--on-stall kill|report]
                            [--max-time <dur>]: a job idle for --stall (5m)
-                           is killed, exit 124
+                           is killed, exit 124; <dur> is 90s, 30m, 2h, 1h30m
   capacity --stall <dur>|off  the owner's standing stall window
 
 HARNESS-AGNOSTIC

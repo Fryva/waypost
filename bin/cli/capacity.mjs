@@ -5,7 +5,7 @@ import { legacySlotsDirs, slotsDir } from "./slots.mjs";
 import { appendCleanLog } from "./remove.mjs";
 import { peerLine, peersDir, readPeers, unreadReason } from "../../scripts/heavy-jobs.mjs";
 import { readStallRecords, readStallSetting, stallLine } from "../../scripts/stall-record.mjs";
-import { parseDuration } from "./slots.mjs";
+import { badDuration, parseDuration } from "../../scripts/lib-duration.mjs";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 
@@ -30,9 +30,9 @@ async function handleCapacity(args) {
     return;
   }
 
-  const stallArg = args.findIndex((a) => a === "--stall");
-  if (stallArg >= 0) {
-    await handleCapacityStall(args[stallArg + 1], presence, flag(args, "--json"));
+  const stall = opt(args, "--stall");
+  if (stall != null) {
+    await handleCapacityStall(stall, presence, flag(args, "--json"));
     return;
   }
 
@@ -94,7 +94,7 @@ async function handleCapacity(args) {
   if (standing) process.stdout.write(`\nstall watchdog: ${standing.off ? "off (owner's setting)" : `${Math.round(standing.stall_ms / 1000)} s (owner's setting)`}\n`);
 }
 
-// waypost capacity --stall <Ns|Nm|off>: the owner's standing value for the
+// waypost capacity --stall <dur>|off: the owner's standing value for the
 // stall watchdog. Weakening it (off, or longer than the standing value) is the
 // owner's alone: refused under a harness and without a terminal, asked y/N.
 async function handleCapacityStall(spec, presence, json) {
@@ -104,8 +104,8 @@ async function handleCapacityStall(spec, presence, json) {
   let next;
   if (spec === "off") next = { off: true };
   else {
-    const ms = spec ? parseDuration(spec) : null;
-    if (ms == null || ms < 30_000) fail("capacity --stall: expects off or <N>s/<N>m/<N>h of at least 30s");
+    const ms = parseDuration(spec);
+    if (ms == null || ms < 30_000) fail(`capacity --stall: ${badDuration(spec, "at least 30s")}; nothing was set\n  for example: waypost capacity --stall 5m`);
     next = { stall_ms: ms };
   }
   const weakens = next.off ? curMs != null : curMs != null && next.stall_ms > curMs;

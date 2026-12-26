@@ -63,6 +63,28 @@ test("scripts/test.mjs: a busy machine refuses at once (exit 75) and never spawn
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
+test("scripts/test.mjs: WAYPOST_HEAVY_WAIT takes any span, and one it cannot read is refused by its own name", () => {
+  const home = mkdtempSync(join(tmpdir(), "waypost-testrunner-"));
+  const start = (wait) => spawnSync(process.execPath, [join(REPO, "scripts", "test.mjs")], {
+    encoding: "utf8", cwd: REPO, timeout: 15000,
+    env: {
+      ...ambientEnv(),
+      HOME: home, USERPROFILE: home, XDG_STATE_HOME: home, LOCALAPPDATA: home,
+      WAYPOST_NO_BEAT: "1", WAYPOST_HEAVY_WAIT: wait,
+      WAYPOST_CAPACITY_PROBE: JSON.stringify({ cores: 1, busy: 1, available: 8 * GB, total: 16 * GB }),
+    },
+  });
+  try {
+    const waited = start("1 sec");
+    assert.equal(waited.status, 75, waited.stderr);
+    assert.match(waited.stderr, /waiting — /);
+    const bad = start("7200");
+    assert.equal(bad.status, 1, bad.stderr);
+    assert.equal(bad.stderr, 'scripts/test.mjs: WAYPOST_HEAVY_WAIT "7200" has no unit (7200s, 7200m or 7200h); no test was run\n'
+      + "  for example: WAYPOST_HEAVY_WAIT=30m npm test\n");
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
 test("node --check passes on scripts/test.mjs", () => {
   const r = spawnSync(process.execPath, ["--check", join(REPO, "scripts", "test.mjs")], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
