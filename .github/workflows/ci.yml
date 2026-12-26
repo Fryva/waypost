@@ -22,8 +22,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
-      # No dependencies: nothing to install.
-      - run: npm test
+      # No dependencies: nothing to install. `npm test` alone takes a quarter of
+      # the cores, one file at a time here; nothing else runs on this machine.
+      - run: npm test -- --test-concurrency=$(nproc)
         env:
           WAYPOST_HEAVY_WAIT: '5m'
           # A hosted runner is disposable and has about 25-30 GB free, near the

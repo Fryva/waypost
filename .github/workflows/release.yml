@@ -38,8 +38,9 @@ jobs:
             exit 1
           fi
 
-      # No dependencies, so nothing to install — just the invariant tests.
-      - run: npm test
+      # No dependencies, so nothing to install — just the invariant tests, on
+      # every core of the runner, as in ci.yml.
+      - run: npm test -- --test-concurrency=$(nproc)
 
       - run: npm publish --provenance --access public
         env:
