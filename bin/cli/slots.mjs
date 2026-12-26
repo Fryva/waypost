@@ -195,13 +195,12 @@ function recordJob(file, pid, presence) {
   try { writeFileAtomic(file, JSON.stringify({ ...rec, job }, null, 2) + "\n"); } catch {}
 }
 
-// <N>s or <N>m only, the ADR's own examples (30s, 10m) — anything else fails
-// fast rather than guessing.
+// <N>s, <N>m or <N>h (30s, 10m, 2h) — anything else fails fast rather than
+// guessing.
 function parseDuration(spec) {
-  const m = String(spec).match(/^(\d+)(s|m)$/);
+  const m = String(spec).match(/^(\d+)([smh])$/);
   if (!m) return null;
-  const n = Number(m[1]);
-  return m[2] === "m" ? n * 60_000 : n * 1000;
+  return Number(m[1]) * { s: 1000, m: 60_000, h: 3_600_000 }[m[2]];
 }
 
 function signalNumber(sig) {

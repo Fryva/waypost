@@ -224,7 +224,7 @@ async function runHeavy(argv, claim, where, mods, opts = { stallMs: null, maxMs:
   if (killed) { if (killed.block) process.stderr.write(killed.block); process.exit(status); }
 }
 
-// waypost run --heavy [--wait <Ns|Nm>] [--beside-agents] -- <argv…>. No wait: refuse at once,
+// waypost run --heavy [--wait <Ns|Nm|Nh>] [--beside-agents] -- <argv…>. No wait: refuse at once,
 // with the reason and the exact retry command, exit EX_TEMPFAIL. --wait
 // retries every 5 seconds until the deadline, repeating the reason every 30.
 // How long a disk refusal waits for the deleter of what its own cleanup renamed.
@@ -242,14 +242,14 @@ async function watchOptions(args, argv, presence) {
   const stallSpec = opt(args, "--stall"), onSpec = opt(args, "--on-stall"), maxSpec = opt(args, "--max-time");
   if (maxSpec != null) {
     out.maxMs = parseDuration(maxSpec);
-    if (out.maxMs == null) return { refused: `--max-time expects <N>s or <N>m, got "${maxSpec}"` };
+    if (out.maxMs == null) return { refused: `--max-time expects <N>s, <N>m or <N>h, got "${maxSpec}"` };
   }
   const weakens = [];
   if (stallSpec != null) {
     if (stallSpec === "off") { out.stallMs = null; weakens.push("--stall off"); }
     else {
       const ms = parseDuration(stallSpec);
-      if (ms == null || ms < 6000) return { refused: `--stall expects off or <N>s/<N>m of at least 6s, got "${stallSpec}"` };
+      if (ms == null || ms < 6000) return { refused: `--stall expects off or <N>s/<N>m/<N>h of at least 6s, got "${stallSpec}"` };
       if (base == null || ms > base) weakens.push(`--stall ${stallSpec}`);
       out.stallMs = ms;
     }
@@ -279,13 +279,13 @@ async function watchOptions(args, argv, presence) {
 async function handleRun(args) {
   if (!flag(args, "--heavy")) fail('run: only "run --heavy -- <argv…>" is supported (see `waypost help`)');
   const { tail: argv } = splitAtTerminator(args);
-  if (!argv.length) fail("run --heavy: usage: waypost run --heavy [--wait <Ns|Nm>] [--beside-agents] -- <argv…>");
+  if (!argv.length) fail("run --heavy: usage: waypost run --heavy [--wait <Ns|Nm|Nh>] [--beside-agents] -- <argv…>");
 
   let waitMs = null;
   const waitSpec = opt(args, "--wait");
   if (waitSpec != null) {
     waitMs = parseDuration(waitSpec);
-    if (waitMs == null) fail(`run --heavy: --wait expects <N>s or <N>m, got "${waitSpec}"`);
+    if (waitMs == null) fail(`run --heavy: --wait expects <N>s, <N>m or <N>h, got "${waitSpec}"`);
   }
 
   let capacity, presence;

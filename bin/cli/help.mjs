@@ -205,7 +205,7 @@ PROCEDURES
                            live-looking holder unless --force is given
   run --heavy -- <cmd…>    claim a machine-wide slot, run at lowered priority
                            (nice +10), and release it on exit
-                           [--wait <Ns|Nm>] (refused: exit 75, with the
+                           [--wait <Ns|Nm|Nh>] (refused: exit 75, with the
                            reason and the retry command); refused beside
                            live waypost team peers too, unless the owner
                            passes [--beside-agents]

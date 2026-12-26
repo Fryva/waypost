@@ -30,7 +30,7 @@ import {
 import { machineStateDir } from "../scripts/lib.mjs";
 import { hostSlug, processTable, processGone, startTicks } from "../scripts/presence.mjs";
 import { acquireLock, lockOwnerGone } from "../scripts/machine-lock.mjs";
-import { claimSlot } from "../bin/cli/slots.mjs";
+import { claimSlot, parseDuration } from "../bin/cli/slots.mjs";
 import { ambientEnv } from "./env.mjs";
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -557,6 +557,21 @@ test("run --heavy: the retry line quotes an argument that is not plain, so it pa
     assert.equal(r.status, 75);
     const quoted = process.platform === "win32" ? '"setTimeout(() => {}, 1)"' : "'setTimeout(() => {}, 1)'";
     assert.ok(r.stderr.includes(`retry: waypost run --heavy -- node -e ${quoted}`), r.stderr);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test("parseDuration: seconds, minutes and hours, nothing else", () => {
+  assert.equal(parseDuration("30s"), 30_000);
+  assert.equal(parseDuration("120m"), 7_200_000);
+  assert.equal(parseDuration("2h"), 7_200_000);
+  for (const bad of ["2", "2d", "1.5h", "h", ""]) assert.equal(parseDuration(bad), null);
+});
+
+test("run --heavy --wait 2h: hours are accepted", () => {
+  const home = tmpHome();
+  try {
+    const r = runCli(["run", "--heavy", "--wait", "2h", "--", "node", "-e", "process.exit(7)"], heavyEnv(home));
+    assert.equal(r.status, 7, r.stderr);
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 

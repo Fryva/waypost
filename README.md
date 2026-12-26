@@ -200,7 +200,7 @@ honest.
 | `waypost team …` | experimental: teams of several tools and models under an owner-assigned leader (`create`, `roles`, `plan`, `host`); see `docs/team-coordination.md` |
 | `waypost status` | a summary of the setup and role state |
 | `waypost capacity [--json]` | the machine's real free resources now, and how many more heavy jobs it can take |
-| `waypost run --heavy [--wait <Ns\|Nm>] -- <cmd…>` | claim a machine-wide slot for heavy work (a build, a full test suite, a simulator boot, a whole-disk scan) |
+| `waypost run --heavy [--wait <Ns\|Nm\|Nh>] -- <cmd…>` | claim a machine-wide slot for heavy work (a build, a full test suite, a simulator boot, a whole-disk scan) |
 
 Run `waypost help` for the full list.
 

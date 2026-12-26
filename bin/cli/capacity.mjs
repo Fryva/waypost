@@ -105,7 +105,7 @@ async function handleCapacityStall(spec, presence, json) {
   if (spec === "off") next = { off: true };
   else {
     const ms = spec ? parseDuration(spec) : null;
-    if (ms == null || ms < 30_000) fail("capacity --stall: expects off or <N>s/<N>m of at least 30s");
+    if (ms == null || ms < 30_000) fail("capacity --stall: expects off or <N>s/<N>m/<N>h of at least 30s");
     next = { stall_ms: ms };
   }
   const weakens = next.off ? curMs != null : curMs != null && next.stall_ms > curMs;
