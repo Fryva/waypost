@@ -38,19 +38,19 @@
 //
 // CLI: node commit.mjs -m <msg> [--story <path|id>] [--task <id>]… [--all] [--force]
 //                      [--all | --tracked] [--dry-run] [--no-reconcile] [-- <pathspec>…]
-//      node commit.mjs --merge <ref> [-m <msg>]
+//      node commit.mjs --merge <ref> [-m <msg>] [--story <path|id>] [--task <id>]… [--force] [--dry-run]
 //      node commit.mjs --log [--story <id>] [--task <id>] [--session <id>] [--harness <id>]
 //                            [--provider <id>] [--os <text>] [-n <count>]
 
 import { withTeamCommitGate } from './team-legacy.mjs';
 import { existsSync, readFileSync, writeFileSync, mkdtempSync, copyFileSync, rmSync, statSync, utimesSync, realpathSync } from "node:fs";
-import { join, relative, basename, isAbsolute, resolve } from "node:path";
+import { join, relative, isAbsolute, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
-  readConfig, projectRoot, ignoreEpipe, listVaultStoryFiles, parseFrontmatter,
-  storyRefOf, storyPathOf as storyPathOfLib, pathUnder, treesOverlap,
+  readConfig, projectRoot, ignoreEpipe, parseFrontmatter,
+  storyPathOf as storyPathOfLib, pathUnder, treesOverlap,
 } from "./lib.mjs";
 import { detectProvider } from "./agents.mjs";
 import { sessionId, claimsOf, CLAIM_WINDOW_MS } from "./sessions.mjs";
@@ -59,6 +59,8 @@ import { leaseKey, sameLease } from "./presence-checkout.mjs";
 import { runReconcile } from "./reconcile.mjs";
 import { askLines, holder, shown, whoLines } from "./presence-places.mjs";
 import { hostId } from "./presence-host.mjs";
+import { openPending } from "./commit-scope.mjs";
+import { storyRef } from "./story-ref.mjs";
 
 // The team gate refuses by throwing a coded error; that is an answer, not a
 // crash, so it is said in one line instead of a stack trace. Anything else
@@ -75,9 +77,22 @@ function gateRefusal(e) {
   throw e;
 }
 
-function die(msg) {
-  process.stderr.write(`waypost commit: ${msg}\n`);
-  process.exit(1);
+const say = (msg) => { process.stderr.write(`waypost commit: ${msg}\n`); };
+
+function die(msg, status = 1) {
+  say(msg);
+  process.exit(status);
+}
+
+// The scope rule is checked here to say early what CI would say late, so where the
+// check cannot run (git fails, the history is cut) the commit goes on, not in
+// silence. The audit closure throws a plain Error; any other is a bug.
+function attempt(check) {
+  try { return check(); } catch (e) {
+    if (e.constructor !== Error) throw e;
+    say(`WARNING: the scope rule was not checked: ${e.message}\n       That does not hold the commit back; the required check in CI decides.`);
+    return null;
+  }
 }
 
 // All of the output: node's own limit, 1 MiB, would cut a long list of names
@@ -90,29 +105,7 @@ function git(args, opts = {}) {
 // each one sets; `WAYPOST_HARNESS` overrides, because detection by environment is
 // best-effort by nature and a wrong label in the history is worse than none.
 import { detectHarness } from "./agents.mjs";
-export { detectHarness as detectSessionHarness };
-
-// A story reference is stable across harnesses and machines: <epic>/<stem>,
-// derived from the vault-relative path, never an absolute path. storyRefOf
-// (lib.mjs) understands every on-disk shape a story can take; this wrapper
-// adds the one thing specific to the commit protocol: a BARE id or stem with
-// no epic prefix, resolved against every story in the vault so a typo fails
-// here rather than becoming an unresolvable reference in the permanent record.
-export function storyRef(pathOrId, cfg) {
-  if (!pathOrId) return null;
-  const vault = cfg && cfg.vault_path;
-  const raw = String(pathOrId);
-  const direct = storyRefOf(raw, vault);
-  if (direct) return direct;
-  if (!vault) return null;
-  for (const abs of listVaultStoryFiles(vault)) {
-    const ref = storyRefOf(abs, vault);
-    if (!ref) continue;
-    const stem = ref.split("/")[1];
-    if (ref === raw || stem === raw || basename(raw).replace(/\.md$/, "") === stem) return ref;
-  }
-  return null;
-}
+export { detectHarness as detectSessionHarness, storyRef };
 
 export function storyPathOf(ref, cfg) {
   return storyPathOfLib(ref, cfg && cfg.vault_path);
@@ -137,16 +130,23 @@ export function taskIds(args) {
   return ids;
 }
 
-export function composeMessage(subject, { harness: h, session, os, story, tasks = [], provider, coauthor }) {
-  const trailers = [
-    `Waypost-Harness: ${h}`,
-    `Waypost-Session: ${session}`,
-    ...(os ? [`Waypost-OS: ${os}`] : []),
-    ...(provider ? [`Waypost-Provider: ${provider}`] : []),
-    ...(story ? [`Waypost-Story: ${story}`] : []),
-    ...tasks.map((id) => `Waypost-Task: ${id}`),
-    ...(coauthor ? [`Co-Authored-By: ${coauthor}`] : []),
-  ];
+// The trailers of a commit, as [key, value]. A value is one line: the environment
+// sets some of them, and a second line would be a trailer of its own.
+export function trailersOf({ harness: h, session, os, story, tasks = [], provider, coauthor }) {
+  const oneLine = (value) => String(value).split(/[\r\n]+/).map((line) => line.trim()).filter(Boolean).join(" ");
+  return [
+    ["Waypost-Harness", h],
+    ["Waypost-Session", session],
+    ...(os ? [["Waypost-OS", os]] : []),
+    ...(provider ? [["Waypost-Provider", provider]] : []),
+    ...(story ? [["Waypost-Story", story]] : []),
+    ...tasks.map((id) => ["Waypost-Task", id]),
+    ...(coauthor ? [["Co-Authored-By", coauthor]] : []),
+  ].map(([key, value]) => [key, oneLine(value)]);
+}
+
+export function composeMessage(subject, facts) {
+  const trailers = trailersOf(facts).map(([key, value]) => `${key}: ${value}`);
   // Blank lines on top go too: git drops them, and would take for the title a
   // paragraph that is the last one here.
   const body = subject.replace(/^\s*\n|\s*$/g, "");
@@ -305,6 +305,73 @@ function inProgressRefusal(cfg, self, op = inProgress()) {
 // The options main() reads before "--" (bin/waypost.mjs leaves `--id` in argv).
 const VALUED_FLAGS = ["-m", "--message", "--story", "--task", "--id"];
 const BOOLEAN_FLAGS = ["--all", "--tracked", "--force", "--dry-run", "--no-reconcile", "--no-legacy-config"];
+const MERGE_FLAGS = ["--force", "--dry-run", "--no-legacy-config"];
+
+// What is neither one of the `booleans`, nor an option with a value, nor that value.
+const strayIn = (args, booleans) => args.filter((a, i) => !(VALUED_FLAGS.includes(args[i - 1]) || VALUED_FLAGS.includes(a)
+  || booleans.includes(a) || a.startsWith("--task="))).map((s) => `'${s}'`).join(" ");
+
+// The story and the tasks the caller names.
+function named(args, cfg, self) {
+  const i = args.indexOf("--story"), given = i === -1 ? null : args[i + 1];
+  const story = storyRef(given, cfg);
+  if (given && !story) die(`no story matches "${given}" in the vault — pass its path, or <epic>/<story-stem>`);
+  let tasks;
+  try { tasks = taskIds(args); } catch (e) { die(e.message); }
+
+  // Another live session on the same story is the multi-harness failure this
+  // command exists to surface: two agents closing one story from two places.
+  const others = conflicts(story, cfg, self);
+  if (others.length && !args.includes("--force")) {
+    die(`story ${story} is claimed by ${others.map((o) => `${shown(o.session)} (${shown(o.harness || "unknown")}, last seen ${shown(o.at)})`).join(", ")}.\n`
+      + "       Who is live: waypost sessions\n"
+      + askLines(others.map((o) => ({ session: o.session, story, release: true })), "       ")
+      + "       Coordinate, or re-run with --force if you know they are done.");
+  }
+  return { story, tasks };
+}
+
+// The last checks on what is to be committed, and the message it gets. `staged` are
+// its files, `pending` is what openPending() takes besides git.
+function checked({ subject, story, tasks, isForced, cfg, self, staged, pending }) {
+  // A lease says another session is editing that file RIGHT NOW, possibly on
+  // another device and another OS. Committing over it is how one agent's work
+  // silently lands on top of another's half-finished change.
+  const leased = leasesOverStaged(staged, cfg, self);
+  if (leased.length && !isForced) {
+    die("these files are leased by another live session:\n"
+      + leased.map((l) => `       ${l.path} — ${holder(l)}\n`).join("")
+      + whoLines(staged.filter((f) => leasesOverStaged([f], cfg, self, leased).length), "       ")
+      + askLines(staged.flatMap((f) => leasesOverStaged([f], cfg, self, leased).map((l) => ({ session: l.session, paths: [f], release: true }))), "       ")
+      + "       Wait for them, or re-run with --force if you know they stopped.");
+  }
+
+  // Where an ADR protects paths, the commit is judged before it is made (the scope
+  // ADR, §5). It names a story then even when --story does not, since the story is
+  // what lets it into a zone.
+  const scoped = attempt(() => openPending({ git, ...pending }));
+  if (scoped && !story) {
+    const claim = attempt(() => scoped.claim(cfg?.vault_path));
+    if (claim?.isDone) say(`this session still claims ${claim.story}, which is done, so the commit names no story (waypost sessions --release)`);
+    else story = claim?.story ?? null;
+  }
+  const facts = {
+    harness: detectHarness(), session: self, os: osTag(), story, tasks, provider: detectProvider(),
+    coauthor: (cfg && cfg.commit && cfg.commit.coauthor) || process.env.WAYPOST_COAUTHOR || null,
+  };
+  const message = composeMessage(subject, facts), trailers = trailersOf(facts);
+  if (scoped) {
+    const problem = attempt(() => scoped.messageProblem(subject, message, trailers));
+    if (problem) die(`${problem} Nothing was committed.`, 4);
+    const verdict = attempt(() => scoped.judge(message));
+    if (verdict?.refused) die(`a protected path has no basis, and nothing was committed:${verdict.refused}${scoped.waysOut(verdict)}${story || !verdict.byStory ? "" : "\n  The commit names no story; if the zone allows yours, name it with --story <id>."}`, 4);
+    if (verdict?.warned) say(`warning: earlier commits of this branch touch protected paths without a basis, and CI will refuse them:${verdict.warned}`);
+    if (verdict?.noted) say(`note: this would be refused once the ADR is accepted:${verdict.noted}`);
+  }
+  return { scoped, story, message, trailers };
+}
+
+const preview = (message, files) => { process.stdout.write(`${message}\n--- would commit ---\n${files.map((f) => `  ${f}`).join("\n")}\n`); };
 
 function main() {
   ignoreEpipe();
@@ -329,10 +396,9 @@ function main() {
   // (PowerShell calling the npm .ps1 shim), so refuse instead of guessing.
   // An unknown flag is refused for the same reason: `-a` out of git habit, or a
   // path that starts with "-", would otherwise also commit the whole index.
-  const stray = args.filter((a, i) => !(VALUED_FLAGS.includes(args[i - 1]) || VALUED_FLAGS.includes(a)
-    || BOOLEAN_FLAGS.includes(a) || a.startsWith("--task=")));
-  if (stray.length) {
-    die(`${stray.map((s) => `'${s}'`).join(" ")}: not an option of waypost commit, and paths are taken only after "--"; nothing was committed.\n`
+  const stray = strayIn(args, BOOLEAN_FLAGS);
+  if (stray) {
+    die(`${stray}: not an option of waypost commit, and paths are taken only after "--"; nothing was committed.\n`
       + `       waypost commit -m "<what>" [--story <id>] [--all] -- <paths>. A message with spaces needs quotes.\n`
       + `       If you typed "--" and it was lost (PowerShell drops a bare -- when it calls the npm shim), quote it: '--'.`);
   }
@@ -342,23 +408,7 @@ function main() {
   const busy = inProgressRefusal(cfg, self, op);
   if (busy) die(busy);
   const busyOp = !!op;
-  const h = detectHarness();
-  const story = storyRef(opt("--story"), cfg);
-  if (opt("--story") && !story) {
-    die(`no story matches "${opt("--story")}" in the vault — pass its path, or <epic>/<story-stem>`);
-  }
-  let tasks;
-  try { tasks = taskIds(args); } catch (e) { die(e.message); }
-
-  // Another live session on the same story is the multi-harness failure this
-  // command exists to surface: two agents closing one story from two places.
-  const others = conflicts(story, cfg, self);
-  if (others.length && !has("--force")) {
-    die(`story ${story} is claimed by ${others.map((o) => `${shown(o.session)} (${shown(o.harness || "unknown")}, last seen ${shown(o.at)})`).join(", ")}.\n`
-      + "       Who is live: waypost sessions\n"
-      + askLines(others.map((o) => ({ session: o.session, story, release: true })), "       ")
-      + "       Coordinate, or re-run with --force if you know they are done.");
-  }
+  const { story: givenStory, tasks } = named(args, cfg, self);
 
   // Derived views belong in the commit that caused them, not in a later
   // "regenerate" commit nobody can attribute.
@@ -463,37 +513,22 @@ function main() {
       process.stderr.write(`waypost commit: reconcile rewrote ${left.join(", ")}, not staged — add them (-- <paths>) to put the current views in this commit\n`);
     }
   }
-  if (!staged.length) {
+  // A merge may leave our side as it was, and is a merge all the same.
+  if (!staged.length && op?.[0] !== "MERGE_HEAD") {
     die("nothing staged. Stage the change, or pass --all (everything not ignored, minus .waypost/) or -- <paths>.");
   }
 
-  // A lease says another session is editing that file RIGHT NOW, possibly on
-  // another device and another OS. Committing over it is how one agent's work
-  // silently lands on top of another's half-finished change.
-  const leased = leasesOverStaged(staged, cfg, self);
-  if (leased.length && !has("--force")) {
-    die("these files are leased by another live session:\n"
-      + leased.map((l) => `       ${l.path} — ${holder(l)}\n`).join("")
-      + whoLines(staged.filter((f) => leasesOverStaged([f], cfg, self, leased).length), "       ")
-      + askLines(staged.flatMap((f) => leasesOverStaged([f], cfg, self, leased).map((l) => ({ session: l.session, paths: [f], release: true }))), "       ")
-      + "       Wait for them, or re-run with --force if you know they stopped.");
-  }
-
-  const message = composeMessage(subject, {
-    harness: h, session: self, os: osTag(), story, tasks, provider: detectProvider(),
-    coauthor: (cfg && cfg.commit && cfg.commit.coauthor) || process.env.WAYPOST_COAUTHOR || null,
+  const { scoped, story, message, trailers } = checked({
+    subject, story: givenStory, tasks, isForced: has("--force"), cfg, self, staged,
+    pending: { io, only: only ? staged : null, mergeHead: op?.[0] === "MERGE_HEAD" ? gitPath("MERGE_HEAD") : null },
   });
-
-  if (has("--dry-run")) {
-    process.stdout.write(message + "\n--- would commit ---\n" + staged.map((f) => `  ${f}`).join("\n") + "\n");
-    return;
-  }
+  if (has("--dry-run")) return preview(message, staged);
 
   // The literal staged list, not the user's pathspec: what the gate and the
   // lease check saw is exactly what is committed.
   // The real index is staged here, inside the gate (see stage()).
   const commit=()=>{ const a = stage({}); if (a) return { status: a.status || 1, stdout: "", stderr: refusedAdd(a) + "\n" };
-    return git(['--no-literal-pathspecs','commit','-F','-',...(only?['--only','--',...exactly(staged)]:[])],{input:message}); };
+    return git(['--no-literal-pathspecs','commit','-F','-',...(only?['--only','--',...exactly(staged)]:[])],{input:message,...(scoped?{timeout:0}:{})}); };
   let r;
   try { r = cfg?.vault_path ? withTeamCommitGate(cfg.vault_path,()=>staged,commit,{ artifactPath: story ? join(cfg.vault_path,'epics',story.split('/')[0],'stories',story.split('/').slice(1).join('/')+'.md') : undefined }) : commit(); }
   catch (e) { die(gateRefusal(e)); }
@@ -503,24 +538,34 @@ function main() {
     process.exit(r.status || 1);
   }
   if (busyOp) { const p = gitPath(STARTER); if (p) rmSync(p, { force: true }); }
-  const sha = (git(["rev-parse", "--short", "HEAD"]).stdout || "").trim();
+  const made = scoped && attempt(() => ({ id: scoped.reported(r.stdout) }));
+  const sha = (git(["rev-parse", "--short", made?.id ?? "HEAD"]).stdout || "").trim();
   const prov = detectProvider();
-  process.stdout.write(`recorded ${sha}  harness=${h}${prov ? ` provider=${prov}` : ""} session=${self}`
+  process.stdout.write(`recorded ${sha}  harness=${detectHarness()}${prov ? ` provider=${prov}` : ""} session=${self}`
     + `${story ? ` story=${story}` : ""}${tasks.length ? ` task=${tasks.join(",")}` : ""}\n`);
+  if (!made) return;
+  if (!made.id) die("the commit is made, but git's answer does not name it, so what was made was not compared with what was judged.", 4);
+  const found = attempt(() => scoped.recheck(made.id, trailers));
+  if (found?.refused) die(`${sha} is made and stays, but a hook or another session made it other than what was judged:${found.refused}`, 4);
 }
 
 // Merge without committing, let the driver resolve the derived views, then
 // reconcile and commit through the normal path so the trailers are there too.
 function merge(argv, mi) {
-  const ref = argv[mi + 1];
-  if (!ref || ref.startsWith("--")) die("--merge takes a branch or commit to merge");
-  const opt = (name) => { const i = argv.indexOf(name); return i === -1 ? null : argv[i + 1]; };
+  const ref = argv[mi + 1] === "-" ? "@{-1}" : argv[mi + 1]; // git merge's short name, unknown to rev-parse
+  if (!ref || ref.startsWith("-")) die('name what to merge first: waypost merge <ref> [-m "<what>"]');
+  const args = argv.slice(mi + 2), stray = strayIn(args, MERGE_FLAGS);
+  if (stray) die(`${stray}: not an option of waypost merge, which takes one ref; nothing was merged.\n       waypost merge <ref> [-m "<what>"] [--story <id>] [--task <id>] [--force] [--dry-run]. A message with spaces needs quotes.`);
+  const opt = (name) => { const i = args.indexOf(name); return i === -1 ? null : args[i + 1]; };
+  const subject = opt("-m") || opt("--message") || `merge ${ref}`, isForced = args.includes("--force"), self = sessionId();
   const op = inProgress();
-  const busy = inProgressRefusal(readConfig(), sessionId(), op);
+  const busy = inProgressRefusal(readConfig(), self, op);
   if (busy) die(busy);
   // A merge already in progress (this session's own, or the check above would
   // have refused): git will decline to start another.
   if (op) die(`${op[1]} is already in progress here — finish it with \`waypost commit -m "…"\` first.`);
+  const { story, tasks } = named(args, readConfig(), self); // refused, if at all, before there is a merge
+  if (args.includes("--dry-run")) return tryMerge(ref, { subject, story, tasks, isForced, self });
   const head = gitPath("MERGE_HEAD");
   const r = git(["merge", "--no-commit", "--no-ff", ref]);
   process.stdout.write(r.stdout || "");
@@ -528,13 +573,9 @@ function merge(argv, mi) {
   // Already up to date: nothing was merged, so nothing is committed — the
   // index may hold another session's staged work.
   if (!(head && existsSync(head))) process.exit(r.status || 0);
-  writeFileSync(gitPath(STARTER), JSON.stringify({ session: sessionId(), host: hostId(), head: readFileSync(head, "utf8").trim(), file: statId(head) }) + "\n");
+  writeFileSync(gitPath(STARTER), JSON.stringify({ session: self, host: hostId(), head: readFileSync(head, "utf8").trim(), file: statId(head) }) + "\n");
   const unresolved = (git(["diff", "--name-only", "--diff-filter=U"]).stdout || "").split("\n").filter(Boolean);
-  if (unresolved.length) {
-    process.stderr.write(`waypost commit: ${unresolved.length} file(s) still conflict — resolve them, then run \`waypost commit -m "…"\`:\n`
-      + unresolved.map((f) => `  ${f}\n`).join(""));
-    process.exit(1);
-  }
+  if (unresolved.length) die(`${unresolved.length} file(s) still conflict — resolve them, then run \`waypost commit -m "…"\`:${indented(unresolved)}`);
   // Stage exactly what the merge produced: git's own merge result (already in
   // the index after --no-commit) plus the derived views reconcile had to
   // rewrite so the board matches the FINISHED worktree, not the mid-merge one.
@@ -556,9 +597,45 @@ function merge(argv, mi) {
   }
   // Re-enter the normal path for the trailers and the claim/lease checks.
   // --no-reconcile: the derived views are already reconciled and staged above.
-  const rest = ["-m", opt("-m") || opt("--message") || `merge ${ref}`, "--no-reconcile"];
+  const rest = ["-m", subject, "--no-reconcile", ...(isForced ? ["--force"] : []),
+    ...(story ? ["--story", story] : []), ...tasks.flatMap((id) => ["--task", id])];
   process.argv = [process.argv[0], process.argv[1], ...rest];
   main();
+}
+
+const indented = (files) => files.map((f) => `\n  ${f}`).join("");
+
+// `waypost merge --dry-run`: git makes the merge out of objects alone, so no file and
+// no index of this checkout changes, and what would stop the merge stops this with
+// the same words where they are git's.
+function tryMerge(ref, { subject, story, tasks, isForced, self }) {
+  const refuse = (why) => die(`${why}\n       Nothing was merged.`);
+  const found = git(["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`]), id = (found.stdout || "").trim();
+  if (!id) refuse((found.stderr || "").trim() || `${ref} is not something git can merge.`);
+  if (git(["merge-base", "--is-ancestor", id, "HEAD"]).status === 0) { process.stdout.write("Already up to date.\n"); return; }
+  const r = git(["merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", "HEAD", id]);
+  // 129 is git's answer to an option it does not know.
+  if (r.status === 129) refuse("this git cannot merge without touching the checkout (2.38 and later can), so there is no dry run.");
+  const [tree, ...conflicts] = (r.stdout || "").split("\0").filter(Boolean);
+  if (!tree || r.status > 1) refuse(`git would not merge ${ref}: ${(r.stderr || r.error?.message || "").trim()}`);
+  if (r.stderr) process.stderr.write(r.stderr); // the merge driver's word on the views
+
+  // git starts no merge over a staged change, nor where it would overwrite a file
+  // changed or added here and not committed.
+  const io = { env: { ...process.env, GIT_INDEX_FILE: scratchIndex() } };
+  const held = stagedFiles(io);
+  if (held.length) refuse(`git would not start this merge over what is staged:${indented(held)}`);
+  git(["update-index", "-q", "--refresh"], io);
+  const over = git(["read-tree", "-n", "-m", "-u", "HEAD", tree], io);
+  if (over.status !== 0) refuse(`git would not start this merge: ${(over.stderr || over.error?.message || "").trim()}`);
+  if (conflicts.length) refuse(`${conflicts.length} file(s) would conflict:${indented(conflicts)}`);
+
+  const cfg = readConfig(), read = git(["read-tree", tree], io);
+  if (read.status !== 0) refuse(`git read-tree failed: ${(read.stderr || read.error?.message || "").trim()}`);
+  const files = stagedFiles(io);
+  const { message } = checked({ subject, story, tasks, isForced, cfg, self, staged: files, pending: { io, only: null, mergeHead: null, trial: [id] } });
+  preview(message, files);
+  if (cfg?.vault_path) process.stdout.write("  and the derived views, which are rebuilt once the files are merged\n");
 }
 
 function pluginDir() {

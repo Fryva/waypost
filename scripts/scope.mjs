@@ -17,10 +17,11 @@ import { openRepository } from "./audit/git.mjs";
 import { gitHistory } from "./audit/history.mjs";
 import { changedPaths, judge } from "./audit/rule.mjs";
 import { escapeBytes, escapeText } from "./audit/text.mjs";
-import { candidatesOf, isInForce, viewsOf, zonesOf } from "./audit/zones.mjs";
+import { PIN, candidatesOf, isInForce, viewsOf, zonesOf } from "./audit/zones.mjs";
 import { real } from "./doctor-scope.mjs";
 import { ignoreEpipe, projectRoot, readConfig, storyPathOf } from "./lib.mjs";
 import { claimsOf, sessionId } from "./sessions.mjs";
+import { storyRef } from "./story-ref.mjs";
 import { readScope } from "./story-scope.mjs";
 
 // The closure carries a path as git's bytes, one character per byte.
@@ -70,6 +71,10 @@ function together(list) {
   };
 }
 
+// Whether a tree says anything about zones. A repository where none does is not
+// judged at all.
+export const isZoned = (history, id) => history.tree(id).has(PIN) || candidatesOf(history.tree(id), history.blobs).size > 0;
+
 // What the bases hold: the `zones` in force; those `proposed` ADRs would add,
 // which refuse nothing; and the candidates in force.
 export function zonesAt(history, bases) {
@@ -118,18 +123,19 @@ const PIN_WORDS = {
   changed: (signer) => `it is not as the owner signed it in ${signer}`,
 };
 
-function inWords({ kind, path, zones, commits, error, reason, signer }) {
+function inWords({ kind, path, zones, commits, error, reason, signer }, nameOf) {
   if (kind === "crossing") return ["", `${shown(path)}: the change loosens, lifts or activates a zone, which only a fence commit signed by the owner may do`];
   if (kind === "unreadable") return ["", `${shown(path)}: ${error}: an ADR whose protect cannot be read; no signature settles it, so repair the file`];
   if (kind === "pin") return ["", `${shown(path)}: ${PIN_WORDS[reason](signer?.slice(0, 12))}`];
-  const from = commits.length ? `changed without a story the zone allows in ${commits.map((id) => id.slice(0, 12)).join(", ")}` : "changed by no ordinary commit, only in a merge";
+  const from = commits.length ? `changed without a story the zone allows in ${commits.map(nameOf).join(", ")}` : "changed by no ordinary commit, only in a merge";
   return [`protected by ${zonesInWords(zones, path)}`, `${shown(path)}: ${from}`];
 }
 
-// The refusals of judge(), as lines.
-export function explain(refusals) {
-  const groups = new Map();
-  for (const [head, line] of refusals.map(inWords)) groups.set(head, [...(groups.get(head) ?? []), line]);
+// The refusals of judge(), as lines. `pending` is the commit that is only about to
+// be made.
+export function explain(refusals, pending = null) {
+  const groups = new Map(), nameOf = (id) => (id === pending ? "this commit" : id.slice(0, 12));
+  for (const [head, line] of refusals.map((refusal) => inWords(refusal, nameOf))) groups.set(head, [...(groups.get(head) ?? []), line]);
   return [...groups].flatMap(([head, all]) => {
     const cut = all.length > SHOWN ? [...all.slice(0, SHOWN), `and ${all.length - SHOWN} more`] : all;
     return head ? [head, ...cut.map((line) => `  ${line}`)] : cut;
@@ -150,10 +156,16 @@ function options(args, names) {
   try { return parseArgs({ args, options: known, allowPositionals: true }); } catch (e) { throw new UsageError(escapeText(e.message)); }
 }
 
+// The story this session has claimed, or null.
+export function claimedStory(vault) {
+  const self = sessionId();
+  return (vault && claimsOf(vault).find(({ session }) => session === self)?.story) || null;
+}
+
 // The path of a file from the top of the repository, or null when it is not
 // there. Only the last name may be missing or a link: what lies behind a linked
 // folder is the file an edit would change.
-function repositoryPath(top, file) {
+export function repositoryPath(top, file) {
   const rest = [basename(file)];
   let folder = dirname(file);
   while (!existsSync(folder) && dirname(folder) !== folder) { rest.unshift(basename(folder)); folder = dirname(folder); }
@@ -190,7 +202,7 @@ function checkPath(path, { zones, proposed, inForce, story, scope }) {
   return { verdict: met.length ? "allowed" : "ok", why };
 }
 
-async function check(args) {
+function check(args) {
   const { values, positionals } = options(args, ["story"]);
   if (!positionals.length) throw new UsageError("name the paths you mean to edit");
   const dir = projectRoot(), { git, history } = openHistory(dir), vault = readConfig()?.vault_path;
@@ -201,11 +213,8 @@ async function check(args) {
     // Node reads a byte that is not UTF-8 as this character; with it no path is.
     return bytesOf(path).replaceAll(bytesOf("\ufffd"), "\xff");
   });
-  const self = sessionId();
-  let story = (vault && claimsOf(vault).find(({ session }) => session === self)?.story) || null;
+  let story = claimedStory(vault);
   if (values.story !== undefined) {
-    // Loaded here: commit.mjs is to load this module.
-    const { storyRef } = await import("./commit.mjs");
     story = storyRef(values.story, { vault_path: vault });
     if (!story) throw new UsageError(`no story matches "${escapeText(values.story)}"`);
   }
@@ -249,11 +258,11 @@ function audit(args) {
   return refusals.length ? 4 : 0;
 }
 
-async function main([verb, ...args]) {
+function main([verb, ...args]) {
   ignoreEpipe();
   try {
     if (verb !== "check" && verb !== "audit") throw new UsageError(verb ? `unknown "${escapeText(verb)}"` : "say what to do: check or audit");
-    process.exitCode = await (verb === "check" ? check : audit)(args);
+    process.exitCode = (verb === "check" ? check : audit)(args);
   } catch (e) {
     // The closure throws a plain Error; any other is a bug and keeps its stack.
     if (!(e instanceof UsageError) && e.constructor !== Error) throw e;
@@ -262,4 +271,4 @@ async function main([verb, ...args]) {
   }
 }
 
-if (process.argv[1] && process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));
+if (process.argv[1] && process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

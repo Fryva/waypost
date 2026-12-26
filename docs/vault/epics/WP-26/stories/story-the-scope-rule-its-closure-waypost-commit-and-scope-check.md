@@ -10,7 +10,7 @@ created: 2026-12-21
 updated: 2026-12-24
 external_refs: {}
 tags: []
-code_refs: ["scripts/scope.mjs", "scripts/commit-scope.mjs (planned)", "scripts/commit.mjs", "scripts/audit/rule.mjs", "scripts/audit/zones.mjs", "scripts/audit/trailers.mjs", "scripts/doctor-scope.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "docs/how-it-works.md", "tests/scope-cli.test.mjs", "tests/scope-commit.test.mjs (planned)", "tests/scope-merge.test.mjs (planned)", "tests/commits.test.mjs", "scripts/brief.mjs", "scripts/diff-refs.mjs"]
+code_refs: ["scripts/scope.mjs", "scripts/commit-scope.mjs", "scripts/story-ref.mjs", "scripts/commit.mjs", "scripts/audit/rule.mjs", "scripts/audit/zones.mjs", "scripts/audit/trailers.mjs", "scripts/doctor-scope.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "docs/how-it-works.md", "tests/scope-cli.test.mjs", "tests/scope-commit.test.mjs", "tests/scope-merge.test.mjs", "tests/helpers/scope-checkout.mjs", "tests/commits.test.mjs", "scripts/brief.mjs", "scripts/diff-refs.mjs"]
 specs: []
 blocked_by: ["WP-26/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories", "WP-26/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one"]
 started_at: "2026-12-24T15:55:18.222Z"
@@ -53,9 +53,9 @@ Each step is a commit with its tests, and `main` works after each.
       local bases and the local verdict (§5). `commit` is not touched.
 - [x] 2. `scripts/commit.mjs` made ready: the changes below that hold with
       and without zones.
-- [ ] 3. `waypost commit` with zones: judged before `git commit`, checked
+- [x] 3. `waypost commit` with zones: judged before `git commit`, checked
       after it. From here this repository is judged.
-- [ ] 4. `waypost merge` with zones: a refusal that leaves the merge in
+- [x] 4. `waypost merge` with zones: a refusal that leaves the merge in
       progress and prints the restore command. Lands together with step 3,
       after the owner and the live sessions are told.
 - [ ] 5. `agents/reviewer.md` and its rendered copies, the docs, the ADR
@@ -72,15 +72,16 @@ assembled message), and the closure's `judge` reads it as it reads any
 other. There is no local copy of the rule, and git's own cleanup removes
 the object.
 
-**Two modules.** `scripts/scope.mjs`: the bases, the zones over them, the
+**Three modules.** `scripts/scope.mjs`: the bases, the zones over them, the
 verdict, the words of a refusal, and the two `scope` commands.
 `scripts/commit-scope.mjs`: what only `commit` and `merge` need. It gets
-`git` and `gitPath` passed in and does not import `commit.mjs`.
+`git` passed in and does not import `commit.mjs`. `scripts/story-ref.mjs`:
+`storyRef`, out of `commit.mjs`, since `scope check` needs it and
+`commit.mjs` now imports `scope.mjs`; a circle there hangs `scope check`.
 
 **In the closure**, a few lines: `changedPaths` is exported; `judge` takes
 the `zones` of several bases, since §5 wants their union, and `zonesOf`
-names its zones, of which the union is made; `readTrailers`
-can be told to parse a message that never says `waypost-`.
+names its zones, of which the union is made.
 
 1. **`scope check`, `scope audit`.** `localBases(git, parents)`: the remote
    default refs, their merge bases with the parents, the maximal ones; the
@@ -110,8 +111,9 @@ can be told to parse a message that never says `waypost-`.
    - The tree: with paths, a new index from `read-tree HEAD` and
      `update-index --add --remove --replace -z --stdin` over the staged
      list; in every other mode, a merge, cherry-pick, revert or rebase in
-     progress included, `write-tree` of the scratch index. Unmerged entries
-     fail there, and `git commit` refuses in its own words.
+     progress included, `write-tree` of the scratch index. An index with
+     unmerged entries is not judged: `git commit` refuses it in its own
+     words.
    - No candidate and no pin in the bases or the tree: today's code runs as
      it is.
    - The story is `--story`, else the session's own live claim. A claim on
@@ -122,11 +124,29 @@ can be told to parse a message that never says `waypost-`.
      `--force` is for claims and leases and opens no zone.
    - Afterwards, by the id git printed: equal tree, first parent and
      trailers pass; anything else is judged again, and a refusal exits 4
-     with the id and leaves the commit in place.
+     with the id and leaves the commit in place. Git names the branch `HEAD`
+     is on after the hooks, so a hook that switches it ends as a summary
+     that does not match: exit 4.
 4. **`merge` with zones.** `--story` and `--task` are resolved before `git
    merge` and forwarded, in every repository: today they are dropped without
-   a word. The restore file lists only paths the base or the index holds:
-   one path that is in neither makes git restore none.
+   a word. A story it does not know, or one another live session claims, is
+   refused before there is a merge.
+   - The merged commits are named by what `MERGE_HEAD` peels to: it holds an
+     annotated tag's own id, over which `commit-tree` failed and the check
+     would have warned and let the merge through.
+   - The restore file lists the refused paths, but not one a fence commit
+     signed: putting it back would undo the owner's decision. The rest
+     differ from the base, so the base or the index holds each: one path in
+     neither would make git restore none.
+   - A merge that leaves our side as it was is committed, in every
+     repository: after the restore that can be all that is left, and
+     `commit` ended in "nothing staged" with the merge in progress.
+   - `--dry-run`, which `merge` ignored and merged for real, makes the merge
+     out of objects alone (`git merge-tree`, git 2.38) and asks `git read-tree
+     -n` whether the checkout would let it in; then the same checks as for the
+     real one run over a scratch index. An option `merge` does not take is
+     refused, and `--force` is forwarded: the claim it passes before the merge
+     would otherwise stop the commit after it.
 5. **The ADR**, still `proposed`, is aligned where it says two things or
    nothing: "cached" discovery is dropped (reading a tree's candidates
    takes under 0.1 s here); a commit under another first parent is judged, not refused
@@ -138,8 +158,10 @@ a loud warning, and the commit goes on. The ADR says so for a missing blob;
 there is no local override, and a refusal would send the agent to plain git,
 past the leases and the trailers as well. CI decides.
 
-**Cost.** About 41 git processes on a refusal and 51 on a pass, the same for
-2 and for 400 zone paths; 0.6–0.9 s for a commit here.
+**Cost.** 43 git processes on a refusal and 52 on a pass, the same for 1 and
+for 30 zone paths; about 0.75 s more for a commit here, and 0.3 s more in a
+repository without zones, where the bases and the candidates of two trees are
+read to find that out.
 
 **Tests** share one repository for each file and fake the remotes with
 `update-ref`; CI is at 31 of its 40 minutes, and they should add about one.

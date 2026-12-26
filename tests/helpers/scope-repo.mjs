@@ -1,14 +1,16 @@
 // A real repository whose objects are written here, byte for byte: git's own
 // commands would refuse, normalise or recompose the paths these tests need, and
 // a commit's id must be known before the next one names it.
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import { ambientEnv } from "../env.mjs";
 
+const WAYPOST = fileURLToPath(new URL("../../bin/waypost.mjs", import.meta.url));
 const latin1 = (text) => Buffer.from(text, "latin1");
 
 export function scopeRepo(t, format = "sha1") {
@@ -78,3 +80,12 @@ export const adr = (paths, allow = [], status = "accepted") =>
 export const files = (entries) => new Map(Object.entries(entries).map(([path, value]) => [path, typeof value === "string" ? file(value) : value]));
 export const kinds = (refusals) => refusals.map((r) => `${r.kind} ${r.path}`).sort();
 export const owner = (kind, base, id = "12345") => `sign\n\nWaypost-Scope-${kind}: yes\nWaypost-Scope-Base: ${base}\nWaypost-Scope-Repository: ${id}\n`;
+
+// `waypost <args>` in a project -> { status, stdout, stderr }.
+export function command(dir, args, env = {}) {
+  return new Promise((done) => {
+    const all = { ...ambientEnv(), CI: undefined, WAYPOST_PROJECT_DIR: dir, WAYPOST_NO_BEAT: "1", WAYPOST_SESSION_ID: "scope-test", ...env };
+    execFile(process.execPath, [WAYPOST, ...args], { cwd: dir, env: all, encoding: "utf8", timeout: 60000 },
+      (error, stdout, stderr) => done({ status: error ? error.code : 0, stdout, stderr }));
+  });
+}

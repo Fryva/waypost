@@ -96,6 +96,8 @@ WORKING IN SEVERAL HARNESSES AT ONCE
                            [--dry-run] [-- <paths>]
   merge <ref>              merge, re-derive the views, then commit — so the
                            board in the merge commit matches the merged vault
+                           [-m "<what>"] [--story <id>] [--task <id>]
+                           [--dry-run: what it would do, with nothing merged]
   log [--story|--task|--harness|--provider|--session|--os <v>]
                            the history, read back through those trailers
                            (--os takes darwin, linux or win32, not "macos")

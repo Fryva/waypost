@@ -3,16 +3,12 @@
 import "./env.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { ambientEnv } from "./env.mjs";
 import { explain, localBases, localVerdict, openHistory, zonesAt } from "../scripts/scope.mjs";
 import { memoryHistory } from "./helpers/scope-memory.mjs";
-import { adr, files, kinds, owner, scopeRepo } from "./helpers/scope-repo.mjs";
+import { adr, command, files, kinds, owner, scopeRepo } from "./helpers/scope-repo.mjs";
 
-const WAYPOST = fileURLToPath(new URL("../bin/waypost.mjs", import.meta.url));
 const ZONE = "docs/adr/auth.md", STORY = "docs/epics/WP-1/stories/story-a.md";
 const story = (scope = "", status = "in-progress") => `---\ntype: story\nstatus: ${status}\n${scope}---\n`;
 
@@ -142,14 +138,6 @@ test("a refusal says which zone, whose commits and what would settle it", () => 
 });
 
 // ─── the commands ──────────────────────────────────────────────────────
-
-function command(dir, args, env = {}) {
-  return new Promise((done) => {
-    const all = { ...ambientEnv(), CI: undefined, WAYPOST_PROJECT_DIR: dir, WAYPOST_NO_BEAT: "1", WAYPOST_SESSION_ID: "scope-test", ...env };
-    execFile(process.execPath, [WAYPOST, ...args], { cwd: dir, env: all, encoding: "utf8", timeout: 60000 },
-      (error, stdout, stderr) => done({ status: error ? error.code : 0, stdout, stderr }));
-  });
-}
 
 // Every case at once: [arguments, exit code, what it prints, the environment].
 async function all(dir, cases) {

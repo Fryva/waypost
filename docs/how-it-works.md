@@ -236,7 +236,8 @@ when they are missing, as it does roles (not when the vault policy says
   `Waypost-Story` trailers, plus `Waypost-Task` for an external tracker's id (never looked up).
 - `waypost log [--story|--task|--harness|--provider|--session|--os <v>]` — reads that back.
 - `waypost merge <ref>` — merge without auto-commit, reconcile, then commit, so the
-  board in the merge commit matches the merged vault.
+  board in the merge commit matches the merged vault. `--dry-run` says what it would
+  come to, conflicts and refusals included, and changes neither the files nor the index.
 - `waypost merge-derived` — the git merge driver: a generated file is never merged
   line by line; the driver keeps our side of the board, graph and code map (git has
   not put the merged artifacts on disk yet, so no current view can be built), keeps
@@ -326,11 +327,20 @@ scope: {"touches": ["src/billing"], "why": "invoice export only"}
 `paths` and `touches` are literal prefixes from the repository root, taken by
 whole segments; `scope` is written by `waypost story scope add`. The decision
 ([A story's scope and protected zones](vault/adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md))
-is `proposed`: nothing refuses a commit yet. `waypost scope check <path…>` says
-before an edit whether a path is protected, or outside the scope of the story
-this session claims, and `waypost scope audit --range <base>..<head>` runs the
-rule over commits already made. `doctor` checks what is written, with the reader
-the rule uses:
+is `proposed`. `waypost scope check <path…>` says before an edit whether a path
+is protected, or outside the scope of the story this session claims. `waypost
+commit` refuses a change of a protected path, with exit 4 and before the commit
+is made, unless the commit names a story the zone allows: `--story`, else the one
+this session claims. The zones are those of the commit your branch left the
+remote's default branch at, or of the parent when there is none, so a zone or an
+`allow` counts once it has landed there; a `proposed` ADR refuses nothing, and
+the commit only says what it would refuse. A check that cannot run (git fails,
+the clone is shallow) warns and lets the commit through. `waypost merge` is
+judged the same way, by the commits it brings: a refused merge stays in progress
+and prints the command that puts the refused paths back. This is a reminder on
+your own machine, which plain `git commit` passes by. `waypost scope audit
+--range <base>..<head>` runs the rule over commits already made. `doctor` checks
+what is written, with the reader the rule uses:
 
 - a `protect` it cannot read is an issue at any status, since the rule takes
   such an ADR for a zone over every path; so are a `scope` it cannot read and a
