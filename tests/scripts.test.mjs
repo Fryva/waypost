@@ -35,6 +35,11 @@ const SCRATCH = (() => {
 })();
 const ENV = { ...ambientEnv(), WAYPOST_PROJECT_DIR: SCRATCH, WAYPOST_HOME: REPO };
 
+// `setup` ends with an audit of the machine's disk when a heavy slot is free,
+// about 15 s: a test of anything else in setup reads a busy machine, or it
+// times out whenever the real one happens to be idle.
+const BUSY_MACHINE = { WAYPOST_CAPACITY_PROBE: JSON.stringify({ cores: 8, busy: 8, available: 8 * 1024 ** 3, total: 16 * 1024 ** 3 }) };
+
 function run(script, args) {
   const r = spawnSync(process.execPath, [join(REPO, "scripts", script), ...args], {
     encoding: "utf8", env: ENV, cwd: REPO, timeout: 15000,
@@ -1417,12 +1422,13 @@ test("waypost setup: the repair step prints doctor's own report instead of swall
   symlinkSync(gitPath, join(bin, "git"));
   const home = mkdtempSync(join(tmpdir(), "ps-setup-home-"));
   const env = {
-    ...ENV, WAYPOST_PROJECT_DIR: proj, WAYPOST_NO_BEAT: "1",
+    ...ENV, ...BUSY_MACHINE, WAYPOST_PROJECT_DIR: proj, WAYPOST_NO_BEAT: "1",
     PATH: bin, HOME: home, USERPROFILE: home, XDG_STATE_HOME: home, LOCALAPPDATA: home,
   };
   const r = spawnSync(process.execPath, [join(REPO, "bin", "waypost"), "setup", "--vault", join(proj, "vault")],
     { encoding: "utf8", env, cwd: REPO, timeout: 15000 });
   assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /audit skipped: cpu/);
   assert.match(r.stdout, /## repairs/, "doctor --fix's own report must be visible, not discarded");
   assert.match(r.stdout, /discover tools and ecosystems/);
 });
@@ -2643,10 +2649,11 @@ test("bin/waypost setup: a real (non-dry-run) run writes both the machine and pr
   const home = mkdtempSync(join(tmpdir(), "wp-setup-bothprofiles-home-"));
   const bin = mkdtempSync(join(tmpdir(), "wp-setup-bothprofiles-bin-"));
   symlinkSync(spawnSync("which", ["git"], { encoding: "utf8" }).stdout.trim(), join(bin, "git"));
-  const env = { ...ambientEnv(), HOME: home, USERPROFILE: home, XDG_STATE_HOME: home, LOCALAPPDATA: home, PATH: bin, WAYPOST_PROJECT_DIR: proj, WAYPOST_NO_BEAT: "1" };
+  const env = { ...ambientEnv(), ...BUSY_MACHINE, HOME: home, USERPROFILE: home, XDG_STATE_HOME: home, LOCALAPPDATA: home, PATH: bin, WAYPOST_PROJECT_DIR: proj, WAYPOST_NO_BEAT: "1" };
   const r = spawnSync(process.execPath, [join(REPO, "bin", "waypost"), "setup", "--vault", join(proj, "vault")],
     { encoding: "utf8", env, cwd: REPO, timeout: 15000 });
   assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /audit skipped: cpu/);
   const host = hostSlug();
   const machinePath = machineProfilePath({ platform: process.platform, env, home, host });
   const projectPath = projectProfilePath({ projectRoot: proj, host });
