@@ -20,7 +20,9 @@ function start(cwd, args, { input, env }) {
     cwd, input, maxBuffer: MAX_OUTPUT, windowsHide: true, stdio: ["pipe", "pipe", "pipe"],
     env: { ...Object.fromEntries(passed), LC_ALL: "C", ...env },
   });
-  if (result.error) throw new Error(`git did not run: ${escapeText(result.error.message)}`);
+  // A git that fails before it has read its input breaks the pipe, which is an error
+  // here too; it did run, and its status and its words say why it failed.
+  if (result.error && !result.status) throw new Error(`git did not run: ${escapeText(result.error.message)}`);
   return result;
 }
 
