@@ -223,6 +223,12 @@ test("the number of git processes does not follow the number of zone paths", (t)
   assert.ok(few <= 30, `${few} processes`);
 });
 
+test("a git that fails before it has read its input says why", (t) => {
+  // More than a pipe holds, so the pipe breaks on every run.
+  const git = openRepository(scopeRepo(t).dir), input = "x\n".repeat(1 << 20);
+  assert.throws(() => git(["cat-file", "--batch-check", "--no-such-option"], { input }), /^Error: git cat-file failed: error: unknown option/);
+});
+
 test("output that is not what was asked for fails", () => {
   const [id, other, tree] = ["a", "b", "c"].map((c) => c.repeat(40)), body = `tree ${tree}\n\nb\n`;
   const good = `\x00${id}\x00\nsrc/p\x00`;

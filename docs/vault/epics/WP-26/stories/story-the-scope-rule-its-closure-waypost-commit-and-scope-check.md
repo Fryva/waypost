@@ -3,7 +3,7 @@ type: story
 id: "story-the-scope-rule-its-closure-waypost-commit-and-scope-check"
 epic: "WP-26"
 title: "waypost commit, merge and scope check refuse on the scope rule"
-status: in-progress
+status: done
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-12-21
@@ -14,7 +14,7 @@ code_refs: ["scripts/scope.mjs", "scripts/commit-scope.mjs", "scripts/story-ref.
 specs: []
 blocked_by: ["WP-26/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories", "WP-26/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one"]
 started_at: "2026-12-24T15:55:18.222Z"
-closed_at: null
+closed_at: "2026-12-26T09:38:01.974Z"
 plan_updated_at: "2026-12-24T15:55:18.222Z"
 ---
 
@@ -23,7 +23,7 @@ plan_updated_at: "2026-12-24T15:55:18.222Z"
 | Field | Value |
 |---|---|
 | **Epic** | [WP-26](../epic.md) |
-| **Status** | in-progress |
+| **Status** | done |
 | **Priority** | p2 |
 | **Assignee** | Ivan Morozov |
 
@@ -203,13 +203,31 @@ and is not repeated here.
 - [x] **Scale**: the number of git processes a command starts does not grow
       with the number of zone paths; a path that is not valid UTF-8 is
       named in a refusal and in `scope check` once, as "lies in every zone". — evidence: tests/scope-commit.test.mjs#"a commit of many protected paths starts as many git processes as one of a single path"; tests/scope-history.test.mjs#"the number of git processes does not follow the number of zone paths"; tests/scope-rule.test.mjs#"a path that is not valid UTF-8 lies in every zone, and only where there is one"
-- [ ] `npm test` passes on Node 20, 22 and 24.
+- [x] `npm test` passes on Node 20, 22 and 24. — evidence: https://github.com/Fryva/waypost/actions/runs/51919217152
 - [x] A critic pass on the code. — evidence: docs/vault/adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md, the entry "Revision 98" under Verification
 
 ## Final Summary
 
-<!-- Written at the done gate (waypost story close): what changed, why,
-     tests executed, risks and follow-ups. -->
+`waypost commit` and `waypost merge` refuse a change of a protected path
+without a story the zone allows, before the commit is made and with the
+index as it was. `waypost scope check` answers before an edit, and
+`waypost scope audit` runs the same rule over commits already made. A
+project with neither `protect` nor the audit's pin commits as before.
+
+- **Code:** `scripts/scope.mjs` and `scripts/commit-scope.mjs` over the
+  closure in `scripts/audit/`; `scripts/commit.mjs`, `scripts/story-ref.mjs`
+  and `scripts/team-legacy.mjs`; the reviewer role.
+- **Tests:** CI at 38c539b is green on Node 20, 22 and 24 (Linux): 3030 to
+  3034 pass, 0 fail, 8 or 9 skipped. On macOS with Node 25: 3030 pass, 0
+  fail, 10 skipped, on fac13ed with step 5.
+- **Reviews:** a critic and a reviewer pass; what they found and what was
+  decided stands in the ADR's Verification, "Revision 98".
+- **Not checked:** Windows. The items the ADR marks "on Windows" wait for
+  the VM and the runbook of the audit workflow's story.
+- **Risk:** the Node 20 job of that CI run took 36 of its 40 minutes. The
+  next tests need a higher limit or a faster suite first.
+- **Next:** no path is refused while the ADR is `proposed`. Signatures, the
+  audit workflow and the hook are the epic's later stories.
 
 ## Technical Notes
 

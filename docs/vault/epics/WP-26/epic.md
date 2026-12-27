@@ -56,7 +56,7 @@ rule-compliance work, which waits for this ADR.
 |-------|--------|-------------|
 | `story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories` | done | the rule, the fold, the reader, the trailer parser and the plumbing in `scripts/audit/`, and the oracle |
 | `story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one` | done | `doctor`'s zone and scope checks, `story scope add` |
-| `story-the-scope-rule-its-closure-waypost-commit-and-scope-check` | in-progress | `commit`, `merge`, `scope check`, `scope audit` |
+| `story-the-scope-rule-its-closure-waypost-commit-and-scope-check` | done | `commit`, `merge`, `scope check`, `scope audit` |
 | `story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant` | planned | `scope-audit.yml` (R1–R6), `pin.mjs`, the review, the signing recipes (S1–S12), the live runbook |
 
 <!-- Still to draft, in the ADR's open question 1 order: the recovery
