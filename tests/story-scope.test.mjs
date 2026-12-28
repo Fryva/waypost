@@ -52,6 +52,7 @@ test("a scope that cannot be read says why, and is never taken for none", () => 
     [flow({ touches: ["src/a", "/src"], why: "x" }), /"\/src" in touches: an empty segment/],
     [flow({ touches: ["src/../b"], why: "x" }), /a \. or \.\. segment/],
     [flow({ touches: ["src/*.mjs"], why: "x" }), /a glob character/],
+    [flow({ touches: ['a" in touches: *'], why: "x" }), /^"a\\" in touches: \*" in touches: a glob character/],
     [flow({ touches: ["src/a\u202e"], why: "x" }), /"src\/a\\u\{202e\}" in touches: a character outside/],
     [Buffer.from(`---\nscope: ${JSON.stringify(GOOD)}\n`), /no closing ---/],
     [Buffer.concat([Buffer.from("---\ntitle: "), Buffer.from([0xff]), Buffer.from(`\nscope: ${JSON.stringify(GOOD)}\n---\n`)]), /not valid UTF-8/],

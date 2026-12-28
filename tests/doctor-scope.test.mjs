@@ -145,6 +145,7 @@ test("an allow that lets nobody in is an issue once the ADR is accepted, a note 
     ["wp-1", NONE], ["wp-1/story-a", NONE], ["WP-1/Story-A", NONE],
     ["WP-1/story-f", /filed as epics\/WP-1\/stories\/story-f\/README\.md, and the scope rule knows a story only at/],
     ["WP-1/story-s", /filed as epics\/WP-1\/story-s\.md/],
+    ['WP-1" in allow is fine', /"WP-1\\" in allow is fine" in allow names no epic/],
     ["ВП-1", /"\\u\{412\}\\u\{41f\}-1" in allow names no epic/],
   ]) {
     for (const [status, level] of [["accepted", "issue"], ["proposed", "info"]]) {

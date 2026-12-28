@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { escapeBytes, escapeText, isSingleLine } from "../scripts/audit/text.mjs";
+import { asWord, escapeBytes, escapeText, isSingleLine, quoted } from "../scripts/audit/text.mjs";
 import { fold, foldPath, isUnder, prefixProblem } from "../scripts/audit/fold.mjs";
 import { randomFrom } from "./helpers/random.mjs";
 
@@ -39,8 +39,25 @@ test("the escaper marks each byte outside valid UTF-8", () => {
     [[0xed, 0xa0, 0x80], "\\x{ed}\\x{a0}\\x{80}"],
     [[0xf0, 0x9f, 0x98, 0x80, 0xf0, 0x9f], "\\u{1f600}\\x{f0}\\x{9f}"],
     [[0xff, 0x00], "\\x{ff}\\u{0}"],
+    [[0xef, 0xbb, 0xbf, 0x61], "\\u{feff}a"],
   ];
   for (const [bytes, expected] of cases) assert.equal(escapeBytes(Buffer.from(bytes)), expected);
+  // One byte that is no UTF-8 changes how nothing beside it prints.
+  for (let cp = 0; cp < CODE_POINTS; cp += 7) {
+    if (isSurrogate(cp)) continue;
+    const text = `${String.fromCodePoint(cp)}a`;
+    assert.equal(escapeBytes(Buffer.concat([Buffer.from(text), Buffer.from([0xff])])), `${escapeText(text)}\\x{ff}`, cp.toString(16));
+  }
+});
+
+test("nothing between quotes ends them, and a name stands bare only as a name", () => {
+  for (const text of ['x"; allow: WP-1', "\\", '\\"', '"', "", 'a\\\\"b', "\u001b\""]) {
+    const out = quoted(escapeText(text));
+    assert.match(out, /^"(?:[^"\\]|\\.)*"$/, JSON.stringify(text));
+    assert.equal(out.slice(1, -1).replaceAll('\\"', '"'), escapeText(text));
+  }
+  for (const name of ["WP-1/story-a", "docs/adr/0001-x.md", "a+b@c_d", "nobody-else"]) assert.equal(asWord(name), name);
+  for (const name of ["", "a b", "WP-1;", "a,b", "a:b", "(x)", "a\\\\b", "nobody", "Nobody", "WP-1\n"]) assert.equal(asWord(name), `"${name}"`);
 });
 
 test("the fold joins the names a filesystem joins", () => {

@@ -18,20 +18,22 @@ export function isSingleLine(text) {
   return true;
 }
 
-function escapeCodePoint(cp) {
-  if (cp === 0x5c) return "\\\\";
-  if (cp === 0x09) return "\\t";
-  if (cp >= 0x20 && cp <= 0x7e) return String.fromCodePoint(cp);
-  return `\\u{${cp.toString(16)}}`;
+function escapeCharacter(c) {
+  if (c === "\\") return "\\\\";
+  return c === "\t" ? "\\t" : `\\u{${c.codePointAt(0).toString(16)}}`;
 }
 
 // One line, without its ending: an LF inside it is escaped like any other
 // code point. A lone surrogate prints as the code unit it is.
 export function escapeText(text) {
-  let out = "";
-  for (const c of text) out += escapeCodePoint(c.codePointAt(0));
-  return out;
+  return text.replace(/[^ -[\]-~]/gu, escapeCharacter);
 }
+
+// Escaped text between quotes that nothing inside can end, so an agent's words
+// are never read as the sentence around them.
+export const quoted = (escaped) => `"${escaped.replaceAll('"', '\\"')}"`;
+// A name in a sentence of ours: bare only where it reads as nothing but a name.
+export const asWord = (escaped) => (/^[\w./@+-]+$/.test(escaped) && !/^nobody$/i.test(escaped) ? escaped : quoted(escaped));
 
 function sequenceLength(lead) {
   if (lead < 0x80) return 1;
@@ -42,6 +44,7 @@ function sequenceLength(lead) {
 // The same for raw bytes; each byte that is not part of valid UTF-8 prints
 // as \x{..}.
 export function escapeBytes(bytes) {
+  if (isUtf8(bytes)) return escapeText(bytes.toString("utf8"));
   let out = "";
   for (let i = 0; i < bytes.length;) {
     const n = sequenceLength(bytes[i]);
@@ -56,3 +59,7 @@ export function escapeBytes(bytes) {
   }
   return out;
 }
+
+// The closure carries a path as git's bytes, one character per byte.
+export const bytesOf = (text) => Buffer.from(text).toString("latin1");
+export const escapePath = (path) => escapeBytes(Buffer.from(path, "latin1"));

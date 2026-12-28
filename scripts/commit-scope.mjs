@@ -6,10 +6,10 @@
 // run warns and lets the commit through.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { escapeText } from "./audit/text.mjs";
+import { escapePath, escapeText } from "./audit/text.mjs";
 import { readTrailers } from "./audit/trailers.mjs";
 import { parseFrontmatter, projectRoot, storyPathOf } from "./lib.mjs";
-import { claimedStory, explain, isZoned, localBases, localVerdict, openHistory, repositoryPath, shown, zonesAt } from "./scope.mjs";
+import { claimedStory, explain, isZoned, localBases, localVerdict, openHistory, repositoryPath, zonesAt } from "./scope.mjs";
 import { real } from "./doctor-scope.mjs";
 import { storyRef } from "./story-ref.mjs";
 import { teamOf } from "./team-legacy.mjs";
@@ -110,7 +110,7 @@ export function openPending({ git, io, only, mergeHead, trial = null }) {
     const names = paths.filter((path) => !path.includes("\n")).slice(0, 500);
     const ids = names.length ? said(read(["--literal-pathspecs", "rev-list", "--stdin"], { input: Buffer.from([from, `^${base}`, "--", ...names, ""].join("\n"), "latin1") })).split("\n").filter(Boolean) : [];
     const work = ids.length ? `, without what was done in ${some(ids.map((id) => id.slice(0, 12)), 5).join(", ")}` : "";
-    return `${indented(some(paths.map(shown)))}\n  made as ${base.slice(0, 12)} has ${paths.length > 1 ? "them" : "it"}${work}.`;
+    return `${indented(some(paths.map(escapePath)))}\n  made as ${base.slice(0, 12)} has ${paths.length > 1 ? "them" : "it"}${work}.`;
   }
 
   // A file of the base that is a folder now goes back as the file alone: with it
@@ -189,7 +189,7 @@ export function openPending({ git, io, only, mergeHead, trial = null }) {
         ways.push(command
           ? `To leave the paths these commits changed as they are there, run${command}\n  A path the merged branch added is removed; a change this side made of one goes too, and so does an edit not committed.`
             + " Merged back later, this undoes the change there as well."
-            + all.folders.filter(isMerged).map((path) => `\n  ${shown(path)} is a folder now: whatever else is in it goes too, so move out what is yours first.`).join("")
+            + all.folders.filter(isMerged).map((path) => `\n  ${escapePath(path)} is a folder now: whatever else is in it goes too, so move out what is yours first.`).join("")
           : "Put each path these commits changed back as it is there.");
       }
       if (loose.length) {

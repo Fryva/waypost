@@ -18,17 +18,14 @@ import { gitHistory } from "./audit/history.mjs";
 import { classifyChange } from "./audit/reader.mjs";
 import { changedPaths, judge } from "./audit/rule.mjs";
 import { signatureCheck } from "./audit/signatures.mjs";
-import { escapeBytes, escapeText } from "./audit/text.mjs";
-import { PIN, candidatesOf, isInForce, viewsOf, zonesOf } from "./audit/zones.mjs";
+import { asWord, bytesOf, escapePath, escapeText } from "./audit/text.mjs";
+import { PIN, candidatesOf, isInForce, viewsOf, zonesInWords, zonesOf } from "./audit/zones.mjs";
 import { real } from "./doctor-scope.mjs";
 import { ignoreEpipe, projectRoot, readConfig, storyPathOf } from "./lib.mjs";
 import { claimsOf, sessionId } from "./sessions.mjs";
 import { storyRef } from "./story-ref.mjs";
 import { readScope } from "./story-scope.mjs";
 
-// The closure carries a path as git's bytes, one character per byte.
-const bytesOf = (text) => Buffer.from(text).toString("latin1");
-export const shown = (path) => escapeBytes(Buffer.from(path, "latin1"));
 const lines = (bytes) => (bytes?.toString("utf8") ?? "").split("\n").filter(Boolean);
 
 // ─── the verdict on a commit not yet pushed ────────────────────────────
@@ -124,14 +121,6 @@ export function localVerdict({ history, bases, zones, head, from }) {
 // Many paths of one zone are one paragraph, and a long list is cut.
 const SHOWN = 20;
 
-function zoneInWords({ adr, allow, why, error }) {
-  if (adr === null) return "the audit's own zone";
-  if (error) return `${shown(adr)}, which cannot be read (${error}) and so is a zone over every path`;
-  return `${shown(adr)}, ${why === null ? "no why" : `"${escapeText(why)}"`}; allow: ${allow.length ? allow.map(escapeText).join(", ") : "nobody"}`;
-}
-
-const zonesInWords = (zones, path) => (foldPath(path) === null ? "a path not valid UTF-8 lies in every zone" : zones.map(zoneInWords).join("; and "));
-
 const PIN_WORDS = {
   incomparable: () => "two decisions the owner signed, and neither comes after the other",
   stale: (signer) => `what the owner signed in ${signer} was signed on older content`,
@@ -139,11 +128,11 @@ const PIN_WORDS = {
 };
 
 function inWords({ kind, path, zones, commits, error, reason, signer }, nameOf) {
-  if (kind === "crossing") return ["", `${shown(path)}: the change loosens, lifts or activates a zone, which only a fence commit signed by the owner may do`];
-  if (kind === "unreadable") return ["", `${shown(path)}: ${error}: an ADR whose protect cannot be read; no signature settles it, so repair the file`];
-  if (kind === "pin") return ["", `${shown(path)}: ${PIN_WORDS[reason](signer?.slice(0, 12))}`];
+  if (kind === "crossing") return ["", `${escapePath(path)}: the change loosens, lifts or activates a zone, which only a fence commit signed by the owner may do`];
+  if (kind === "unreadable") return ["", `${escapePath(path)}: ${error}: an ADR whose protect cannot be read; no signature settles it, so repair the file`];
+  if (kind === "pin") return ["", `${escapePath(path)}: ${PIN_WORDS[reason](signer?.slice(0, 12))}`];
   const from = commits.length ? `changed without a story the zone allows in ${commits.map(nameOf).join(", ")}` : "changed by no ordinary commit, only in a merge";
-  return [`protected by ${zonesInWords(zones, path)}`, `${shown(path)}: ${from}`];
+  return [`protected by ${zonesInWords(zones, path)}`, `${escapePath(path)}: ${from}`];
 }
 
 // The refusals of judge(), as lines. `pending` is the commit that is only about to
@@ -208,7 +197,7 @@ function checkPath(path, { zones, proposed, inForce, story, scope }) {
   const met = meets(zones), barred = met.filter((zone) => !zones.admits(zone, story));
   const crossed = [...inForce].filter((adr) => name !== null && (name === "" || isUnder(foldPath(adr) ?? "", name)));
   if (barred.length || crossed.length) {
-    const why = [...crossed.map((adr) => `candidate, ${shown(adr)}`), ...(barred.length ? [zonesInWords(barred, path)] : [])];
+    const why = [...crossed.map((adr) => `candidate, ${asWord(escapePath(adr))}`), ...(barred.length ? [zonesInWords(barred, path)] : [])];
     return { verdict: "protected", why: why.join("; and ") };
   }
   const isOutside = scope && !(name !== null && (scope.own.has(name) || scope.touches.some((prefix) => isUnder(name, prefix))));
@@ -241,7 +230,7 @@ function check(args) {
   const bases = localBases(git, head), found = zonesAt(history, bases);
   const scope = story && vault ? scopeOf(story, { git, history, top, vault }) : null;
   const results = paths.map((path) => ({ path, ...checkPath(path, { ...found, story, scope: scope?.touches ? scope : null }) }));
-  process.stdout.write(results.map(({ path, verdict, why }) => `${shown(path) || "."}: ${verdict}${why ? ` (${why})` : ""}\n`).join(""));
+  process.stdout.write(results.map(({ path, verdict, why }) => `${escapePath(path) || "."}: ${verdict}${why ? ` (${why})` : ""}\n`).join(""));
   if (scope?.note) process.stderr.write(`waypost scope: ${scope.note}\n`);
   const verdicts = new Set(results.map(({ verdict }) => verdict));
   if (verdicts.has("outside")) process.stdout.write(`To widen the scope: waypost story scope add ${escapeText(story)} --touches <path> --why "<text>" --write\n`);

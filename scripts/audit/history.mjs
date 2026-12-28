@@ -218,7 +218,7 @@ export function gitHistory(git) {
       requireWellFormedTrees(b, commits);
       const changed = parseDiff(git(DIFF, { input: lines(listed.map(([id, first]) => (first ? `${id} ${first}` : id))) }), ids);
       const trailers = readTrailers(ids.map((id) => commits.get(id).message));
-      return listed.map(([id, ...parents], i) => ({ id, parents, changed: changed.get(id), trailers: trailers[i] }));
+      return listed.map(([id, ...parents], i) => ({ id, parents, tree: commits.get(id).tree, changed: changed.get(id), trailers: trailers[i] }));
     },
 
     tree(id) {

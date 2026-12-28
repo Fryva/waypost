@@ -4,6 +4,7 @@
 import { fold, foldPath, isUnder } from "./fold.mjs";
 import { readFrontmatter, scalarOf } from "./frontmatter.mjs";
 import { readCandidate } from "./reader.mjs";
+import { asWord, bytesOf, escapePath, escapeText, quoted } from "./text.mjs";
 
 const VIEWS = ["kanban.md", "graph.md", "code-map.md"];
 export const PIN = ".github/waypost/pin";
@@ -41,8 +42,7 @@ export function candidatesOf(tree, blobs) {
 function isOpenStory(tree, blobs, vault, story) {
   const [epic, stem, ...rest] = story.split("/");
   if (!epic || !stem || rest.length) return false;
-  const name = Buffer.from(`epics/${epic}/stories/${stem}.md`).toString("latin1");
-  const id = blobId(tree.get(vault + name));
+  const id = blobId(tree.get(vault + bytesOf(`epics/${epic}/stories/${stem}.md`)));
   if (!id) return false;
   const isDone = ([key, raw]) => key === "status" && String(scalarOf(raw)).toLowerCase() === "done";
   return blobs([id], (bytes) => !readFrontmatter(bytes)?.entries.some(isDone)).get(id);
@@ -82,3 +82,24 @@ export function zonesOf(tree, candidates, blobs) {
     },
   };
 }
+
+// ─── the same in words ─────────────────────────────────────────────────
+
+// The characters a `why` may have. `doctor` reports a longer one and the reader
+// lets it pass, so whoever prints it cuts it there.
+export const WHY_MAX = 160;
+
+function whyInWords(why) {
+  if (why === null) return "no why";
+  const characters = [...why], more = characters.length - WHY_MAX;
+  return quoted(escapeText(characters.slice(0, WHY_MAX).join(""))) + (more > 0 ? ` (${more} more characters)` : "");
+}
+
+function zoneInWords({ adr, allow, why, error }) {
+  if (adr === null) return "the audit's own zone";
+  if (error) return `${asWord(escapePath(adr))}, which cannot be read (${error}) and so is a zone over every path`;
+  return `${asWord(escapePath(adr))}, ${whyInWords(why)}; allow: ${allow.length ? allow.map((name) => asWord(escapeText(name))).join(", ") : "nobody"}`;
+}
+
+// The zones over a path, as zonesOf() gives them.
+export const zonesInWords = (zones, path) => (foldPath(path) === null ? "a path not valid UTF-8 lies in every zone" : zones.map(zoneInWords).join("; and "));

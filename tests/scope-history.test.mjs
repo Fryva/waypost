@@ -246,7 +246,7 @@ test("output that is not what was asked for fails", () => {
       return Buffer.from(fault(name, answers[name](input)), "latin1");
     }).range(other, id);
   };
-  assert.deepEqual(range(), [{ id, parents: [], changed: ["src/p"], trailers: [] }]);
+  assert.deepEqual(range(), [{ id, parents: [], tree, changed: ["src/p"], trailers: [] }]);
   for (const diff of ["", good + good, `\x00${other}\x00`, `\x00${id}\x00src/p`, `\x00${id}\x00\nsrc/p`, `\x00${id}\x00src/p\x00`, `x${good}`]) {
     assert.throws(() => range((name, out) => (name === "diff-tree" ? diff : out)), /git diff-tree/, JSON.stringify(diff));
   }

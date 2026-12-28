@@ -4,12 +4,12 @@
 // an unreadable candidate into a zone over every path.
 import { readFrontmatter, scalarOf } from "./frontmatter.mjs";
 import { nameProblem, prefixProblem } from "./fold.mjs";
-import { escapeText } from "./text.mjs";
+import { escapeText, quoted } from "./text.mjs";
 
 // A review prints no larger file, so its owner could not see what it protects.
 const MAX_SIZE = 1024 * 1024;
 
-const quote = (value) => (typeof value === "string" ? `"${escapeText(value)}"` : "an entry");
+const quote = (value) => (typeof value === "string" ? quoted(escapeText(value)) : "an entry");
 
 // A key that one object of `json` holds twice, or null: JSON.parse keeps the last
 // of the two. `json` has already parsed.

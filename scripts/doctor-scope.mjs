@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fold, foldPath, isUnder } from "./audit/fold.mjs";
 import { openRepository } from "./audit/git.mjs";
 import { readCandidate } from "./audit/reader.mjs";
-import { escapeBytes, escapeText } from "./audit/text.mjs";
+import { escapePath, escapeText, quoted } from "./audit/text.mjs";
 import { PIN, isAdrPath, isInForce, ownPathsOf, vaultOf } from "./audit/zones.mjs";
 import { pathUnder } from "./lib.mjs";
 import { readScope, whyProblem } from "./story-scope.mjs";
@@ -40,7 +40,7 @@ function isPinned(dir) {
 // the other: only the system's own call gives the same one for both.
 export const real = (path) => { try { return realpathSync.native(path); } catch { return resolve(path); } };
 
-const quoteBytes = (path) => `"${escapeBytes(Buffer.from(path, "latin1"))}"`;
+const quoteBytes = (path) => quoted(escapePath(path));
 const isLink = (entry) => entry.startsWith("160000");
 
 // The index of the project's repository: `own`, what the audit's own zone holds
@@ -77,7 +77,7 @@ function checkReadings(candidates, names, spelled) {
       if (problem) add("issue", `${zone}: ${problem}.`);
       for (const entry of allow) {
         const nobody = allowProblem(entry, vaultOf(spelled(rel)), names);
-        if (nobody) add(reading.active ? "issue" : "info", `${zone}: "${escapeText(entry)}" in allow ${nobody}.`);
+        if (nobody) add(reading.active ? "issue" : "info", `${zone}: ${quoted(escapeText(entry))} in allow ${nobody}.`);
       }
     });
   }
@@ -104,7 +104,7 @@ function checkTracked(candidates, { own, paths, inVault }) {
       const covers = zone.paths.map(fold);
       zones.push({ level, covers, add });
       covers.forEach((prefix, n) => {
-        const entry = `"${escapeText(zone.paths[n])}"`;
+        const entry = quoted(escapeText(zone.paths[n]));
         const link = paths.find((file) => isLink(file.entry) && file.name !== null && file.name !== prefix && isUnder(prefix, file.name));
         if (link) add(`${entry} in paths lies inside the submodule ${quoteBytes(link.path)} — this repository tracks no file there, so name the submodule itself.`);
         else if (!names.some((name) => isUnder(name, prefix))) add(`${entry} in paths covers no tracked file.`);

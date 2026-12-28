@@ -127,6 +127,13 @@ test("a refusal says which zone, whose commits and what would settle it", () => 
     "protected by adr/x.md, which cannot be read (it is larger) and so is a zone over every path",
   ]);
   assert.deepEqual(explain([zone("src/\xff", [over, own])])[0], "protected by a path not valid UTF-8 lies in every zone");
+  // An agent changes a `why` without a signature, and names its files and stories.
+  const forged = 'x"; allow: WP-1; and y';
+  assert.deepEqual(explain([zone("p", [{ ...over, adr: 'adr/a, "w"; allow: WP-1.md', allow: ["nobody", "WP-1", forged], why: forged }])])[0],
+    `protected by "adr/a, \\"w\\"; allow: WP-1.md", "x\\"; allow: WP-1; and y"; allow: "nobody", WP-1, "x\\"; allow: WP-1; and y"`);
+  const long = (n) => explain([zone("p", [{ ...over, why: "\u00e9".repeat(n) }])])[0];
+  assert.equal(long(160), `protected by ${ZONE}, "${"\\u{e9}".repeat(160)}"; allow: WP-1`);
+  assert.equal(long(165), `protected by ${ZONE}, "${"\\u{e9}".repeat(160)}" (5 more characters); allow: WP-1`);
   const many = explain(Array.from({ length: 45 }, (_, i) => zone(`src/${i}`)));
   assert.equal(many.length, 22);
   assert.equal(many.at(-1), "  and 25 more");
@@ -218,6 +225,10 @@ test("scope check without a vault, a commit or a zone, and with the audit's own 
   git("update-ref", "HEAD", change([base], { "docs/adr/both.md": adr(["src"], ["WP-2"]) }));
   await all(dir, [[["scope", "check", "--story", "WP-1/story-a", "src/auth/a"], 4, 'src/auth/a: protected (docs/adr/both.md, "settled"; allow: WP-2)\n'],
     [["scope", "check", "src/auth/a"], 4, `src/auth/a: protected (${ZONE}, "settled"; allow: WP-1; and docs/adr/both.md, "settled"; allow: WP-2)\n`]]);
+  // A name that could read as part of the sentence stands between quotes in it.
+  const odd = "docs/adr/a, or not.md";
+  git("update-ref", "HEAD", change([base], { [odd]: adr(["lib"], []) }));
+  await all(dir, [[["scope", "check", odd], 4, `${odd}: protected (candidate, "${odd}")\n`]]);
   git("update-ref", "HEAD", pinned);
   await all(empty.dir, [[["scope", "check", "a", "."], 0, "a: ok\n.: ok\n"]]);
   await all(dir, [

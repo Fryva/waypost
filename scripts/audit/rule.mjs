@@ -36,7 +36,10 @@ const union = (sets) => new Set(sets.flatMap((set) => [...set]));
 //   { kind: "unreadable", path, error }      no signature settles it
 //   { kind: "pin", path, reason, signer }    a signed decision is not kept:
 //                                            "incomparable", "stale", "changed"
-export function judge({ history, base, head, signed = null, repository = null, zones = null }) {
+export const judge = (question) => weigh(question).refusals;
+
+// The same with what the rule finds on its way, for the review of §4.
+export function weigh({ history, base, head, signed = null, repository = null, zones = null }) {
   if (signed && repository === null) throw new Error("a run that checks signatures needs the repository's id");
   const snapshots = new Map();
   const at = (id) => {
@@ -146,7 +149,13 @@ export function judge({ history, base, head, signed = null, repository = null, z
     return isCandidate ? isValid(fence, path) : isFresh(fence, path);
   }
 
-  return refusals;
+  return {
+    refusals, zones, before: b, after: h, net, commits, ordinary, zoned, pinned, fences,
+    // Every commit that counts as the owner's.
+    counted: new Set([...fences.keys(), ...approvals.map(({ id }) => id)]),
+    // What an empty fence commit on the head would sign.
+    offered: () => readFence({ id: head, changed: [] }, base),
+  };
 }
 
 // Map of fence commit id -> Set of the fence commits below it. A path between two

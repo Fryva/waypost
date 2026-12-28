@@ -53,6 +53,7 @@ test("a repeated key and a wrong type are unreadable", () => {
   unreadable(adr({ type: "type: null\n" }), /type/);
   assert.ok(read(adr({ type: 'type: "ADR" # note\n' })).active);
   unreadable(adr({ protect: '[{"paths":["a"],"paths":["b"],"allow":[]}]' }), /"paths" twice/);
+  unreadable(adr({ protect: '[{"paths":["a\\" ok *"],"allow":[]}]' }), /^"a\\" ok \*" in paths: a glob/);
   unreadable(adr({ protect: '[{"allow":["x"],"paths":["a"],"\\u0061llow" : []}]' }), /"allow" twice/);
   assert.ok(read(adr({ protect: '[{"paths":["a"],"allow":["paths:","paths:"]},{"paths":["b"],"allow":[]}]' })).active);
 });

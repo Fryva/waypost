@@ -5,9 +5,8 @@
 import { prefixProblem } from "./audit/fold.mjs";
 import { readFrontmatter, scalarOf } from "./audit/frontmatter.mjs";
 import { repeatedKey } from "./audit/reader.mjs";
-import { escapeText, isSingleLine } from "./audit/text.mjs";
-
-const WHY_MAX = 160;
+import { escapeText, isSingleLine, quoted } from "./audit/text.mjs";
+import { WHY_MAX } from "./audit/zones.mjs";
 
 // What is wrong with a `why`, a zone's or a scope's, or null.
 export function whyProblem(why) {
@@ -22,7 +21,7 @@ function touchesProblem(touches) {
   if (!Array.isArray(touches) || !touches.length) return "touches is not a non-empty list";
   for (const path of touches) {
     const problem = prefixProblem(path);
-    if (problem) return `${typeof path === "string" ? `"${escapeText(path)}"` : "an entry"} in touches: ${problem}`;
+    if (problem) return `${typeof path === "string" ? quoted(escapeText(path)) : "an entry"} in touches: ${problem}`;
   }
   return null;
 }
@@ -78,7 +77,7 @@ export function readScope(bytes) {
   let scope;
   try { scope = JSON.parse(json); } catch { return { error: "not a JSON object on one line" }; }
   const twice = repeatedKey(json);
-  if (twice !== null) return { error: `the key "${escapeText(twice)}" twice` };
+  if (twice !== null) return { error: `the key ${quoted(escapeText(twice))} twice` };
   const { touches, why } = scope;
   const problem = touchesProblem(touches);
   return problem ? { error: problem } : { touches, why };
