@@ -58,7 +58,7 @@ rule-compliance work, which waits for this ADR.
 | `story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one` | done | `doctor`'s zone and scope checks, `story scope add` |
 | `story-the-scope-rule-its-closure-waypost-commit-and-scope-check` | done | `commit`, `merge`, `scope check`, `scope audit` |
 | `story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys` | done | key lines, the signature vectors, `scope audit --keys --repository` |
-| `story-the-owners-review-what-a-signature-would-settle-printed-safely` | planned | `review.mjs`, owner-safe output, the entry point `scope-audit.mjs` |
+| `story-the-owners-review-what-a-signature-would-settle-printed-safely` | in-progress | `review.mjs`, owner-safe output, the entry point `scope-audit.mjs` |
 | `story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant` | planned | `pin.mjs`, `scope-audit.yml` (R1–R6) under test, the pin-upgrade review |
 | `story-the-owners-signing-recipes-with-a-test-per-invariant-s1-to-s12` | planned | the owner's recipes (S1–S12), cut again at its plan |
 | `story-the-live-runbook-of-the-scope-audit-on-github-macos-linux-and-windows` | planned | the live runbook on GitHub, macOS, Linux and the Windows VM |

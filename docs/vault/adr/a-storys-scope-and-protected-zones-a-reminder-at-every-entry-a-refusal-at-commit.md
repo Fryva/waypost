@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised ninety-nine times (2026-11-07 … 2026-12-27) after fresh-context critic passes |
+| **Status** | proposed — revised one hundred times (2026-11-07 … 2026-12-28) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -254,12 +254,16 @@ proves them):
      repository's own files. It is decided by content against `origin`
      alone — the `(mode, oid)` of `.github/workflows` and the mode of
      `.github` on both sides, and any other root entry that folds (§2) to
-     `.github`, or entry of `.github` that folds to `workflows`, counting
-     as differing — by the review in CI, and re-checked exactly by the
-     recipe against a fresh default ref (S8); any disagreement means no
-     push. Then the review prints the ways out: "the branch is behind —
-     update it and approve again", "the pull request changes a workflow
-     file — the agent reverts it", and for a fork's head the fork form.
+     `.github`, or entry of `.github` that folds to `workflows`, where it
+     differs between the two — by the review in CI, and all but the folded
+     names re-checked by the recipe against a fresh default ref (S8); any
+     disagreement means
+     no push. Then the review prints the ways out: the agent reverts the
+     workflow file, a fork's own branch takes the signature (S10, not for
+     a folded name alone), or the
+     owner commits the change as content (S9). A head without the default's
+     tip has no review (`refused behind`, R2); a default that moved after
+     the run is the recipe's to say (S2, S8).
      **The one exception is bound to a commit**: a commit the recipe's
      content form built and signed itself (S9, `Waypost-Owner-Content:
      <parent>` and `Waypost-Scope-Repository` naming this repository's
@@ -643,7 +647,8 @@ commit, judged by (i). So does a commit with fence trailers that fails any
 other condition — unsigned in the required check (a signature that gives
 no answer, "The required check" below, stops the run instead), `X` not an ancestor of `b`, a path
 outside the fence-commit paths. What `L` signs is its net change `diff(X, L)` on
-fence-commit paths, which the fence review prints in full (§4) — including changes
+fence-commit paths, which the fence review prints in full, the exempt
+views by name (§4) — including changes
 of earlier commits it carries, whether or not its own first-parent diff
 touches them.
 
@@ -752,7 +757,8 @@ needs the owner anyway (§2), and any other such path an agent plants
 buys a slower run, never a pass, so the cost falls on the rare range
 that holds one. The count grows with batches and trailered commits, never per
 path; the distinct `X` are bounded by the signed commits in `b..h`, which
-an agent may raise only with commits the owner signed.
+an agent may raise only with commits the owner signed. The review adds five
+processes for every 64 paths it prints (§4).
 
 **How a change without a story basis is made.** The agent commits it with
 plain git (`waypost commit` refuses it) and the required check stays red
@@ -782,8 +788,8 @@ pull request does not revoke an approval; it lapses when a commit the
 base holds on a path from `X` holds `p` otherwise, or by rotating the key.
 
 **The required check.** `B` is the tip of the protected branch. If `B` is not
-an ancestor of the pull request's head, the audit exits 2 ("update the
-branch"); otherwise it runs the rule with `b = B`, `h` = the head, and the
+an ancestor of the pull request's head, the audit exits 2 (`refused
+behind`: update the branch); otherwise it runs the rule with `b = B`, `h` = the head, and the
 zones of `B`.
 
 - **Trust by induction.** `B` is trusted because everything that reached it
@@ -948,13 +954,15 @@ zones of `B`.
     The audit reads the head's `allowed_signers` the same
     way: while the head holds any of `scope-audit.yml`, `pin`, `pin.mjs`
     and `allowed_signers`, an `allowed_signers` missing, unreadable or
-    without a key line is verdict `4` naming it, so such a file is
+    without a key line is verdict `4` and a `repair` line naming it (§4),
+    whatever else the rule says, so such a file is
     refused in its pull request rather than stopping every run after
     it lands. The workflow runs `node <dir>/scope-audit.mjs
     --base <B> --head <h> --keys <file> --repository <id>`, `<id>` from
     `${{ github.repository_id }}` (§3), with the cwd the project's
-    repository, and a missing argument, a `--repository` not of §3's
-    form, or a missing, empty or unreadable list exits 2;
+    repository; a missing argument or a `--repository` not of §3's
+    form exits 2 (`refused arguments`), and so does a missing, empty or
+    unreadable list (`refused keys`);
   - signatures are judged by S8's rule for owner content, in CI's own
     repository rather than a copy of the run's: the
     commit's one signature header for the object format, SSH-armoured,
@@ -1162,26 +1170,25 @@ zones of `B`.
   signature, and in CI only counts signed.
 - **Rendered where it is judged, signed where the key is.** Waypost has
   no owner flags: the owner's review is rendered by the required check
-  itself, and the owner signs with the recipe of precondition 2. Only hex
-  ids cross between the two. What follows are invariants; the workflow
+  itself, and the owner signs with the recipe of precondition 2. Only
+  ids, digests, numbers and fixed words cross between the two. What follows are invariants; the workflow
   steps and the recipe are code (`scope-audit.yml`,
   `scripts/audit/recipes/`) whose tests and live runbook (Acceptance)
   check each one by its number.
-- **What the review holds.** For `(B, h)`, in the owner-safe form and
-  order below, what an approval or a fence signature on `h` would be a
-  basis for, then the verdict. A fence review covers the full net diff
-  `B:q → h:q` of **every** fence-commit path `q` in `diff(B, h)`,
-  whatever its zone or status in `B` — by name only the views exempt in
-  `B` — then the candidates it will carry and pin, including those
-  carried by an earlier fence commit in `B..h` and now returned to `B`'s
-  content, with the decision `D` it will sign, then the names of the
-  remaining changed paths. An approval review covers the diff `B:p → h:p`
-  of every zone path the range changes; when a crossing or a pin is unmet
-  it says "needs a fence signature" and offers a fence signature
-  instead. The run that renders the review judges the same `(B, h)` with
-  the same code; the run that later judges the approval pull request may
-  have a newer `B` or pin, and the freshness of (ii) then only refuses
-  more, never less.
+- **What the review holds.** For `(B, h)`, in the owner-safe form and order
+  below, what an approval or a fence signature on `h` would be a basis for,
+  then the verdict. A fence review covers the full net diff `B:q → h:q` of
+  **every** fence-commit path `q` in `diff(B, h)` but the views exempt in
+  `B`, whatever its zone or status there, then the candidates it will carry
+  and pin, including those carried by an earlier fence commit in `B..h` and
+  now with `B`'s content, with the decision `D` it will sign; the views
+  exempt in `B` and the remaining changed paths stand before all that, by
+  name alone. An approval review covers the diff `B:p → h:p` of every zone
+  path the range changes; when a crossing or a pin is unmet it says "needs a
+  fence signature" and offers a fence signature instead. The run that
+  renders the review judges the same `(B, h)` with the same code; the run
+  that later judges the approval pull request may have a newer `B` or pin,
+  and the freshness of (ii) then only refuses more, never less.
 - **Invariants of the review (CI).** The header, R2's checks, R4 and R6
   are shell steps of `scope-audit.yml`, which alone see the run's
   context; the closure runs as §3 calls it and writes the body.
@@ -1199,8 +1206,17 @@ zones of `B`.
     repository's maximum, if lower, which S12 then counts); it holds only
     LF and the bytes 0x20–0x7E, and its last line is `end`. The render
     checks both before upload; a review breaking either is replaced by
-    the header, one line `refused <reason>` with a reason from a fixed
-    list, and `end`, and the verdict is `4`. The log is never what
+    the header, one line `refused <reason>` and `end`, and the verdict is
+    `4`. The step's reasons are `base` (`B` or `h` not fetched, or a
+    `GITHUB_REF` that names no branch), `versions`
+    (`node` or git too old), `pin` (the base's, or the head's where it
+    holds one: unreadable, its `W` not served, another digest, or a
+    `pin.mjs` not its `W`'s),
+    `definition` (R6), `audit` (the closure gave no answer, R4) and
+    `bytes` (this item). Where the closure itself has no review, such a
+    line is its whole body: `arguments` and `keys` (§3) and `behind` (`B`
+    is no ancestor of `h`) with exit 2, `size` (R5) with exit 4. It says
+    more on stderr, for the log. The log is never what
     the recipe reads; it carries the verdict and a filtered copy.
   - **R3 One escaper, enforced by the step.** Every process of the render
     step — `pin.mjs`, git, `scope-audit.mjs` — runs with stdout and
@@ -1219,11 +1235,13 @@ zones of `B`.
     A failure of `pin.mjs` or the closure — a `W` not served, an old
     `node` or git, an exit code other than 0, 2 or 4, a kill — gives R2's
     refusal form with its reason and verdict `4`; the closure's own `2`
-    and `4` pass through. The render step fails only when it cannot
+    and `4` pass through with its body. At any other exit the closure has
+    written nothing on stdout. The render step fails only when it cannot
     write the review.
-  - **R5 Size.** A review over 64 MiB is a refusal ("split the pull
-    request"), not a summary; below it, the per-path rules of the
-    owner-safe form apply.
+  - **R5 Size.** A body whose lines after the first pass 64 MiB is
+    `refused size` alone ("split the pull request, or shorten the ADRs
+    over its paths"), not a summary; below
+    it, the per-path rules of the owner-safe form apply.
   - **R6 Own definition.** The render refuses (R2's refusal form, verdict
     `4`) when `merge-base --is-ancestor <github.workflow_sha> <B>` fails,
     or when
@@ -1310,7 +1328,9 @@ zones of `B`.
   - **S4 Values.** Under `LC_ALL=C`, every id taken from the review is
     matched as lower-case hex of the exact length with an explicit set
     (`[0123456789abcdef]`), `run` and `attempt` as decimal with no
-    leading zero and at most 18 digits (`[0123456789]`); fixed words are
+    leading zero and at most 18 digits (`[0123456789]`), a size the same
+    or `0`, a mode as six digits (`[01234567]`), a SHA-256 as 64
+    lower-case hex digits; fixed words are
     compared literally, never as patterns.
   - **S5 Shell discipline.** `/bin/sh` with `set -eu`, `PATH` set first
     to a fixed list of absolute directories, `LC_ALL=C`,
@@ -1419,7 +1439,11 @@ zones of `B`.
     replacement of everything outside LF and 0x20–0x7E, `cmp` a byte
     comparison of two files, the digest `Get-FileHash -Algorithm
     SHA256` lowered with `ToLowerInvariant()`, the pager `Out-Host
-    -Paging`. Whether a path is one the recipe cannot pass (S8) the sh
+    -Paging`, which folds as `less` does, a column short of the window's
+    width, and marks neither the lines nor the end, so the recipe cuts
+    each line itself, begins every piece with the number of its line, the
+    two together at least one column narrower than that, and says the end
+    in its own words (S8). Whether a path is one the recipe cannot pass (S8) the sh
     recipe decides from git's C-quoted form (`-c core.quotePath=true`,
     no `-z`, the outer quotes dropped): a `\\`, a letter escape, an
     octal escape below `\040` or equal to `\177`, a `:` in the first
@@ -2093,10 +2117,28 @@ zones of `B`.
     <h>^{tree}` equals `t`, `b` is an ancestor of `h` and of the fresh
     tip (S7). The recipe compares
     `review.txt` with a copy passed through `LC_ALL=C tr -c '\n\040-\176'
-    '[?*]'` and refuses on any difference (R2), then shows it in `less` run
-    with `LESSSECURE=1` and `LESS`, `LESSKEY`, `LESSKEYIN`,
+    '[?*]'` and refuses on any difference (R2), then shows it in `less -N`
+    run with `LESSSECURE=1` and `LESS`, `LESSKEY`, `LESSKEYIN`,
     `LESSKEY_SYSTEM`, `LESSOPEN`, `LESSCLOSE`, `LESSCHARSET` and
-    `LESSSECURE_ALLOW` unset; the owner answers `[y/N]`; then
+    `LESSSECURE_ALLOW` unset. `less` folds a long line, and an agent that
+    pads one draws whole rows that read as the audit's (reproduced with
+    `less` 668); under `-N` every row begins with the number of its line,
+    so a row that repeats the number above it — for the first row of a
+    page, the last number of the page before — only goes on with that
+    line. The recipe says so first, and that the review ends at `(END)`.
+    Every file and every list that any form shows, S9's and S11's
+    included, goes through this one pager, a blob through `LC_ALL=C cat
+    -vet` into a file before it, a list through `cat -v`. A review with no
+    `sign` line is nothing to sign: it is looked for before S2 and S4 read
+    a value of the header or of that line, and said in fixed words, the
+    reason of a `refused` line compared literally with R2's; `verdict
+    passed` ends the run with success, anything else as a refusal. For each `unshown` line in order, each
+    side that is a file (a mode neither `000000` nor `160000`) is then
+    read by its id in the signing clone, refused unless its size and
+    SHA-256 are the line's, and shown so, and the owner answers `[y/N]` to
+    `file <k> of <n>`. Last the owner answers `[y/N]` on the whole. These
+    answers together are the first `[y/N]`: anything but `y` to one is a
+    no to it. Then
     `commit-tree <t> -p <h> -S` with the fixed subject `waypost: owner
     approval of <h>` or `waypost: signed fence commit on <h>` and the
     trailers `Waypost-Scope-Approval: <h>` or `Waypost-Scope-Fence: <h>`,
@@ -2112,8 +2154,8 @@ zones of `B`.
     is a broken state (§3), which setup run again does not rewrite. The recipe's recheck compares the
     `(mode, oid)` of `.github/workflows` and the mode of `.github` in
     `h` and in the fresh default tip, byte for byte; folded neighbours
-    are the review's, since `h` does not change between the run and the
-    signature. Unless `<h>` is owner content (S9), or recipe signatures
+    are the review's, which held them to `b`'s, and one the default has
+    dropped since is not looked for again (open question 2). Unless `<h>` is owner content (S9), or recipe signatures
     over it each verifying under its key set (below), the recipe also
     refuses a head whose
     `.github/waypost/allowed_signers` differs from the fresh tip's, or
@@ -2849,77 +2891,128 @@ zones of `B`.
     S2's "render again" says.
 - **The owner-safe form** of everything the review shows: the bytes are
   the agent's, so nothing reaches a log, a pager or a terminal raw.
-  - **Which paths**: the list comes from the rule's own plumbing
-    (`diff-tree -r -z --no-renames --ignore-submodules=none`), never from
-    `git diff`; each path is printed with its old and new mode and its full
-    old and new object ids from `ls-tree`, so a gitlink, a mode-only change
-    or a symlink is visible even when its diff body is empty. A path the
-    plumbing reports changed whose diff comes back empty for any other
-    reason is a refusal.
-  - **The diff**: in the audit's repository on the runner, between two tree ids, as
-    `git -c core.quotePath=true diff --text --no-textconv --no-ext-diff
-    --no-renames --no-relative --no-color --ignore-submodules=none
-    --submodule=short` over the plumbing's paths — so `.gitattributes`
-    (`-diff`, `binary`), textconv, external drivers, `.gitmodules`,
-    `diff.*` settings and the cwd cannot hide a change. Each path is
-    diffed alone, and only when `ls-tree -l` gives both sides at most
-    1 MiB (an absent side is 0; a gitlink has no size and is shown by its
-    ids, with no diff body); its output is read with a `maxBuffer` of sixteen times their sum
-    plus the headers. A diff that fails is a refusal, never a truncated
-    screen.
+  - **Which paths**: the rule's own `diff(B, h)`, from the two trees it
+    has read (§3), never from `git diff`; each path is printed with its
+    old and new mode and its full old and new object ids, so a gitlink, a
+    mode-only change or a symlink is visible even with no diff body.
+  - **The diff** goes by blob id, since no command line carries every path
+    (§3): both sides of each file are read with `cat-file --batch`; then,
+    64 paths at a time, two throwaway trees made by `mktree -z`, with
+    numbers for names, are compared by one `git -c
+    diff.suppressBlankEmpty=false diff-tree -p --text --no-textconv
+    --no-ext-diff --no-color --no-renames --src-prefix=a/
+    --dst-prefix=b/`. So `.gitattributes` (`-diff`, `binary`), textconv,
+    external drivers, `.gitmodules`, `diff.*` settings and the cwd cannot
+    hide a change. A gitlink has no diff body, nor has a file whose
+    content stays the same, nor an empty file added or deleted. Two files
+    that differ and whose diff comes back empty, and a diff that fails,
+    leave the closure without an answer (R4), never a truncated screen.
   - **Escaping of diff lines**: printable ASCII and the space print as
     they are; `\` prints as `\\`, TAB as `\t`, every other code point —
     any non-ASCII letter included — as `\u{…}`, and invalid UTF-8 as
     `\x{..}`. So ESC sequences, OSC 52, line rewrites, a TAB that makes the
     next character overwrite the last column, blank glyphs (U+2800,
     U+1D159, U+16FE4), right-to-left reordering and marks a font does not
-    draw cannot redraw a line or make two lines look equal. Code under a
+    draw cannot redraw a line or make two lines look equal; only spaces at
+    a line's end do, and the diff still shows both lines. Code under a
     zone is read as escaped ASCII; that is the price.
   - **The single-line set** of the closure — letters, marks,
     numbers, punctuation, symbols (`L M N P S`) and U+0020, minus every
     Default_Ignorable_Code_Point, Variation_Selector and exactly these
     blank glyphs: U+115F, U+1160, U+2800, U+3164, U+FFA0, U+16FE4, U+1D159
     (the list changes only with a release) — is what `why`, ADR ids, story ids and zone paths may hold.
-  - **Order, the same for both kinds**: (0) the number of changed paths
-    and the total size of the review;
-    (1) the names, modes and ids of the
-    changed paths the commit will **not** be a basis for; (2) the warnings
-    — a `.gitattributes` or `.gitmodules` anywhere in the range, a
-    deleted `.github/waypost/pin` (the audit and its own zone turned
-    off), a fence or approval trailer in the range whose signature does not
-    verify against the base's `.github/waypost/allowed_signers` (such a
-    commit is treated as ordinary); (3) the full diff of every path the
-    commit will be a basis for — every fence-commit path in the net
-    change for a fence signature, every zone path for an approval — never
-    collapsed or counted; (4) last, right before the signing line, the
-    parsed summary: for a fence signature, of every candidate in the decision; for
-    an approval, of every zone path it approves — its ADRs, their quoted
-    `why`, the effective `allow`, and the stories the range's commits on
-    it name, none of them allowed.
-  - **Size**: every diff up to 1 MiB, measured after escaping, is printed,
-    whatever the total. A blob path with a side over 1 MiB by `ls-tree -l`, or
-    whose escaped diff exceeds 1 MiB, is printed as modes, full ids, sizes
-    and the SHA-256 of each side's raw blob bytes; the recipe shows each
-    side as S11 does and asks the owner to confirm that path by typing
-    its escaped name before `[y/N]`.
-    Nothing is ever summarised as a count, and raw `git show` is never the
-    suggested way to look.
-  - **The summary** covers every candidate for which this commit becomes
-    the latest signer (`L ∈ C(q)`: the decision `D(L)`, earlier signers'
-    candidates it now settles, those returned to base), and for each zone path entry of the
-    ADR before or after: its effective `allow` (the intersection over the
-    ADR's zones holding it) before and after, or "unprotected by this
-    ADR" — a path in the audit's own zone shown as such, with its empty
-    `allow`, whatever an ADR says — so a swap of entries between two zones of one ADR shows. Per
-    candidate, the classification (tightening, a fence crossing:
-    activated, loosened, lifted, moved, superseded, repaired — or "no
-    zone either side" for a settled change of a candidate inactive in
-    both); each added
-    and removed `paths` and `allow` entry in quotes, escaped as diff
-    lines are; an `allow` entry that resolves to no story marked
-    `dangling`; for an unreadable side, "unreadable — fail-closed" with
-    the reader's error, escaped the same way. The warnings of (2) are repeated here, right before the signing
-    line.
+  - **The lines of the body** are a closed list in one order, the same for
+    both kinds. Each ends in LF. A line that begins with a lower-case letter
+    is the audit's; a line of a diff begins with a space, `+`, `-`, `@` or
+    `\`, so no file writes a line of the audit's — a line, not a row of a
+    screen: a pager folds a long line, and S8 numbers the rows for that.
+    Text of the agent's inside a line of the audit's is escaped as diff
+    lines are and stands between `"`, a `"` in it printed as `\"`, so it
+    cannot end its quotes and go on in the audit's words — an agent lands a
+    changed `why` unsigned (§2). Only in the words on a zone does a name
+    made of `A-Za-z0-9_./@+-` alone stand bare, `nobody` in any case
+    excepted. `<name>` is a path between `"`; a mode has six digits, an id
+    is full, and a side that is not there is `000000` and zeros.
+    - (0) `paths <n> bytes <m>`: how many paths change, and the bytes of the
+      lines after this one.
+    - (1) `other <old mode> <new mode> <old id> <new id> <name>` for each
+      changed path the commit will **not** be a basis for, and in a fence
+      review for each view exempt in `B`. One a zone covers has its basis
+      already or a `leaves` line in (4).
+    - (2) `warning <words>` for each of these, in this order, the one an
+      agent can repeat first: a commit of the range with a fence's or an
+      approval's trailers that counts as neither — its signature, repository
+      or base is not one the rule takes — and so as an ordinary one; a
+      `.gitattributes` or `.gitmodules` that changes; where the rule
+      refuses, a commit that has landed already, with the way on without it
+      (Consequences) and that the changes the review shows are not in the
+      base all the same, since it may have taken them back; a workflow file
+      that differs, with the ways out (precondition 2); a changed `url` in
+      `.github/waypost/pin` (§3); that file deleted (the audit and its own
+      zone turned off).
+    - (3) For each path the commit will be a basis for — every fence-commit
+      path in the net change but the views exempt in `B` for a fence
+      signature, every zone path for an approval — `file <old mode> <new
+      mode> <old id> <new id> <name>` and its whole diff from the first `@@`
+      on. Where the content differs and a side is over 1 MiB, or the diff
+      once escaped, `unshown <old mode> <new mode> <old id> <new id> <old
+      size> <new size> <old sha256> <new sha256> <name>` stands instead, the
+      sizes and digests those of the raw bytes, `0` and zeros for a side
+      that is no file; the recipe shows such a file and asks about it alone
+      (S8). Whatever the total, no other diff is left out, collapsed or
+      summarised as a count, and raw `git show` is never the suggested way
+      to look.
+    - (4) The summary, below.
+    - (5) `verdict <words>`: `passed`, `needs an approval`, `needs a fence
+      signature`, `needs a fence signature, then an approval` or `no
+      signature settles this: repair the file`.
+    - (6) The warnings of (2) again.
+    - (7) `sign …` (R1), the last.
+
+    A run that passes prints (0), (2) and (5) alone. So does one no
+    signature can settle — a candidate unreadable in the head that the base
+    read or did not hold (§2), or a list of keys in the head that would stop
+    every run (§3) — with `repair <name>: <error>` for each such file before
+    (5). The review of a pin upgrade (§3) stands between (3) and (4), its
+    own lines beginning with `pin `.
+  - **The summary of a fence** covers every candidate for which this commit
+    becomes the latest signer (`L ∈ C(q)`: the decision `D(L)`, earlier
+    signers' candidates it now settles, those returned to base), each as
+    `decides <name>: <class>, <state> -> <state>`. The class is `activated`,
+    `loosened`, `lifted` (an unreadable one deleted or no longer in force
+    with a zone included), `repaired` (unreadable, now read and in force
+    with a zone), `still unreadable`, `kept or tightened`, `no zone either
+    side` (a settled change of a candidate inactive in both) or `as the base
+    has it` (one an earlier fence commit carried, now the same in the base);
+    a state is the quoted status, `no file`, `no protect` or `unreadable, a
+    zone over every path (<the reader's error>)`; a move or a supersede
+    shows as its two files. After a `; ` stands what breaks its pin, if
+    anything does: `not as it was signed in <id>`, `signed in <id> before
+    the base changed what it decides` or `signed twice, neither signature
+    after the other`. Then, for each path entry of the ADR before or after,
+    `entry "<entry>": ` and its effective `allow` as far as this ADR goes —
+    the names that all its zones over that entry take, paths folded (§2) and
+    an epic taking its stories; another ADR, or the audit's own zone, may
+    take fewer. That is `allows`, `newly protected, allows` or `unprotected
+    by this ADR`, then `nobody` or the names in quotes, `+` before an added
+    one, `-` before a removed one, ` (dangling)` after one that is no epic
+    or story of the ADR's vault in `h`. So a swap of entries between two
+    zones of one ADR shows. Next, `approves <name>: <zones>; <by>`, as
+    below, for each zone path the commit is a basis for, an ADR named above
+    included, since a fence commit is one under any zone (§3). Last, `leaves
+    <name>: <zones>` for each zone path that will need an approval all the
+    same.
+  - **The summary of an approval** has for every zone path it approves
+    `approves <name>: <zones>; <by>`: every ADR over the path with its
+    quoted `why` and its `allow`, an unreadable one with its error, or `the
+    audit's own zone`. A `why` is cut at the 160 characters `doctor` allows
+    it (§2), ` (<n> more characters)` after its quotes. `<by>` is `changed `
+    and, for the range's commits on the path, `for "<story>" (allowed)`
+    where every zone takes the story and `for "<story>" (not allowed)` where
+    one does not, `for no single story` where a commit names none or
+    several, and `by the fence commit <id>` for one of the owner's, `
+    (changed since)` after it where the head holds the path otherwise than
+    that commit left it, as a merge may; or `changed in a merge alone`.
 - **Superseding a fenced ADR** is one fence commit: the old ADR's `status`
   changes, the successor is added, with `adr/README.md`.
 - The closure holds the single-line set and the diff-line
@@ -2928,9 +3021,8 @@ zones of `B`.
   in `team-integration.mjs` (whole-file growth of a denylist); those serve
   other checks. `why` outside the single-line set is a `doctor` issue; ADR ids, paths
   and `why` are escaped when printed, and so is every diff line the
-  review prints. Locally, `waypost scope show <old id> <new id>` renders
-  the same form for the agent and as a convenience; it is not part of
-  the owner's guarantee.
+  review prints; the quotes of the review hold in what `commit` and
+  `scope check` print too.
 
 ### 5. Entry points
 
@@ -3008,8 +3100,8 @@ scope: {"touches": ["src/billing", "tests/billing"], "why": "invoice export only
 6. **Tightening an active zone is free; activating, loosening and lifting
    one are signed and land first** — accepting a decision stays the
    owner's, as AGENTS.md has it.
-7. **Render where it is judged, sign where the key is, and let only hex
-   ids cross.** No code the owner has not read runs beside the owner's
+7. **Render where it is judged, sign where the key is, and let only ids,
+   digests, numbers and fixed words cross.** No code the owner has not read runs beside the owner's
    key; the review is produced by the code that decides, from the same
    `(B, h)`; the owner's side is git, `gh`, `ssh-keygen`, POSIX tools and
    a recipe the owner has read, which changes only when they take a new
@@ -3091,6 +3183,21 @@ OpenSSH's source the device demands the PIN) or a passphrase on the key file.
 closed form once the runner and the owner both have it; an older one takes
 such a line for no key.
 
+### The review on the agent's machine
+Up to revision 99 `waypost scope show <old id> <new id>` was to render the
+review's form locally. Its arguments were never defined, nothing rested on
+it, and it would have run under the user's own git and settings. The owner
+dropped it (2026-12-28): `scope audit` gives the verdict and `git diff` the
+change, and a flag of `scope audit` can print the body if it is ever missed.
+
+### Typing the name of a file too large to show
+Up to revision 99 the owner confirmed such a file by typing its escaped
+name, which makes them look at it. But the agent chooses the name, one byte
+prints as up to six characters, and a terminal on macOS takes no line over
+1,024 bytes, so some names could never be confirmed; it was also the only
+text of the agent's the recipe had to compare. The owner chose one `[y/N]`
+for each file (2026-12-28). The price is a `y` given by habit.
+
 ### Earlier revisions
 A temporary-index `git commit`, globs in zone paths, NFC before case mapping,
 fence approvals through `--approve` (rev 10); `commit-tree` for every commit,
@@ -3153,18 +3260,20 @@ revisions.
 - **Discarded commits count**: a commit dropped by `-s ours` still needs a
   basis in CI. So does a commit already landed by a squash merge: a branch
   continued after its own pull request was squashed carries the old
-  unallowed commits and the stale approval into `b..h` and is refused. The
+  unallowed commits and the stale approval into `b..h`, and is refused
+  once it changes one of those paths again. The
   landed commit is named — a message only; the refusal rests on the
-  commits in `b..h` — by tree: walking `b`'s first-parent line down to the oldest
-  boundary of `rev-list --boundary b..h`, a step whose tree `%T` equals the
-  tree of a commit `T` in `b..h` (the latest such) marks `T` as landed —
-  patch ids do not match a squash. The refusal then names `T` and the
-  recipe that survives an "update branch" merge, printed with full ids
-  and placeholders only: `git switch -c <new> <full id of the base tip>`
-  and `git cherry-pick --empty=drop` (git ≥ 2.45) of
-  `git rev-list --reverse --no-merges <full id of T>..<full id of h>
-  --not <full id of the base tip>` minus every commit carrying a `Waypost-Scope-*`
-  trailer (read with the rule's parser); the owner then re-signs or
+  commits in `b..h` — by tree: walking `b`'s first-parent line down to, and
+  without, the oldest commit on it that the range grew from, a step whose
+  tree equals the tree of a commit `T` in `b..h` (the latest such) marks
+  `T` as landed — patch ids do not match a squash. A warning of the
+  review, and `waypost scope audit` after its refusals, then name `T` and
+  the way on that survives an "update branch" merge, printed with full ids
+  and one placeholder: `git switch -c <new> <full id of the base tip>`
+  and `git cherry-pick --empty=drop` (git ≥ 2.45) of the commits of `b..h`
+  not below `T`, oldest first, but for merges, commits that change nothing
+  — an empty one stops a cherry-pick — and every commit carrying a
+  `Waypost-Scope-*` trailer; the owner then re-signs or
   re-approves, since a cherry-picked signed commit loses its signature.
 - **Story lands first; a closed story stops counting.**
 - **Diverged remotes**: with two remotes whose defaults differ, the union of
@@ -3522,7 +3631,9 @@ from the live runbook, since CI runs only `ubuntu-latest`):
 - **Fences**: repairing an unreadable accepted candidate with one fence
   commit — accepted; editing or deleting a `proposed` candidate — needs
   nothing; making a `proposed` candidate unreadable — refused; a fence
-  review over an unreadable candidate — no signing line; an agent's edit of an ADR body after a
+  review over a candidate the head made unreadable — a `repair` line and
+  no signing line; over one the base could not read either, changed and
+  `still unreadable` — a signing line; an agent's edit of an ADR body after a
   signed fence commit `L` under a zone covering `adr/` — refused (`h:F ≠
   L:F`); adding an unreadable candidate — refused; accepting a draft, or
   adding a candidate already `accepted`, without a fence commit — refused;
@@ -3587,7 +3698,7 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   back to `proposed` and widens `allow` — refused; then an empty `L2` that
   prints the widening — pass (`L2` decides); the agent returns it to the
   base's content instead — pass; `L1` loosens `F`, the agent restores `F`
-  to the base, the owner's `L2` lists "`F` returned to base here", the agent
+  to the base, the owner's `L2` lists `F` `as the base has it`, the agent
   re-applies `L1`'s version — refused (`L2` is `L*`); the same after the
   base changes another candidate `L2` carries, so `L2` is stale — refused
   until re-signed, never satisfied through `L1`.
@@ -3595,7 +3706,7 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   returned to the base — refused; a signed supersede of `F` by a new `F2`,
   then `F2` deleted — refused; a signed acceptance of `P` over `src/x` that
   removes `src/x` from `F`, then `P` returned to `proposed` — refused; the
-  whole decision returned to the base — pass; "returned to base here", a
+  whole decision returned to the base — pass; `as the base has it`, a
   `why` edit on the base, "update branch" — pass; `L1` moves `src/x` from
   `F` to `F2`, the agent returns `F` to the base, the owner's empty `E`
   (`D(E) = {F2}`), then `F2` returned to the base and `F` set as in `L1` —
@@ -3607,13 +3718,24 @@ from the live runbook, since CI runs only `ubuntu-latest`):
 - **Summary**: two zones of one ADR swapping their path entries — shown per
   entry as a change of effective `allow`; a repaired unreadable candidate —
   classified "repaired"; the warnings repeated right before the signing
-  line; a path over 1 MiB — read as S11 reads a blob, escaped,
-  never through raw `git show`.
+  line; a `why`, an `allow` entry, an ADR's file name and a reader's error
+  that hold `"` and go on in the review's words — none ends its quotes; an
+  `allow` of the story `nobody` — in quotes; a `why` of 900 KB over 80 zone files
+  — cut, the review printed; a story named `WP-1/s (allowed)` — `(not
+  allowed)` after its quotes; a zone over `adr/` with an empty `allow` and
+  a fence that settles README prose — an `approves` line with the zone; an
+  unreadable ADR deleted, or read again with `protect: []` — `lifted`; a
+  path the owner's fence commit changed, in the approval after it — `by
+  the fence commit <id>`, and once an agent's merge rewrote it, `(changed
+  since)`.
 - **Squash follow-up**: a branch continued after its pull request with an
-  approval was squash-merged — refused, the landed commit `T` found by tree
-  and named with the `switch -c` plus `cherry-pick` recipe; the same after
-  an "update branch" merge — the recipe still applies cleanly; with an
-  empty owner approval or fence commit after `T` — dropped, not stopping
+  approval was squash-merged — before an "update branch" `refused behind`;
+  after it, with no zone path changed since — pass; with one changed again
+  — refused, the landed commit `T` found by tree and named with the
+  `switch -c` plus `cherry-pick` way on, which applies cleanly; a commit
+  on the fork point itself, or on a branch that never landed — not named;
+  with an
+  empty owner approval or fence commit after `T` — left out, not stopping
   the cherry-pick; a non-empty fence commit after `T` — left out, the owner
   re-signs; after it — pass.
 - **What a fence review shows**: an agent's earlier commit adding an `allow` entry
@@ -3627,7 +3749,7 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   re-signature of a merged tree — an empty fence commit with the
   candidates it carries listed; an accepted ADR prepared whole by the
   agent (ADR, `adr/README.md`, views) and fence-signed — `doctor --vault`
-  green on the approval pull request.
+  green on the approval pull request (the live runbook).
 - **Owner-safe output** (the review): a candidate under a
   `.gitattributes` `-diff` or `binary` line, or with a textconv driver —
   printed as text, and the `.gitattributes` change warned about; a line
@@ -3639,9 +3761,11 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   the owner's `diff.ignoreSubmodules=all` — printed, `.gitmodules` warned
   about; the owner's `diff.relative=true` and a cwd in a subdirectory — the
   ADR change printed; a 2 MB noise file sorted before the candidate — the
-  candidate's summary printed last, the noise file by mode, ids, size
-  and SHA-256 confirmed by name, never a truncated screen; a path the plumbing reports with an empty diff
-  — refused; an approval review over a range with an unmet crossing or
+  candidate's summary printed last, the noise file an `unshown` line that
+  the recipe shows and asks about alone, never a truncated screen; an
+  empty file added or deleted — a `file` line with no diff body; two files
+  that differ and whose diff comes back empty — no answer, the check red;
+  an approval review over a range with an unmet crossing or
   pin — "needs a fence signature" naming it, a `fence` signing line; a
   valid fence commit with its pins held plus an unallowed zone edit — an
   `approve` signing line, CI green after the approval.
@@ -3665,7 +3789,7 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   spawn without piped stdio — red in the lint. R4 — a verdict file
   missing, empty, holding `0\n0`, `00`, `0 `, `0` without LF, `256` or
   `512` — the check red. R5 — a pull request changing thousands of zone
-  paths past 64 MiB — refused, nothing uploaded past the limit. R6 — a
+  paths past 64 MiB — `refused size` alone, nothing uploaded past the limit. R6 — a
   re-run of a run whose `scope-audit.yml` has since changed on the
   default — red, and refused by the recipe. S1 — the installed recipe
   differing from `<W>:scripts/audit/recipes/` — found by the runbook's
@@ -3684,7 +3808,15 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   fork pushed with the configured helper. S7 — a branch named with
   U+009B `2J` or U+202E never printed; a pull request retargeted by the
   agent at its own branch — `<default>` still the repository's; a
-  re-sign after "update branch" — the same approval branch. S8 — `t`
+  re-sign after "update branch" — the same approval branch. S8 — a long
+  line of a file, a long `why` and a long file name padded so that rows of
+  the screen read as `decides`, `verdict`, `sign` and `end`, in the
+  review, in a file of an `unshown` line and in the lists of S9 and S11 —
+  every such row bears the number of the line it goes on with, in a
+  narrow window too, and under PowerShell; an `unshown` file whose size or
+  digest differs — refused; `N` for one file — nothing signed; a review
+  that says `refused pin` with `-` in its header — that reason named, not
+  a value of the header; `verdict passed` — nothing to sign, success; `t`
   differing from `<h>^{tree}`, `b` not an ancestor of the default — refused;
   `push=yes` with a recheck that disagrees — no push; a repository pull
   request template holding an editor command — never used. S9 — content
@@ -4343,13 +4475,14 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   `doctor` warning; a pull request deleting the pin — warned in (2) and
   red without an approval.
 - **Workflow files and pushes** (precondition 2): a fork pull request
-  changing `.github/workflows/ci.yml` — no base push, both ways out, the
+  changing `.github/workflows/ci.yml` — no base push, the ways out, the
   fork form; a `.github/workflows` replaced by a symlink or a gitlink, a
   `.github/Workflows/` beside an unchanged `.github/workflows/`, or a
-  root `.GitHub/` beside `.github/` — no base push; the adoption pull
+  root `.GitHub/` beside `.github/` — no base push, and a push where the
+  base holds the same one; the adoption pull
   request built by S9 — pushed under the exception, a tree of the
   agent's on top of it — not; a same-repository head cut before the owner changed
-  `ci.yml` — "update the branch", no push; a same-repository pull
+  `ci.yml` — `refused behind`, no push; a same-repository pull
   request changing `.github/actions/` but no workflow file — the push
   printed; the merge refusal's command from an older refusal after a
   newer one — restores only the older base's paths.
@@ -4396,7 +4529,7 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   `scripts/audit/` without an owner approval — red.
 - **Output** (the review): 30 ADR bodies and README prose changed beside a
   fence decision — every diff printed, none counted; a path over 1 MiB —
-  modes, ids, sizes and SHA-256 decided by `ls-tree -l` before any diff;
+  an `unshown` line, decided by the blobs' sizes before any diff;
   a new ADR, a deleted file and a gitlink update in a zone — sized 0 or
   shown by ids, never refused for size; a template migration touching
   300 files — the path count and total size first and the artifact
@@ -4557,16 +4690,17 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   an `includeIf`, `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT` with
   `GIT_CONFIG_KEY_0`/`GIT_CONFIG_VALUE_0`, and `GIT_CONFIG_SYSTEM` — no
   effect on the parse.
-- **Audit**: range required; `scope-audit.mjs` without `--keys`, `--base`, `--head` or `--repository`, or with a `--repository` empty, `0x1f`, `012` or of 19 digits — exit 2; `scope audit --keys` run locally without `--repository` — exit 2;
-  empty keys — exit 2; an unreadable candidate — exit 4.
+- **Audit**: range required; `scope-audit.mjs` without `--keys`, `--base`, `--head` or `--repository`, or with a `--repository` empty, `0x1f`, `012` or of 19 digits — `refused arguments`, exit 2; a head without the base — `refused behind`, exit 2; git failing, or a signature that gives no answer — another exit, stdout empty; `scope audit --keys` run locally without `--repository` — exit 2;
+  empty keys — `refused keys`, exit 2; an unreadable candidate — exit 4.
 - **Text**: `why` with C0/C1, bidi, tag characters or variation selectors — a
   `doctor` issue; printed ids, paths and `why` — escaped.
 - **Parser**: `#` inside `why`; `tags: [a, b] # note`; `title: [WIP] x`.
 - **CLI**: `scope check` exit codes 0/2/3/4; a folder that holds a zone path —
   `protected`; `--touches a b` reports `b` as an error.
-- **Scale**: the number of git processes grows with the number of remotes,
+- **Scale**: the number of the rule's git processes grows with the number of remotes,
   distinct approval bases, trailer batches and trailered commits, not with
-  the number of zone paths; the freshness check's output on 10 000
+  the number of zone paths, and the review adds five for each 64 paths it
+  prints; the freshness check's output on 10 000
   commits with one `X` and one judged path stays within the commits
   times the judged paths' names, not the commits squared, a judged path
   a pathspec cannot carry paying for the diffs under its leading
@@ -6575,9 +6709,30 @@ runbook.
   pass the same day found two rules of the form that no vector held, a NUL
   in the signature's own header and two headers in a SHA-256 repository;
   both are vectors now.
+- The owner's answers on the review (2026-12-28), before its code: a file
+  too large to show gets one `[y/N]` of its own, and `scope show` is
+  dropped (Alternatives). Revision 100 gives the lines of the review and
+  the reasons of `refused` as closed lists. The planner's prototype, thrown
+  away, showed what the text had wrong: a diff by paths cannot name one
+  that is not UTF-8, an empty file has an empty diff for a good reason, a
+  `"` inside a `why` could add words that read as the audit's (reproduced),
+  and a fold-alike of `.github` held by both sides stopped every push. Over
+  3,000 random histories, 42,470 pairs, the signature it offered settled
+  what it said and left what it said.
+- Critic pass on revision 100 (2026-12-28): *accept with fixes*, folded in.
+  One blocked the code: a long line folds in `less`, and an agent pads one
+  so that whole rows read as the audit's `decides`, `verdict` and `sign`
+  (reproduced); the recipe now numbers every row. The rest was words that
+  were not true in some state — a fence that settles a zone's file unnamed,
+  an unreadable ADR deleted and called repaired, the owner's own commit
+  called a merge, a missing `(allowed)` that says nothing — and places the
+  new lists had not reached. The same critic then read the fold-in alone:
+  *accept with fixes*, no honest flow broken; an agent's merge over the
+  owner's fence commit read as the owner's change, and PowerShell's rule,
+  followed to the letter, folded once more past its number.
 - Critic passes on the other stories' code and on the runbook
   results are due before acceptance.
 
 ---
 
-*Last updated: 2026-12-27*
+*Last updated: 2026-12-28*

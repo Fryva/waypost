@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-28T08:52:27.636Z
+generated_at: 2026-12-28T12:53:49.198Z
 
 ---
 
@@ -333,7 +333,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-26/stories/story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys.md | Signatures in the scope audit: key lines, shared vectors and scope audit --keys | story | done |
 | epics/WP-26/stories/story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant.md | The audit workflow as a file under test, with pin.mjs and the pin-upgrade review | story | planned |
 | epics/WP-26/stories/story-the-live-runbook-of-the-scope-audit-on-github-macos-linux-and-windows.md | The live runbook of the scope audit on GitHub, macOS, Linux and Windows | story | planned |
-| epics/WP-26/stories/story-the-owners-review-what-a-signature-would-settle-printed-safely.md | The owner's review: what a signature would settle, printed safely | story | planned |
+| epics/WP-26/stories/story-the-owners-review-what-a-signature-would-settle-printed-safely.md | The owner's review: what a signature would settle, printed safely | story | in-progress |
 | epics/WP-26/stories/story-the-owners-signing-recipes-with-a-test-per-invariant-s1-to-s12.md | The owner's signing recipes, with a test per invariant S1 to S12 | story | planned |
 | epics/WP-26/stories/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories.md | The scope rule in its audit closure, checked by an oracle over random histories | story | done |
 | epics/WP-26/stories/story-the-scope-rule-its-closure-waypost-commit-and-scope-check.md | waypost commit, merge and scope check refuse on the scope rule | story | done |
