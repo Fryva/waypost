@@ -44,15 +44,18 @@ export function memoryHistory() {
     return commit({ parents: [ours, theirs], ...options, take: { ...take, ...options.take } });
   }
 
+  const treeId = (tree) => sha1(`tree ${[...tree].sort().join("\n")}`);
   const history = {
     range: (b, h) => [...commits.values()].filter(({ id }) => has(h, id) && !has(b, id))
-      .map(({ id, parents, tree, trailers }) => ({ id, parents, trailers, changed: changed(treeOf(parents[0]), tree) })),
+      .map(({ id, parents, tree, trailers }) => ({ id, parents, tree: treeId(tree), trailers, changed: changed(treeOf(parents[0]), tree) })).reverse(),
     tree: (id) => new Map(treeOf(id)),
     blobs: (ids, take) => new Map(ids.map((id) => {
       if (!objects.has(id)) throw new Error(`no blob ${id}`);
       return [id, take(objects.get(id))];
     })),
     isAncestor: (x, b) => commits.has(x) && has(b, x),
+    diffs: (pairs) => pairs.map(() => Buffer.from("@@ -1 +1 @@\n")),
+    line: (b) => (b ? [[b, treeId(treeOf(b))], ...history.line(commits.get(b).parents[0])] : []),
     changedSince: (x, b, paths) => new Set(paths.filter((path) => [...commits.values()]
       .some(({ id, tree }) => id !== x && has(id, x) && has(b, id) && tree.get(path) !== treeOf(x).get(path)))),
   };

@@ -17,7 +17,8 @@ const FORBIDDEN = [
 const PROCESS = /\bprocess\b(?!\.(?:env[[.]|(?:platform|versions|argv|exitCode|stdout|stderr)\b))/;
 // Every `-c` a git call may carry.
 const SETTINGS = new Set([
-  "core.precomposeunicode=false", "core.commitGraph=false", "advice.graftFileDeprecated=false", "trailer.separators=:",
+  "core.precomposeunicode=false", "core.commitGraph=false", "advice.graftFileDeprecated=false", "diff.suppressBlankEmpty=false",
+  "trailer.separators=:",
   "gpg.format=ssh", "gpg.openpgp.program=${absent}", "gpg.x509.program=${absent}", "gpg.ssh.allowedSignersFile=${signers}",
   "gpg.ssh.program=ssh-keygen", "gpg.minTrustLevel=undefined", "gpg.ssh.revocationFile=${absent}",
 ]);

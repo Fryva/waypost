@@ -38,6 +38,19 @@ export function candidatesOf(tree, blobs) {
   return candidates;
 }
 
+// What an `allow` entry of the vault can name in a tree: its epics and stories, in
+// bytes as the paths are.
+export function namesIn(tree, vault) {
+  const names = new Set(), folder = `${vault}epics/`;
+  for (const path of tree.keys()) {
+    if (!path.startsWith(folder)) continue;
+    const [epic, inside, file, ...rest] = path.slice(folder.length).split("/");
+    if (inside !== undefined) names.add(epic);
+    if (inside === "stories" && !rest.length && file?.endsWith(".md")) names.add(`${epic}/${file.slice(0, -3)}`);
+  }
+  return names;
+}
+
 // Whether a story of the vault exists in the tree and is still open.
 function isOpenStory(tree, blobs, vault, story) {
   const [epic, stem, ...rest] = story.split("/");

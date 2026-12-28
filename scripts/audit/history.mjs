@@ -39,6 +39,21 @@ function parseDiff(bytes, ids) {
   return changed;
 }
 
+// The hunks of each file in a patch over the trees of diffs(): Map of its number
+// -> bytes. Git ends a line at LF alone, and only a file's own header begins with "d".
+function parsePatch(bytes) {
+  const found = new Map(), start = "diff --git a/";
+  for (let at = 0; at < bytes.length;) {
+    const next = bytes.indexOf(`\n${start}`, at), end = next === -1 ? bytes.length : next + 1;
+    const [, number] = /^diff --git a\/([0-9]+) b\/\1\n/.exec(bytes.toString("latin1", at, at + 80)) ?? [];
+    if (!number) throw new Error("git diff-tree gave an unexpected patch");
+    const hunks = bytes.indexOf("\n@@ ", at);
+    if (hunks !== -1 && hunks < end) found.set(Number(number), bytes.subarray(hunks + 1, end));
+    at = end;
+  }
+  return found;
+}
+
 function parseObjects(bytes, ids) {
   const objects = new Map();
   let at = 0;
@@ -234,6 +249,22 @@ export function gitHistory(git) {
     },
 
     blobs: read,
+
+    // For each pair of file ids, null for no file, the hunks of the change, or
+    // undefined when there are none. The pairs go into two trees under numbers for
+    // names, so one git compares them all and no path or attribute has a say.
+    diffs(pairs) {
+      if (!pairs.length) return [];
+      const [was, is] = [0, 1].map((side) => git(["mktree", "-z"], { input: pairs.map((pair, i) => (pair[side] ? `100644 blob ${pair[side]}\t${i}\0` : "")).join("") }).toString("latin1").trim());
+      const found = parsePatch(git(["-c", "diff.suppressBlankEmpty=false", "diff-tree", "-p", "--text", "--no-textconv", "--no-ext-diff", "--no-color", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", was, is]));
+      return pairs.map((_, i) => found.get(i));
+    },
+
+    // b and its first parents, the newest first, as [id, tree].
+    line(b) {
+      const said = git(["rev-list", "--first-parent", "--format=%T", "--end-of-options", b]).toString("latin1");
+      return [...said.matchAll(/^commit ([0-9a-f]+)\n([0-9a-f]+)$/gm)].map(([, id, tree]) => [id, tree]);
+    },
 
     // A tag's id is not a commit's, though git would follow it.
     isAncestor(x, b) {

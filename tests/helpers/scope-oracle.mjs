@@ -104,7 +104,7 @@ export function randomHistory(next) {
     }
   }
   const pairs = order.flatMap((h) => [...below.get(h)].filter((b) => b !== h).map((b) => [b, h]));
-  return { memory, order, pairs, contentOf, parentsOf, below, facts };
+  return { memory, order, pairs, contentOf, parentsOf, below, facts, add };
 }
 
 // Whether no step on a path of the history from x to b changed `path`: each

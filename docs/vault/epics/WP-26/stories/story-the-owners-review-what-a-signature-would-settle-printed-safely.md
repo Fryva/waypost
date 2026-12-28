@@ -10,7 +10,7 @@ created: 2026-12-27
 updated: 2026-12-28
 external_refs: {}
 tags: []
-code_refs: ["scripts/audit/rule.mjs", "scripts/audit/history.mjs", "scripts/audit/text.mjs", "scripts/audit/zones.mjs", "scripts/audit/reader.mjs", "scripts/scope.mjs", "scripts/commit-scope.mjs", "scripts/story-scope.mjs", "scripts/doctor-scope.mjs", "tests/scope-history.test.mjs", "tests/scope-text.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-cli.test.mjs", "tests/story-scope.test.mjs", "tests/doctor-scope.test.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs", "tests/helpers/closure-lint.mjs", "docs/how-it-works.md", "docs/cli-reference.md", "scripts/audit/review.mjs (planned)", "scripts/audit/diff.mjs (planned)", "scripts/audit/landed.mjs (planned)", "scripts/audit/scope-audit.mjs (planned)", "tests/scope-review.test.mjs (planned)", "tests/scope-review-output.test.mjs (planned)"]
+code_refs: ["scripts/audit/rule.mjs", "scripts/audit/history.mjs", "scripts/audit/text.mjs", "scripts/audit/zones.mjs", "scripts/audit/reader.mjs", "scripts/scope.mjs", "scripts/commit-scope.mjs", "scripts/story-scope.mjs", "scripts/doctor-scope.mjs", "tests/scope-history.test.mjs", "tests/scope-text.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-cli.test.mjs", "tests/story-scope.test.mjs", "tests/doctor-scope.test.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs", "tests/helpers/closure-lint.mjs", "docs/how-it-works.md", "docs/cli-reference.md", "scripts/audit/review.mjs", "scripts/audit/diff.mjs", "scripts/audit/landed.mjs", "scripts/audit/scope-audit.mjs (planned)", "tests/scope-review.test.mjs", "tests/helpers/scope-review-lines.mjs", "tests/scope-review-output.test.mjs (planned)"]
 specs: []
 blocked_by: ["WP-26/story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys"]
 started_at: "2026-12-28T09:04:24.012Z"
@@ -45,7 +45,7 @@ Four commits, and `main` works after each.
       of `refused`, the line for a file too large to show; then a critic pass
       on it, before any code. The owner approves the text.
 - [x] 2. What the review needs of the closure, with no verdict changed.
-- [ ] 3. The review as a function: what a signature on `h` would settle,
+- [x] 3. The review as a function: what a signature on `h` would settle,
       printed safely, and what has landed already.
 - [ ] 4. The entry point `scope-audit.mjs`, `waypost scope audit` naming what
       has landed, docs; a critic and a reviewer pass.
@@ -80,7 +80,9 @@ story's `scope` gain the quotes too. `history.mjs`: a commit's tree.
 changes of files by blob id, `landed.mjs` the commit a squash has landed
 already. The property test: over 1,500 of the oracle's random histories the
 offered signature is added as a real commit, and what is left must be what
-the review said. A review stops as soon as it passes 64 MiB (R5).
+the review said, and every line one of the ADR's list, in its order
+(`scope-review-lines.mjs`, which the tests over real git use too). A review
+stops as soon as it passes 64 MiB (R5).
 
 **4. The entry.** `scope-audit.mjs --base --head --keys --repository`: exit
 0, 2 or 4 with the body on stdout; any other exit with none, the reason on

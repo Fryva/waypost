@@ -3,14 +3,15 @@
 // git itself, so an in-memory history can put it beside a reference.
 //
 // A history gives, for full commit ids:
-//   range(b, h)               commits of h not in b: [{ id, parents, changed, trailers }],
-//                             `changed` the paths that differ from the first parent
-//                             (from nothing for a root commit)
+//   range(b, h)               commits of h not in b, the newest first: [{ id, parents,
+//                             tree, changed, trailers }], `changed` the paths that
+//                             differ from the first parent (from nothing for a root)
 //   tree(id)                  Map of path -> "<mode> <object id>"
 //   blobs(ids, take)          Map of object id -> take(bytes)
 //   isAncestor(x, b)          whether x is a commit's id and b holds that commit
 //   changedSince(x, b, paths) Set of the paths that some commit on a path of the
 //                             history from x to b holds otherwise than x does
+// and, for the review alone, diffs(pairs) and line(b), as history.mjs says.
 import { ownerForm, storyOf } from "./forms.mjs";
 import { classifyChange } from "./reader.mjs";
 import { candidatesOf, isAdrPath, isInForce, viewsOf, zonesOf } from "./zones.mjs";
@@ -151,6 +152,8 @@ export function weigh({ history, base, head, signed = null, repository = null, z
 
   return {
     refusals, zones, before: b, after: h, net, commits, ordinary, zoned, pinned, fences,
+    // Whether the head has the path as a commit left it.
+    holds,
     // Every commit that counts as the owner's.
     counted: new Set([...fences.keys(), ...approvals.map(({ id }) => id)]),
     // What an empty fence commit on the head would sign.
