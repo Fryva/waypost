@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-26T09:38:11.394Z
+generated_at: 2026-12-28T07:55:15.611Z
 
 ---
 
@@ -330,9 +330,14 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-24/stories/story-transfer-content-addressed-handoff-deltas-with-confirmed-receiver-baselines.md | Transfer content-addressed handoff deltas with confirmed receiver baselines | story | done |
 | epics/WP-26/epic.md | Scope and protected zones | epic | planned |
 | epics/WP-26/stories/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one.md | Doctor checks zones and story scopes, and waypost story scope add writes one | story | done |
-| epics/WP-26/stories/story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant.md | The audit workflow and the signing recipes as code, with a test per invariant | story | planned |
+| epics/WP-26/stories/story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys.md | Signatures in the scope audit: key lines, shared vectors and scope audit --keys | story | in-progress |
+| epics/WP-26/stories/story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant.md | The audit workflow as a file under test, with pin.mjs and the pin-upgrade review | story | planned |
+| epics/WP-26/stories/story-the-live-runbook-of-the-scope-audit-on-github-macos-linux-and-windows.md | The live runbook of the scope audit on GitHub, macOS, Linux and Windows | story | planned |
+| epics/WP-26/stories/story-the-owners-review-what-a-signature-would-settle-printed-safely.md | The owner's review: what a signature would settle, printed safely | story | planned |
+| epics/WP-26/stories/story-the-owners-signing-recipes-with-a-test-per-invariant-s1-to-s12.md | The owner's signing recipes, with a test per invariant S1 to S12 | story | planned |
 | epics/WP-26/stories/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories.md | The scope rule in its audit closure, checked by an oracle over random histories | story | done |
 | epics/WP-26/stories/story-the-scope-rule-its-closure-waypost-commit-and-scope-check.md | waypost commit, merge and scope check refuse on the scope rule | story | done |
+| ops/ask-github-on-a-throwaway-repository-whether-the-scope-audit-can-run-there.md | Ask GitHub on a throwaway repository whether the scope audit can run there | runbook | active |
 | ops/measure-the-boot-identity-on-macos-kernboottime-uptime-and-a-sleep.md | Measure the boot identity on macOS: kern.boottime, uptime and a sleep | runbook | draft |
 | ops/measure-the-git-common-dir-across-checkout-layouts.md | Measure the git common dir across checkout layouts | runbook | active |
 | ops/paired-token-economy-experiment-revision-2-over-a-sealed-read-only-source.md | Paired token economy experiment revision 2 over a sealed read-only source | runbook | draft |
@@ -1013,20 +1018,36 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-24/stories/story-preserve-lazy-capture-dependencies-under-the-cli-namespace-guard.md | mdlink | epics/WP-24/epic.md |
 | epics/WP-24/stories/story-serialize-each-handoff-round-payload-once-for-size-and-identity.md | mdlink | epics/WP-24/epic.md |
 | epics/WP-26/epic.md | epic-contains | epics/WP-26/stories/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one.md |
+| epics/WP-26/epic.md | epic-contains | epics/WP-26/stories/story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys.md |
 | epics/WP-26/epic.md | epic-contains | epics/WP-26/stories/story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant.md |
+| epics/WP-26/epic.md | epic-contains | epics/WP-26/stories/story-the-live-runbook-of-the-scope-audit-on-github-macos-linux-and-windows.md |
+| epics/WP-26/epic.md | epic-contains | epics/WP-26/stories/story-the-owners-review-what-a-signature-would-settle-printed-safely.md |
+| epics/WP-26/epic.md | epic-contains | epics/WP-26/stories/story-the-owners-signing-recipes-with-a-test-per-invariant-s1-to-s12.md |
 | epics/WP-26/epic.md | epic-contains | epics/WP-26/stories/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories.md |
 | epics/WP-26/epic.md | epic-contains | epics/WP-26/stories/story-the-scope-rule-its-closure-waypost-commit-and-scope-check.md |
 | epics/WP-26/epic.md | mdlink | adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md |
 | epics/WP-26/epic.md | mdlink | adr/scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks.md |
+| epics/WP-26/epic.md | mdlink | ops/ask-github-on-a-throwaway-repository-whether-the-scope-audit-can-run-there.md |
 | epics/WP-26/stories/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one.md | mdlink | adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md |
 | epics/WP-26/stories/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one.md | mdlink | epics/WP-26/epic.md |
+| epics/WP-26/stories/story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys.md | mdlink | adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md |
+| epics/WP-26/stories/story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys.md | mdlink | epics/WP-26/epic.md |
 | epics/WP-26/stories/story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant.md | mdlink | adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md |
-| epics/WP-26/stories/story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant.md | mdlink | adr/scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks.md |
 | epics/WP-26/stories/story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant.md | mdlink | epics/WP-26/epic.md |
+| epics/WP-26/stories/story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant.md | mdlink | ops/ask-github-on-a-throwaway-repository-whether-the-scope-audit-can-run-there.md |
+| epics/WP-26/stories/story-the-live-runbook-of-the-scope-audit-on-github-macos-linux-and-windows.md | mdlink | adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md |
+| epics/WP-26/stories/story-the-live-runbook-of-the-scope-audit-on-github-macos-linux-and-windows.md | mdlink | epics/WP-26/epic.md |
+| epics/WP-26/stories/story-the-owners-review-what-a-signature-would-settle-printed-safely.md | mdlink | adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md |
+| epics/WP-26/stories/story-the-owners-review-what-a-signature-would-settle-printed-safely.md | mdlink | epics/WP-26/epic.md |
+| epics/WP-26/stories/story-the-owners-signing-recipes-with-a-test-per-invariant-s1-to-s12.md | mdlink | adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md |
+| epics/WP-26/stories/story-the-owners-signing-recipes-with-a-test-per-invariant-s1-to-s12.md | mdlink | adr/scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks.md |
+| epics/WP-26/stories/story-the-owners-signing-recipes-with-a-test-per-invariant-s1-to-s12.md | mdlink | epics/WP-26/epic.md |
+| epics/WP-26/stories/story-the-owners-signing-recipes-with-a-test-per-invariant-s1-to-s12.md | mdlink | ops/ask-github-on-a-throwaway-repository-whether-the-scope-audit-can-run-there.md |
 | epics/WP-26/stories/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories.md | mdlink | adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md |
 | epics/WP-26/stories/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories.md | mdlink | epics/WP-26/epic.md |
 | epics/WP-26/stories/story-the-scope-rule-its-closure-waypost-commit-and-scope-check.md | mdlink | adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md |
 | epics/WP-26/stories/story-the-scope-rule-its-closure-waypost-commit-and-scope-check.md | mdlink | epics/WP-26/epic.md |
+| ops/ask-github-on-a-throwaway-repository-whether-the-scope-audit-can-run-there.md | mdlink | adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md |
 | ops/measure-the-boot-identity-on-macos-kernboottime-uptime-and-a-sleep.md | mdlink | adr/heavy-work-sized-to-the-machine-waypost-capacity-a-machine-wide-slot-and-a-rule-to-check-first.md |
 | ops/paired-token-economy-experiment-revision-2-over-a-sealed-read-only-source.md | wikilink | adr/budgeted-read-only-role-evaluation-over-a-sealed-source-snapshot.md |
 | ops/paired-token-economy-experiment-revision-2-over-a-sealed-read-only-source.md | wikilink | adr/enforce-the-owners-token-budget-for-live-runs-across-teams.md |

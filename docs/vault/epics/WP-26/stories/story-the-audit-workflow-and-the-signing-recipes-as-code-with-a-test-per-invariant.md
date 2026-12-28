@@ -2,23 +2,23 @@
 type: story
 id: "story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant"
 epic: "WP-26"
-title: "The audit workflow and the signing recipes as code, with a test per invariant"
+title: "The audit workflow as a file under test, with pin.mjs and the pin-upgrade review"
 status: planned
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-27
 external_refs: {}
 tags: []
-code_refs: []
+code_refs: ["tests/helpers/closure-lint.mjs", "tests/scope-closure.test.mjs", "scripts/audit/pin.mjs (planned)", "scripts/audit/scope-audit.yml (planned)", "scripts/audit/upgrade.mjs (planned)", "scripts/audit/inventory.mjs (planned)", "scripts/audit/recipes/digest.sh (planned)", "tests/scope-pin.test.mjs (planned)", "tests/scope-workflow.test.mjs (planned)", "tests/scope-pin-upgrade.test.mjs (planned)"]
 specs: []
-blocked_by: ["WP-26/story-the-scope-rule-its-closure-waypost-commit-and-scope-check"]
+blocked_by: ["WP-26/story-the-owners-review-what-a-signature-would-settle-printed-safely"]
 started_at: null
 closed_at: null
 plan_updated_at: null
 ---
 
-# The audit workflow and the signing recipes as code, with a test per invariant
+# The audit workflow as a file under test, with pin.mjs and the pin-upgrade review
 
 | Field | Value |
 |---|---|
@@ -31,36 +31,29 @@ plan_updated_at: null
 
 ## Description
 
-The required check that an agent cannot change, and the recipe with which
-the owner approves from a signing clone: `scope-audit.yml` under
-invariants R1–R6 and the signing recipes for sh and PowerShell under
-S1–S12, as code with a test named by each invariant's number, as the
-scope ADR decides in §3, §4 and its preconditions.
+The required check that an agent cannot change: `scope-audit.yml` under
+invariants R1–R6, and `pin.mjs`, which fetches the pinned closure and
+compares its digest before a line of it runs (scope ADR §3 and §4). The
+workflow is a file under test, not adopted here: adoption, the rulesets and
+the recovery ADR's code are not part of it.
 
-It also brings what the check needs beyond the rule: `pin.mjs`, the
-verification of signatures, the owner-safe review, the pin-upgrade review
-and the digest recipe. Adoption in this repository, the rulesets and the
-recovery ADR's code are not part of it.
+Narrowed on 2026-12-27, when it also held what are now "Signatures in the
+scope audit: key lines, shared vectors and scope audit --keys", "The owner's
+review: what a signature would settle, printed safely", "The owner's signing
+recipes, with a test per invariant S1 to S12" and "The live runbook of the
+scope audit on GitHub, macOS, Linux and Windows".
 
 ## Decomposition
 
-- [ ] One file of signature vectors, read by the closure and by both
-      recipes: every form of S8's judgment, positive and negative.
-- [ ] The signature check in the closure, and `scope audit --keys
-      --repository`.
-- [ ] The owner-safe renderer and the review (R1–R3, R5).
-- [ ] `pin.mjs`, its fold compared with the main one, the digest recipe.
-- [ ] `scope-audit.yml` (R1–R6), as a file under test, not adopted here.
-- [ ] The sh recipe: S1–S7, then S8's approval and fence forms, S9, S10,
-      S11, S12.
-- [ ] The PowerShell recipe, with its half of the shared vectors and the
-      parser test run by `pwsh` in CI.
-- [ ] After open question 2 is answered: the hold forms, the merge form and
-      adoption's window.
-- [ ] The pin-upgrade review with the closure diff, the inventory and the
+- [ ] 1. `pin.mjs`, its fold compared with the main one, and the digest
+      recipe: the same digest from both.
+- [ ] 2. `scripts/audit/scope-audit.yml`, each `run:` block taken from the
+      file and run against a local remote.
+- [ ] 3. The pin-upgrade review with the closure diff, the inventory and the
       size budget.
-- [ ] The live runbook in `docs/vault/ops/`, run on macOS, Linux and the
-      Windows VM.
+- [ ] 4. The workflow on the throwaway repository: what only GitHub answers
+      about the artifact, a re-run and the runner's versions.
+- [ ] 5. Docs, a critic and a reviewer pass.
 
 ## Implementation Plan
 
@@ -72,37 +65,14 @@ recovery ADR's code are not part of it.
 
 Each names items of the ADR's Acceptance, which stays the contract.
 
-- [ ] R1–R6 and S1–S12 each have a test named by the invariant's number,
-      and every item under **Invariants R1–R6 and S1–S12** holds.
-- [ ] **Approval flow**, **What a fence review shows**, **Owner-safe
-      output**, **Output**, **Summary**, **Squash follow-up**, **Workflow
-      files and pushes**, **Pin and closure**, **Fetch**, **Audit**,
-      **Key lines** and the printed half of **Text** hold, and the parts of
-      **Approvals** and **The audit's own zone** that a signature,
-      `--repository` or a pull request decides, and of **Scale** the
-      review's line for a path that is not valid UTF-8.
-- [ ] The live runbook passes on macOS, Linux and the Windows VM with every
-      item of the epic's Expected Results, its results recorded.
-- [ ] A critic pass on the code and the runbook results.
-
-From critic pass 96, which found no blocker and left these to the code:
-
-- [ ] A commit on which `verify-commit` exits other than 0 and 1 while the
-      control passes — a committer date from 2^63, exit 128 — does not
-      hold `hold scan`, `hold release` or `hold abandon` for good: it takes
-      the way of a second exit 1, through `check-novalidate`. The ADR's
-      sentence "any other a refusal" (S8) is amended with it.
-- [ ] The copy's id is compared before the commit's form is judged, and the
-      split, `cmp` and `verify-commit` read that one copy: a commit whose
-      bytes in the clone give another id is a refusal, never a none.
-- [ ] The closure and both recipes pass the same vectors, a CR LF armour
-      among them: a none everywhere, though `verify-commit` alone gives 0.
-- [ ] The control covers the types of every key set read, those of each
-      `<root>^1` and setup's key included: an ECDSA key only in `<root>^1`
-      with a `<k>` broken for ECDSA — the form cannot answer.
-- [ ] A clone with `extensions.refstorage=files` written by hand, and a
-      reftable one beside an extension git does not know, are refused with
-      words that lead out, since `refs migrate` fails on both.
+- [ ] R1–R6 each have a test named by the invariant's number, and their items
+      under **Invariants R1–R6 and S1–S12** hold.
+- [ ] **Workflow files and pushes**, **Pin and closure** and **Fetch** hold,
+      and the parts of **The audit's own zone** that a pull request decides.
+- [ ] The workflow ran on the throwaway repository, its answers recorded in
+      `docs/vault/ops/`.
+- [ ] `npm test` passes on Node 20, 22 and 24.
+- [ ] A critic pass on the code.
 
 ## Final Summary
 
@@ -111,25 +81,29 @@ From critic pass 96, which found no blocker and left these to the code:
 
 ## Technical Notes
 
-- The runbook pushes one more commit to the scratch repository beside those
-  the epic lists: one with a committer date from 2^63. Whether GitHub takes
-  it is unverified; a local `receive.fsckObjects` refuses it
-  (`badDateOverflow`).
-- Not verified by any critic pass, so the first things to try on the VM:
-  PowerShell and Windows as a whole, `sk-` keys, a real OpenSSH 8.6.
-- The `sk-` vectors are signed once with the owner's security key.
+- **Two Actions policies, not one** (measured 2026-12-27): a policy that
+  allows `pull_request_target` for `scope-audit.yml` lifts GitHub's default
+  block from every other workflow of the repository. A second policy, over
+  `~ALL` without that path and without the event, puts it back. The ADR's
+  precondition 5 is amended with it. A blocked run leaves no check run, so
+  the required check stays "expected", not red; it blocks the merge.
+- For the ADR: the canonical `scope-audit.yml` lives in `scripts/audit/`, so
+  the digest covers it and it is not live here; whether a new pin descends
+  from the old one needs history, so a fetch of commits alone; signatures in
+  Waypost's own range name no keys to check against, and the line goes.
+- `pin.mjs` refuses Node below 22.12 while CI also runs Node 20: its pure
+  functions are tested everywhere, the whole run from 22.12.
+- The hosted runner has Node 24, git 2.56 and PowerShell 7.6: no `setup-*`
+  action is needed.
 
 ## Dependencies
 
-- Blocked by "waypost commit, merge and scope check refuse on the scope rule".
-- The hold forms, the merge form and adoption's window wait for the ADR's
-  open question 2, answered by the owner, as administrator, on a throwaway
-  GitHub repository. Everything else can be written before that.
-- The owner's Windows VM, a security key, and `pwsh` in CI.
+- Blocked by "The owner's review: what a signature would settle, printed
+  safely".
+- [Ask GitHub on a throwaway repository whether the scope audit can run
+  there](../../../ops/ask-github-on-a-throwaway-repository-whether-the-scope-audit-can-run-there.md).
 - [A story's scope and protected zones: a reminder at every entry, a
-  refusal at commit](../../../adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md) (ADR, proposed) and [Scope audit recovery:
-  break-glass, and re-adoption when the hold's record breaks](../../../adr/scope-audit-recovery-break-glass-and-re-adoption-when-the-holds-record-breaks.md)
-  (ADR, proposed; its item 12 lists what the recipes must keep).
+  refusal at commit](../../../adr/a-storys-scope-and-protected-zones-a-reminder-at-every-entry-a-refusal-at-commit.md) (ADR, proposed).
 
 ## Attachments
 
@@ -137,4 +111,4 @@ From critic pass 96, which found no blocker and left these to the code:
 
 ---
 
-*Last updated: 2026-12-21*
+*Last updated: 2026-12-27*

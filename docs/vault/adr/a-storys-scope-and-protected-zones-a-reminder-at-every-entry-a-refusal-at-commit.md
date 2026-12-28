@@ -22,7 +22,7 @@ guards: []
 
 | Field | Value |
 |---|---|
-| **Status** | proposed — revised ninety-eight times (2026-11-07 … 2026-12-26) after fresh-context critic passes |
+| **Status** | proposed — revised ninety-nine times (2026-11-07 … 2026-12-27) after fresh-context critic passes |
 | **Date** | 2026-11-07 |
 | **Authors** | Ivan Morozov |
 | **Related** | ADR-0001, ADR-0006 (amended), ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, solo-entry ADR, rule-compliance ADR, scope audit recovery ADR |
@@ -230,7 +230,11 @@ proves them):
    scanning, Pages, the coding agents and their switches, Copilot's code
    review.
 2. The owner key is protected (a hardware key with touch, or a passphrase not
-   cached where the agent runs), and the owner signs from a **signing
+   cached where the agent runs; the touch of an `sk-` key may keep it from
+   a program only as far as precondition 1 does, since no signature is
+   refused for want of one, and the docs name a key made with `ssh-keygen
+   -O verify-required`, for which the device itself demands the PIN), and the
+   owner signs from a **signing
    clone**: a bare repository of their own, used for nothing but signing,
    in which no project setup has run. On the owner's side only the
    signing recipe runs — code the owner has read — under invariants
@@ -609,7 +613,8 @@ fence basis (below):
   ancestor of `b` (`merge-base --is-ancestor`), `p` lies in an active zone
   of `X`, `p` passes the **freshness check** from `X` to `b` (below),
   and `h:p == A:p`; in the required check
-  `A` is also owner-signed and `<id>` equals the `--repository`
+  `A` is also owner-signed (a signature that gives no answer, "The
+  required check" below, stops the run) and `<id>` equals the `--repository`
   argument. `<id>` is decimal with no leading zero and at most 18
   digits. "In the required check" means a run given `--keys`, which
   then also requires `--repository`: the closure sees no `GITHUB_*`
@@ -635,7 +640,8 @@ commit's canonical id, as in (ii), and an ancestor of `b`, exactly one
 required check it counts only owner-signed and with `<id>` the `--repository` argument. Any other count or mix of these
 trailers makes a commit neither a fence commit nor an approval: an ordinary
 commit, judged by (i). So does a commit with fence trailers that fails any
-other condition — unsigned in the required check, `X` not an ancestor of `b`, a path
+other condition — unsigned in the required check (a signature that gives
+no answer, "The required check" below, stops the run instead), `X` not an ancestor of `b`, a path
 outside the fence-commit paths. What `L` signs is its net change `diff(X, L)` on
 fence-commit paths, which the fence review prints in full (§4) — including changes
 of earlier commits it carries, whether or not its own first-parent diff
@@ -733,8 +739,9 @@ Cost: one `rev-list`, one `merge-base` per command-line batch of the
 commits with no listed parent (and one `rev-list b` when dates run ahead),
 one `diff-tree --stdin`, and for the commits and for each level of new
 trees one size query and one `cat-file --batch` per 64 MiB; `interpret-trailers` in command-line-sized batches; in the
-required check one `verify-commit` per commit carrying a fence or approval
-trailer, before any walk, so a commit failing it starts none; per distinct
+required check one `cat-file` per commit carrying a fence or approval
+trailer that names this repository, and one `verify-commit` when it is in
+git's own form, before any walk, so a commit failing it starts none; per distinct
 `X` one `rev-list --ancestry-path X..b` and one `diff-tree --stdin` per
 pathspec batch over its commits, each against `X` and limited to the
 judged paths, so its output is bounded by the commits listed times the
@@ -858,7 +865,8 @@ zones of `B`.
     runs, never on the owner's side): `scripts/audit/` holds `scope-audit.mjs` (the
     one entry), `pin.mjs`'s canonical source, `recipes/` (the signing
     recipe and the digest recipe, for sh and PowerShell, which the owner
-    reads and runs as text — never imported) and every module the entry
+    reads and runs as text, and the shared vectors, one ASCII text file —
+    none of them imported) and every module the entry
     imports — the rule, the fold, the trailer parser, the strict
     frontmatter and zone reader, the owner-safe renderer of §4 and the
     signature check. Stories are found at the fixed `epics/<id>/stories/`,
@@ -876,7 +884,9 @@ zones of `B`.
     import specifier matches `^\.{1,2}/[A-Za-z0-9._@+/-]+\.(mjs|json)$`
     and resolves inside `scripts/audit/` by `new URL`, or is `node:` plus
     a name from a fixed list (`fs`, `path`, `crypto`, `os`, `url`,
-    `buffer`, `child_process` — the last in one module only), JSON only
+    `buffer`, `child_process` — the last in two modules only: the one
+    through which the closure starts git, and `pin.mjs`, which imports no
+    other file of the closure; both start git and nothing else), JSON only
     through import attributes, and only in a module the CLI does not
     import (Node 20.9, which `engines` admits, reads them as a syntax
     error); no `%` or `\` in a specifier; no dynamic
@@ -906,14 +916,18 @@ zones of `B`.
   - the owner keys are SSH public keys in `.github/waypost/allowed_signers`
     (an `allowed_signers` text, inside the audit's own zone), read from `B` as a git object into the file passed as
     `--keys` — no YAML parsing. The file has one closed form, the same
-    for the closure, CI and the recipe (S9): lines end in LF alone; an
+    for the closure, CI and the recipe (S9): every line, the last included,
+    ends in LF alone, with no CR or NUL anywhere; an
     empty line or one beginning with `#` is a comment; every other line
     is a **key line**, `<principal> <type> <base64>` with an optional
     ` <comment>` and no options, `<type>` one of `ssh-ed25519`,
     `sk-ssh-ed25519@openssh.com`, `ecdsa-sha2-nistp256`,
     `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521`,
     `sk-ecdsa-sha2-nistp256@openssh.com` and `ssh-rsa`, and `<type>
-    <base64>` read by `ssh-keygen -l -f`; a key is `<type> <base64>`.
+    <base64>` read by `ssh-keygen -l -f`, its blob naming the `<type>`,
+    and an ECDSA curve, byte for byte: since `ssh-keygen` reads a blob
+    that names them otherwise, the recipe also compares the start of
+    `<base64>`, a constant of each type; a key is `<type> <base64>`.
     Any other line — a raw `.pub` without a principal, `namespaces=` or
     `valid-before=`, a CR — makes the list unreadable, since
     `verify-commit` would pass over such a key with no more than a
@@ -922,7 +936,16 @@ zones of `B`.
     over its bytes, `<type>` the list above — single spaces as
     separators, no quote anywhere, which ssh would read as the start of
     a quoted principal — and the closure, CI and the recipe share one
-    set of test vectors for it. The audit reads the head's `allowed_signers` the same
+    set of test vectors for it.
+    The closure, which starts git alone, decodes the blob itself in
+    place of `ssh-keygen -l`: `<base64>` in its one padded form; that
+    type's fields and nothing after them; 32 bytes for Ed25519; for RSA
+    an exponent and a modulus with no sign bit, each of at most 2049
+    bytes and 16384 bits, the modulus of 1024 or more; an uncompressed
+    point on the curve; an `sk-` type's application with no NUL but
+    perhaps a last one. It must read every key the recipe takes, or a
+    list would stop every run once it lands.
+    The audit reads the head's `allowed_signers` the same
     way: while the head holds any of `scope-audit.yml`, `pin`, `pin.mjs`
     and `allowed_signers`, an `allowed_signers` missing, unreadable or
     without a key line is verdict `4` naming it, so such a file is
@@ -936,11 +959,25 @@ zones of `B`.
     repository rather than a copy of the run's: the
     commit's one signature header for the object format, SSH-armoured,
     no NUL in the headers, the commit in git's own form by the same
-    byte comparison (S8), any other form no signature, a failure of
-    the comparison itself exit 2, and the exit code of `git -c gpg.format=ssh -c
+    byte comparison (S8), any other form no signature, and the exit code of `git -c gpg.format=ssh -c
     gpg.openpgp.program=<absent> -c gpg.x509.program=<absent> -c
     gpg.ssh.allowedSignersFile=<keys> -c gpg.ssh.program=ssh-keygen
-    verify-commit`; git picks the program by the signature's armour, not
+    verify-commit`, 0 a signature, 1 none and any other — 128 for a
+    committer date from 2^63 — no answer. A 1 is no answer either when
+    the public key the signature carries is a key of the list, the two
+    compared as decoded — an RSA number without needless zeros, an
+    application without a last NUL, since such a line is read and a
+    signature carries the usual spelling: git gives it too for an `ssh-keygen` missing, broken
+    or killed, and a fence commit taken as unsigned would free the paths
+    it pins (Pins, above); a signature of the recipe's always verifies,
+    since the recipe checks each at once (S8), so one that does not was
+    made by hand, or by a git from 2.45 over text not in UTF-8, which it
+    re-encodes after signing, and stops only the pull request that holds
+    it. No answer ends the run in neither 0, 2 nor 4, which R4
+    turns into `4`; the closure's message, which the log carries (R3),
+    names the commit. Two more pairs, `-c gpg.minTrustLevel=undefined` and
+    `-c gpg.ssh.revocationFile=<absent>`, keep a local run to the same
+    answer whatever the user's configuration holds. Git picks the program by the signature's armour, not
     by `gpg.format`, so the two `<absent>` paths are what keep a PGP or
     X.509 signature from counting.
 - **The definition protects itself**: `.github/workflows` and
@@ -1706,8 +1743,8 @@ zones of `B`.
       of that shape — is a refusal, the tool being broken. Before reading, setup proves `<k>`
       on fixed vectors that S1's copy of the recipe carries — one
       signature over a fixed message for each type of the closed list
-      and one under a certificate of each, the `sk-` ones made once with
-      a security key: the same command
+      and one under a certificate of each, the `sk-` ones made once, by
+      a security key or in software that forms the same bytes: the same command
       must print exactly each vector's key or certificate line, and over a different message
       nothing, with exit 255 exactly, the code the scan passes over, so
       a `<k>` answering a bad signature otherwise is refused here rather
@@ -2249,7 +2286,7 @@ zones of `B`.
     judgment, by the same code and with the same `<k>`: the split, the
     rebuilding, `cmp`, the copy and `verify-commit`, over a fixed signed commit S1's copy carries
     for each type of the closed list that the keys read hold (the `sk-`
-    ones signed once with a security key, as the proof's vectors are)
+    ones made as the proof's vectors are, S6)
     and over its forgery, the same signature header over a changed
     message, each read under that vector's own allowed-signers line,
     must both be in git's own form and give 0 and 1, a
@@ -2288,7 +2325,7 @@ zones of `B`.
     proves nothing about its signature — re-wrapping the armour's base64
     makes a twin with another id that verifies the same — and nothing
     here relies on it. CI's rule judges every signature it reads the
-    same way (§3). **Adoption content** is owner content the content form built
+    same way, but for a listed key's 1, which there is no answer (§3). **Adoption content** is owner content the content form built
     in an adoption window after its clean-up (S9), writing
     `scope-audit.yml`, `pin`, `pin.mjs` and `allowed_signers`, with the
     subject `waypost: owner adoption on <parent>` and the trailer
@@ -2905,7 +2942,7 @@ zones of `B`.
 | `waypost commit` with zones | As today, staging happens in the scratch copy of the index. The rule runs on the tree the commit will have, by mode: with `-- <paths>` (`git commit --only`), a temporary index from `read-tree HEAD` plus the entries of those paths in the scratch copy, by `update-index --index-info` — others' staged paths are not judged, and the working tree is not read again: `update-index` stops at a path behind a folder that became a link, which would leave the whole commit unjudged. Git itself reads such a path through the link, so its commit may differ from the tree judged, and is then judged again as below; in every other mode (a bare commit, `--all`, `--tracked`, a merge, a cherry-pick, revert or rebase in progress), `write-tree` of the index that will be committed, others' staged paths included; an index with unmerged entries is left to git's own refusal. It uses the pending trailers and `MERGE_HEAD` (through `git rev-parse --git-path`), each id there peeled to its commit: for an annotated tag it holds the tag's own. A refusal exits 4 before `git commit`, leaving the real index as it was. Then the usual `git commit` — every hook, `commit.gpgSign`, merge state and reflog behave as in git; the team gate wraps it as today. Afterwards the commit git reports — the abbreviated id in its summary line, matched as `[<label>`, then any text without `]` (git translates ` (root-commit)`, in zh_CN as `（根提交）` with no ASCII space), then ` <hex>]`, with `<label>` the branch name from `symbolic-ref -q HEAD` read before the commit, `refs/heads/` stripped (never `--short` or `--abbrev-ref`, which print `heads/main` beside a tag `main`), or on a detached `HEAD` any text without `]` (git translates `detached HEAD`), and resolved with `rev-parse --verify <hex>^{commit}`; a summary that does not match exits 4, as after a hook that switched the branch, since git names the one `HEAD` is on after the hooks — is compared with what was evaluated by its tree, its parents and its parsed `Waypost-*` trailers. If any differs (a hook added a file; another session's commit slipped in under it), the rule runs again on that commit, over the local bases of its own parents. Then `HEAD` is compared with that id: if `HEAD` does not contain it (a post-commit hook amended it) and the expected parent is an ancestor of `HEAD`, the rule runs on `HEAD`, over the bases of the first evaluation; if the expected parent is not an ancestor (the branch was switched under it), exit 4 naming both ids; if `HEAD` contains it, a commit on top is someone else's and left alone. A refusal then exits 4 with the commit's id and leaves the commit in place (locally nothing is trusted; CI refuses it). `--dry-run` evaluates, prints the commit to come and exits 4 on a refusal, as the real one would. `--force` passes claims and leases and opens no zone. The refusal names the ADR, its quoted `why`, its `allow` (or "the audit's own zone"), the commits without a basis, the base, and the ways out: restore `p` to the base's content, rebase the commits away, or ask the owner to approve — for a fence crossing, a signed fence commit instead |
 | `waypost merge` with zones | `git merge --no-commit` brings the merged artifacts onto disk first; then as `waypost commit`. A refusal leaves the merge in progress, names the zone paths and the ways out — `git -C "$(git rev-parse --show-toplevel)" --literal-pathspecs restore --ignore-skip-worktree-bits --source=<full id of b> --staged --worktree --pathspec-from-file="$(git rev-parse --path-format=absolute --git-path waypost/restore-paths-<full id of b>)" --pathspec-file-nul`, with that file of NUL-separated zone paths, relative to the top level, written by Waypost at that same `--git-path` (per worktree, so not ADR-0010's common coordination directory) and named by the base so an older refusal's command never restores newer paths to an older base, `-C` and the absolute file path so it restores the same paths from any subdirectory (pathspecs are read relative to the cwd), and `--literal-pathspecs` so `src/auth/x*` or `src/app/[id]/page.tsx` restores only itself, never a sibling's uncommitted work (which also removes a path the merged branch added, and drops this side's own change of `p` too, with whatever is not committed in it, and takes the change back wherever this branch is merged later — the refusal says so; not in the file are a path pinned by a fence commit, since putting it back would undo the owner's decision, and what lies in a folder that is a file in the base, since git finds no path for it once the file is back); for a path that differs from the base in the index alone, which no parent of the merge changed and another session may have staged, the same command with `--staged` only and a file of its own, so the text in the working tree stays; then `waypost commit`, or ask the owner (for a fence commit's paths: commit the merge with plain git, then the owner re-signs it with an empty fence commit) — and never suggests `git merge --abort`, which also unstages and resets what other sessions staged (`scripts/commit.mjs`). A merge that leaves this side as it was, all that may be left after the restore, is still committed. Forwards `--story`, `--task` and `--force`, the first two checked before the merge starts; refuses any other option and a second ref. `--dry-run` makes the merge out of objects alone (`git merge-tree`, git 2.38), asks `git read-tree -n` whether the checkout would let it in, then evaluates it the same way over a scratch index: exit 4 for a refused path, 1 for what else would stop the merge, and no file or index changed. These flags hold in every repository, with zones or without |
 | `waypost scope check [--story <s>] <path…>` | Before editing: per path `ok`, `allowed` with the zone that lets the story in, `outside (story scope)` with the zones over it, if any, `protected` with the ADR's path, its `why` and its `allow` for a zone path, `protected (the audit's own zone)` for a path in it, `protected (candidate, <the ADR's path>)` for an ADR in force, where a looser zone, a lower status, a move or a deletion is a fence crossing, and a tighter zone or an edit of its text is not, and `ok (protected once accepted: …)` for a zone of a `proposed` ADR. A folder is `protected` when a zone or such a candidate lies in it: an edit under it may be one of theirs. Exit 0 all ok/allowed, 3 some outside and none protected, 4 some protected, 2 usage error, 1 git fails |
-| `waypost scope audit --range <b>..<h> [--keys <file> --repository <id>]` | The rule as the required check runs it. Exit 4 on a missing basis, an unmet crossing or pin, or a candidate unreadable in `h`; 2 on an unknown range, a base that is not an ancestor of the head, missing keys in CI, or `--keys` without a `--repository` of §3's form — and on any `--keys` until signatures are verified; 1 when git fails. An ordinary command for the agent and anyone; CI runs the closure's `scope-audit.mjs`, which always requires `--keys` and `--repository` |
+| `waypost scope audit --range <b>..<h> [--keys <file> --repository <id>]` | The rule as the required check runs it. Exit 4 on a missing basis, an unmet crossing or pin, or a candidate unreadable in `h`; 2 on an unknown range, a base that is not an ancestor of the head, missing keys in CI, or `--keys` without a `--repository` of §3's form; 1 when git fails or a signature gives no answer. An ordinary command for the agent and anyone; CI runs the closure's `scope-audit.mjs`, which always requires `--keys` and `--repository` |
 | `doctor` | Validates zones and story scopes, `allow` entries resolving to nothing (a dangling entry admits whoever creates it), a missing or too-long `why`, a zone selecting no tracked file (`warn`), a zone entry inside a submodule, an ADR's `allow` over a path in the audit's own zone (`warn`: no effect), a bound vault whose zones cannot apply, a folded collision under a zone entry among tracked files. No history walk, no graph edge |
 | `waypost-reviewer` | Runs `scope check` for the story over every path of the diff, and `scope audit --range` over commits already made. The audit's verdict wins over the check's, which speaks before an edit and not of its content. A protected path is a blocker, one outside the story's scope is either added to it or creep, and the report names the zones touched |
 | CI | Enforces zones only. Refusing untrailered commits is the rule-compliance ADR's matter, not this audit's |
@@ -3036,6 +3073,23 @@ reproduce anywhere — Waypost's vault lives in git (ADR-0004).
 Revisions 9–11. Undefined per commit or net, and could be implemented to
 let a loosen-then-tighten sequence net-loosen. Removed: local zones are the
 union of the bases' zones.
+
+### A signature that must say the key was touched
+An `sk-` signature carries a flag for the touch, which `sshd` requires by
+default; `git verify-commit` and `ssh-keygen -Y verify` take a signature
+without it (reproduced). So a program under the owner's account that reaches
+the plugged-in key and its key file may sign unseen, if the key gives such a
+signature when asked (not measured on a key). Under precondition 1 the agent
+reaches neither, and a token that enforces its touch itself (PIV, OpenPGP) is
+not concerned. The closure could take a signature without the flag as none;
+setup's probe (S6) would then have to refuse a key that gives none, and S8 not
+to take up a pushed signature without it. The owner decided against code for
+it (2026-12-27): the docs name a key made with `-O verify-required` (by
+OpenSSH's source the device demands the PIN) or a passphrase on the key file.
+`touch-required` on a key line, in OpenSSH's development branch since
+2026-12-15 and in no release up to 10.6p2, may be worth an option in the
+closed form once the runner and the owner both have it; an older one takes
+such a line for no key.
 
 ### Earlier revisions
 A temporary-index `git commit`, globs in zone paths, NFC before case mapping,
@@ -3174,13 +3228,14 @@ revisions.
   check's run on `h` and `gh` access; there is no offline signature and no
   local `[y/N]` of Waypost's. The key's touch or passphrase is the only
   guard against drift; an agent holding the key can sign with plain `git
-  commit-tree -S`, and only precondition 2 prevents it. The review is
+  commit-tree -S`, and only preconditions 1 and 2 prevent it. The review is
   read through the GitHub API, so GitHub, already trusted with the
   required check, is trusted with the review too.
 - **A post-commit hook that commits on top** of Waypost's commit is taken
   for someone else's commit and not checked locally; CI decides.
-- **Signatures are verified only in CI**, against the base's
-  `allowed_signers`; `waypost commit` and the hook do not verify them.
+- **Signatures count only in CI**, against the base's `allowed_signers`;
+  `waypost commit` and the hook do not verify them. `waypost scope audit
+  --keys` does, for whoever runs it, and that binds nobody.
 - **Unicode version**: the single-line set and the fold follow the Unicode
   data of the running `node`, which the audit does not pin; a new version
   may move a code point in or out (CI decides). Paths holding a variation
@@ -3221,6 +3276,11 @@ revisions.
   may be shared between repositories, since every signature names its
   repository's id (§3); the audit removed whole rotates every key it held, the spare included;
   losing every key is a broken state, left to the recovery ADR.
+- **Two signature headers from git itself**: with
+  `extensions.compatObjectFormat` git, by its source, writes one for each
+  object format, which is no signature here. The recipe says so before any
+  push (S8); a commit signed by hand is read as unsigned. Such a repository
+  is not supported.
 - **The hold** stops every merge but the owner's while it is active:
   each adoption and each S9 pauses the agent's
   merges, not its work.
@@ -3275,7 +3335,7 @@ revisions.
 - `commit.mjs`: with zones, `git commit` runs without the helper's
   20-second timeout (a long hook) and with an explicit `maxBuffer`.
 - `scripts/audit/`: `scope-audit.mjs`, `pin.mjs`, `recipes/` (the signing
-  recipe and the digest recipe for sh and PowerShell)
+  recipe and the digest recipe for sh and PowerShell, and the shared vectors)
   and the closure's modules of §3, the scalar step of
   `lib-frontmatter.mjs` among them, imported from there by the CLI. A story of its own, in
   epic WP-26 "Scope and protected zones", implements `scope-audit.yml` (R1–R6) and the recipes (S1–S12) as code,
@@ -3840,9 +3900,11 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   `tree`, after a TAB continuation or with a NUL in its armour — a
   none; a signature between `tree` and `parent` — not owner content,
   by the recipe and by CI alike, as with every form above; a CR LF
-  armour — a none, never a refusal an agent could push; an owner's commit with an `encoding` header, an
-  empty message, a CR LF message, one not in UTF-8 or a name outside
-  ASCII — in git's own form and verifying; `cmp` missing or exiting 2,
+  armour — a none, never a refusal an agent could push; an owner's commit with an `encoding` header and a
+  message in that encoding, a `mergetag`, an empty message, a CR LF
+  message or a name outside ASCII — in git's own form and verifying; one
+  not in UTF-8 that names no encoding, signed by a git from 2.45 — not
+  verifying: a none in the recipes, no answer in the closure; `cmp` missing or exiting 2,
   or the rebuilding failing, before or during the readings — the form
   not answering, never a none; an identity not in UTF-8 in the
   recipe's own file — the fresh signature refused before any push;
@@ -4521,9 +4583,36 @@ from the live runbook, since CI runs only `ubuntu-latest`):
   in CI, refused by S9; comments and blank lines — passed over; the
   shared vectors — a quote in the comment, two spaces between principal
   and type, a tab, base64 with three `=`, a NUL, a CR in a comment
-  line, a type with its `.` replaced (`sk-ssh-ed25519@opensshXcom`) —
-  unreadable, and a comment led by a space — read, in the closure, CI
-  and the recipe alike.
+  line, a type with its `.` replaced (`sk-ssh-ed25519@opensshXcom`),
+  a last line without LF, a NUL in a comment line, a principal that is a
+  pattern, two names or not ASCII, a DEL in the comment, base64 without its
+  padding or with its spare bits set, a blob of another type, an RSA one
+  naming `rsa-sha2-512`, a type or a curve name with a NUL after it, one
+  with a byte after its last field, a 1023-bit RSA modulus, one with its
+  sign bit set or in 2050 bytes, a point off its curve, a compressed one,
+  an `sk-` key without its application or with a NUL inside it, an Ed25519
+  one of 31 or 33 bytes, a comment line led by a space — unreadable, and a principal and a comment of every
+  mark the form allows, a comment led by a space, a 1024-bit modulus, an
+  application other than `ssh:` — read, in the closure, CI and the recipe
+  alike; every mutated key the recipe takes — read by the closure.
+- **Signatures**, the shared vectors, judged by the closure and by both
+  recipes: each vector with one answer for the recipes and one for
+  the closure: under each type of the closed list, `sk-` included, a commit in
+  git's own form — a signature, with an `encoding` header and a `mergetag`
+  before it too; a CR LF armour, two signature headers, one
+  before `tree`, before `parent` or before `committer`, a NUL in a header —
+  none, though `verify-commit` alone gives 0 for some of them; one under a
+  certificate or a key the list lacks — none; the header of a listed key
+  over a changed message — none in the recipes (S8), in the closure no
+  answer. In the closure alone: an approval or fence commit naming this
+  repository, signed in git's own form by whatever key, with a committer
+  date from 2^63 — no answer; an `ssh-keygen` that is missing or answers 1 to
+  everything (neither on Windows, where git puts its own first), with an
+  owner's fence commit in the range and its pinned path changed after it —
+  no answer, never a pass, the listed line an RSA one with a needless zero
+  before its modulus or an `sk-` one with a last NUL in its application
+  included; a revocation file naming the key or
+  `gpg.minTrustLevel=ultimate` in the user's configuration — a signature.
 - **Compatibility**: `v0.17.0`, the release before both keys, checked out in
   a shared clone (`fetch-depth: 0`; a `git worktree add` would write into the
   `.git` other sessions use), runs its `doctor` on a fixture vault with
@@ -6447,9 +6536,48 @@ runbook.
   is a warning, where §1 read as a refusal. The rest says what the text left
   open: the exit code of `--dry-run`, a claim that is not to be named, tags,
   pinned paths and the flags of `waypost merge`.
+- Revision 99 (2026-12-27) opens the story "Signatures in the scope audit:
+  key lines, shared vectors and scope audit --keys", one of five cut that
+  day from "The audit workflow and the signing recipes as code, with a test
+  per invariant"; the five findings of pass ninety-six are now with "The
+  owner's signing recipes, with a test per invariant S1 to S12". It
+  corrects what the code could not follow: `pin.mjs` starts git as well, so
+  two modules hold `child_process`; the closure cannot run `ssh-keygen -l`,
+  so it decodes a key itself; `verify-commit` exits 128 for a committer
+  date from 2^63 (reproduced); a comparison made in the closure has no
+  failure of its own; `sk-` vectors made in software pass git and
+  `ssh-keygen` (reproduced). It adds a question found on the way,
+  whether a signature must say the key was touched.
+- Pass ninety-seven (revision 99): *accept with fixes*, no blocker. Folded
+  in, each reproduced: without `ssh-keygen` git answers 1, a fence commit
+  read as an ordinary one and what it pinned passed — a listed key's
+  signature that does not verify is now no answer, the one rule this
+  revision adds; `ssh-keygen` reads blobs naming another type, so a list
+  the recipe took could have stopped every run — the names are now held
+  byte for byte by both, 1278 mutated keys read alike (OpenSSH 10.5p1); a
+  2^63 date matters only under an SSH signature; precondition 2 claimed
+  more of a touch than was measured; the question about it lacked its
+  ways out.
+  The same critic then read the fold-in alone: *accept with fixes*, no
+  honest flow stopped, and one gap — a listed key written with a needless
+  zero is the same key as the one in the signature, though not the same
+  text (reproduced), so the two are compared as decoded. The owner then
+  answered the question: no code (Alternatives).
+- Critic pass on the code of that story (2026-12-28): *accept with fixes*,
+  no commit, key, list or setting found that makes the closure count what
+  the owner did not sign or drop what they did. In this text it corrects
+  one claim: an owner's own signature does not always verify, since git
+  from 2.45 re-encodes a message that is not UTF-8 after signing it
+  (reproduced with 2.54). It adds the residual on two signature headers.
+  The rest was in the code: the vectors held neither the marks a principal
+  and a comment may have nor a commit with more headers than the plain
+  one's, so a recipe that differs there would have passed them. A reviewer
+  pass the same day found two rules of the form that no vector held, a NUL
+  in the signature's own header and two headers in a SHA-256 repository;
+  both are vectors now.
 - Critic passes on the other stories' code and on the runbook
   results are due before acceptance.
 
 ---
 
-*Last updated: 2026-12-26*
+*Last updated: 2026-12-27*

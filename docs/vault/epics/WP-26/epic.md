@@ -5,10 +5,10 @@ title: "Scope and protected zones"
 status: planned
 priority: p2
 created: 2026-12-01
-updated: 2026-12-11
+updated: 2026-12-27
 external_refs: {}
 tags: []
-code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs", "tests/scope-oracle.test.mjs", "tests/scope-history.test.mjs", "tests/scope-history-trees.test.mjs", "tests/scope-history-oracle.test.mjs", "tests/lib-frontmatter.test.mjs", "tests/lib-node-index.test.mjs", "tests/lib-vault-facts.test.mjs", "tests/helpers/scope-repo.mjs", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs", "scripts/doctor-scope.mjs", "scripts/story-scope.mjs", "scripts/doctor.mjs", "bin/cli/artifacts.mjs", "bin/cli/status.mjs", "docs/how-it-works.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", "tests/doctor-scope.test.mjs", "tests/story-scope.test.mjs", "scripts/scope.mjs", "scripts/commit-scope.mjs", "scripts/team-legacy.mjs", "tests/team-cli.test.mjs", "scripts/story-ref.mjs", "scripts/commit.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "tests/scope-cli.test.mjs", "tests/scope-commit.test.mjs", "tests/scope-merge.test.mjs", "tests/helpers/scope-checkout.mjs", "scripts/lib-vault-files.mjs", "tests/team-cli.test.mjs", "tests/no-vault.test.mjs", "tests/commits.test.mjs", "scripts/brief.mjs", "scripts/diff-refs.mjs"]
+code_refs: ["scripts/audit", "scripts/lib-frontmatter.mjs", "tests/scope-text.test.mjs", "tests/scope-closure.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-rule.test.mjs", "tests/scope-oracle.test.mjs", "tests/scope-history.test.mjs", "tests/scope-history-trees.test.mjs", "tests/scope-history-oracle.test.mjs", "tests/lib-frontmatter.test.mjs", "tests/lib-node-index.test.mjs", "tests/lib-vault-facts.test.mjs", "tests/helpers/scope-repo.mjs", "tests/helpers/closure-lint.mjs", "tests/helpers/random.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs", "scripts/doctor-scope.mjs", "scripts/story-scope.mjs", "scripts/doctor.mjs", "bin/cli/artifacts.mjs", "bin/cli/status.mjs", "docs/how-it-works.md", ".github/workflows/ci.yml", ".github/workflows/release.yml", "tests/doctor-scope.test.mjs", "tests/story-scope.test.mjs", "scripts/scope.mjs", "scripts/commit-scope.mjs", "scripts/team-legacy.mjs", "tests/team-cli.test.mjs", "scripts/story-ref.mjs", "scripts/commit.mjs", "bin/waypost.mjs", "bin/cli/help.mjs", "agents/reviewer.md", "docs/cli-reference.md", "tests/scope-cli.test.mjs", "tests/scope-commit.test.mjs", "tests/scope-merge.test.mjs", "tests/helpers/scope-checkout.mjs", "scripts/lib-vault-files.mjs", "tests/team-cli.test.mjs", "tests/no-vault.test.mjs", "tests/commits.test.mjs", "scripts/brief.mjs", "scripts/diff-refs.mjs", "tests/helpers/ssh-signature.mjs (planned)", "tests/scope-signatures.test.mjs (planned)", "tests/scope-pin.test.mjs (planned)", "tests/scope-workflow.test.mjs (planned)", "tests/scope-pin-upgrade.test.mjs (planned)", "tests/scope-review.test.mjs (planned)", "tests/scope-review-output.test.mjs (planned)", "tests/helpers/scope-recipe.mjs (planned)"]
 review_status: pending
 reviewed_at: null
 ---
@@ -57,7 +57,11 @@ rule-compliance work, which waits for this ADR.
 | `story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories` | done | the rule, the fold, the reader, the trailer parser and the plumbing in `scripts/audit/`, and the oracle |
 | `story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one` | done | `doctor`'s zone and scope checks, `story scope add` |
 | `story-the-scope-rule-its-closure-waypost-commit-and-scope-check` | done | `commit`, `merge`, `scope check`, `scope audit` |
-| `story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant` | planned | `scope-audit.yml` (R1–R6), `pin.mjs`, the review, the signing recipes (S1–S12), the live runbook |
+| `story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys` | in-progress | key lines, the signature vectors, `scope audit --keys --repository` |
+| `story-the-owners-review-what-a-signature-would-settle-printed-safely` | planned | `review.mjs`, owner-safe output, the entry point `scope-audit.mjs` |
+| `story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant` | planned | `pin.mjs`, `scope-audit.yml` (R1–R6) under test, the pin-upgrade review |
+| `story-the-owners-signing-recipes-with-a-test-per-invariant-s1-to-s12` | planned | the owner's recipes (S1–S12), cut again at its plan |
+| `story-the-live-runbook-of-the-scope-audit-on-github-macos-linux-and-windows` | planned | the live runbook on GitHub, macOS, Linux and the Windows VM |
 
 <!-- Still to draft, in the ADR's open question 1 order: the recovery
 ADR's live run on a throwaway repository and, if it is accepted, its
@@ -175,14 +179,18 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 
 ## Dependencies
 
-- GitHub's Actions event policy allowing `pull_request_target` for the
+- GitHub's Actions policies: one allowing `pull_request_target` for the
   audit's workflow path (blocked by default in public repositories from
-  2026-12-02).
+  2026-12-02), and one keeping the event from every other workflow
+  (measured 2026-12-27).
 
 ## Open Questions
 
 - [ ] The ADR's open question 2 (GitHub behaviour on a throwaway
       repository), on which the hold ruleset and the merge form rest.
+      The part the check itself stands on is answered: [Ask GitHub on a
+      throwaway repository whether the scope audit can run
+      there](../../ops/ask-github-on-a-throwaway-repository-whether-the-scope-audit-can-run-there.md).
 
 ## Related
 
@@ -195,4 +203,4 @@ stories only once its ADR is accepted, and this ADR waits for them. -->
 
 ---
 
-*Last updated: 2026-12-24*
+*Last updated: 2026-12-27*
