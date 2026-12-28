@@ -3,18 +3,18 @@ type: story
 id: "story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys"
 epic: "WP-26"
 title: "Signatures in the scope audit: key lines, shared vectors and scope audit --keys"
-status: in-progress
+status: done
 priority: p2
 assignee: "Ivan Morozov"
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 external_refs: {}
 tags: []
 code_refs: ["scripts/scope.mjs", "scripts/audit/trailers.mjs", "bin/cli/help.mjs", "tests/helpers/closure-lint.mjs", "tests/scope-closure.test.mjs", "tests/scope-cli.test.mjs", "docs/cli-reference.md", "docs/how-it-works.md", "scripts/audit/keys.mjs", "scripts/audit/signatures.mjs", "scripts/audit/recipes/vectors.txt", "tests/helpers/ssh-signature.mjs", "tests/scope-signatures.test.mjs"]
 specs: []
 blocked_by: ["WP-26/story-the-scope-rule-its-closure-waypost-commit-and-scope-check"]
 started_at: "2026-12-27T16:42:43.563Z"
-closed_at: null
+closed_at: "2026-12-28T08:52:12.886Z"
 plan_updated_at: "2026-12-27T16:42:43.563Z"
 ---
 
@@ -23,7 +23,7 @@ plan_updated_at: "2026-12-27T16:42:43.563Z"
 | Field | Value |
 |---|---|
 | **Epic** | [WP-26](../epic.md) |
-| **Status** | in-progress |
+| **Status** | done |
 | **Priority** | p2 |
 | **Assignee** | Ivan Morozov |
 
@@ -34,7 +34,7 @@ plan_updated_at: "2026-12-27T16:42:43.563Z"
 The audit counts an owner's approval or fence only when its signature
 verifies under the keys the base holds. This story gives the closure that
 check and `waypost scope audit --keys <file> --repository <id>`, which
-exits 2 today, and one file of signature vectors that the closure and,
+exited 2 before it, and one file of signature vectors that the closure and,
 later, the owner's recipes must judge alike (scope ADR §3 and §4).
 
 First of five stories split on 2026-12-27 from "The audit workflow and the
@@ -45,8 +45,8 @@ written and tested without a network.
 
 Step 1 is a commit; steps 2 to 4 landed as one, with their tests.
 
-- [ ] 1. ADR revision 99, only what this story needs, then a critic pass on
-      it; the owner approves the text.
+- [x] 1. ADR revision 99, only what this story needs, then a critic pass on
+      it; the owner approved the text on 2026-12-28.
 - [x] 2. Key lines and the vectors.
 - [x] 3. The signature check, and `scope audit --keys --repository`.
 - [x] 4. Docs, a critic and a reviewer pass.
@@ -125,14 +125,33 @@ Each names items of the ADR's Acceptance, which stays the contract.
       `verify-commit` gives no answer — another exit than 0 and 1, or a 1 for
       a key of the list — ends the audit without a pass.
       — evidence: tests/scope-signatures.test.mjs#"a signature without an answer ends the audit, neither passed nor refused"
-- [ ] `npm test` passes on Node 20, 22 and 24.
+- [x] `npm test` passes on Node 20, 22 and 24.
+      — evidence: https://github.com/Fryva/waypost/actions/runs/52257774159 at
+      3cc9296
 - [x] A critic pass on ADR revision 99 and on the code.
       — evidence: the ADR's Verification, passes of 2026-12-27 and 2026-12-28
 
 ## Final Summary
 
-<!-- Written at the done gate (waypost story close): what changed, why,
-     tests executed, risks and follow-ups. -->
+`waypost scope audit --range <base>..<head> --keys <file> --repository <id>`
+counts an approval or a fence commit only when a key of the list signed it
+for that repository. A signature that names a listed key and does not verify
+ends the audit with exit 1, neither passed nor refused, since git says the
+same of a forged signature and of an `ssh-keygen` that does not work.
+Without `--keys` the audit goes by the form alone, as before.
+
+- **Code** (3cc9296): `scripts/audit/keys.mjs` and
+  `scripts/audit/signatures.mjs`, 113 vectors in
+  `scripts/audit/recipes/vectors.txt`, `scripts/scope.mjs`.
+- **Tests:** CI at 3cc9296 is green on Node 20, 22 and 24 (Linux): 3049 to
+  3053 pass, 0 fail, 8 or 9 skipped, none of them a signature test. On macOS
+  with Node 25: 3051 pass, 0 fail, 10 skipped, on the same code.
+- **Reviews:** two critic passes on revision 99, a critic and a reviewer
+  pass on the code; see the ADR's Verification, "Revision 99".
+- **Not checked:** Windows, OpenSSH older than the one CI has, and a real
+  security key; the live runbook has them.
+- **Next:** the owner's review. The recipes read the same vectors; a commit
+  dated from 2^63 has no settled answer there yet.
 
 ## Technical Notes
 
@@ -180,4 +199,4 @@ Each names items of the ADR's Acceptance, which stays the contract.
 
 ---
 
-*Last updated: 2026-12-27*
+*Last updated: 2026-12-28*

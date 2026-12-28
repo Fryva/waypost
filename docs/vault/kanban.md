@@ -2,7 +2,7 @@
 
 kanban-plugin: board
 projectstore: derived
-generated_at: 2026-12-28T07:55:15.285Z
+generated_at: 2026-12-28T08:52:27.352Z
 
 ---
 
@@ -27,7 +27,7 @@ generated_at: 2026-12-28T07:55:15.285Z
 - [ ] [[epics/WP-22/stories/story-the-owners-global-files-on-every-machine-migrate-into-the-one-source|WP-22: The owner's global files on every machine migrate into the one source]] #p2 #blocked
 - [ ] [[epics/WP-26/stories/story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant|WP-26: The audit workflow as a file under test, with pin.mjs and the pin-upgrade review]] #p2 #blocked
 - [ ] [[epics/WP-26/stories/story-the-live-runbook-of-the-scope-audit-on-github-macos-linux-and-windows|WP-26: The live runbook of the scope audit on GitHub, macOS, Linux and Windows]] #p2 #blocked
-- [ ] [[epics/WP-26/stories/story-the-owners-review-what-a-signature-would-settle-printed-safely|WP-26: The owner's review: what a signature would settle, printed safely]] #p2 #blocked
+- [ ] [[epics/WP-26/stories/story-the-owners-review-what-a-signature-would-settle-printed-safely|WP-26: The owner's review: what a signature would settle, printed safely]] #p2
 - [ ] [[epics/WP-26/stories/story-the-owners-signing-recipes-with-a-test-per-invariant-s1-to-s12|WP-26: The owner's signing recipes, with a test per invariant S1 to S12]] #p2 #blocked
 
 ## ToDo
@@ -46,7 +46,6 @@ generated_at: 2026-12-28T07:55:15.285Z
 - [ ] [[epics/WP-20/stories/story-participant-identity-and-owner-approved-model-policy|WP-20: Participant identity and automatic model strength discovery]] #p1
 - [ ] [[epics/WP-20/stories/story-quota-exhaustion-redistributes-leadership-and-independent-review-safely|WP-20: Quota exhaustion redistributes leadership and independent review safely]] #p1
 - [ ] [[epics/WP-21/stories/story-execute-paired-token-economy-smoke-under-the-owner-allocation|WP-21: Execute paired token economy smoke under the owner allocation]] #p2
-- [ ] [[epics/WP-26/stories/story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys|WP-26: Signatures in the scope audit: key lines, shared vectors and scope audit --keys]] #p2
 
 ## Review
 
@@ -286,6 +285,7 @@ generated_at: 2026-12-28T07:55:15.285Z
 - [x] [[epics/WP-26/stories/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one|WP-26: Doctor checks zones and story scopes, and waypost story scope add writes one]] #p2 #done
 - [x] [[epics/WP-26/stories/story-the-scope-rule-in-its-audit-closure-checked-by-an-oracle-over-random-histories|WP-26: The scope rule in its audit closure, checked by an oracle over random histories]] #p2 #done
 - [x] [[epics/WP-26/stories/story-the-scope-rule-its-closure-waypost-commit-and-scope-check|WP-26: waypost commit, merge and scope check refuse on the scope rule]] #p2 #done
+- [x] [[epics/WP-26/stories/story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys|WP-26: Signatures in the scope audit: key lines, shared vectors and scope audit --keys]] #p2 #done
 
 
 

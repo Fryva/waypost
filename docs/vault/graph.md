@@ -1,7 +1,7 @@
 ---
 
 projectstore: derived
-generated_at: 2026-12-28T07:55:15.611Z
+generated_at: 2026-12-28T08:52:27.636Z
 
 ---
 
@@ -330,7 +330,7 @@ full typed neighborhood, both directions, in one call.
 | epics/WP-24/stories/story-transfer-content-addressed-handoff-deltas-with-confirmed-receiver-baselines.md | Transfer content-addressed handoff deltas with confirmed receiver baselines | story | done |
 | epics/WP-26/epic.md | Scope and protected zones | epic | planned |
 | epics/WP-26/stories/story-doctor-checks-zones-and-story-scopes-and-waypost-story-scope-add-writes-one.md | Doctor checks zones and story scopes, and waypost story scope add writes one | story | done |
-| epics/WP-26/stories/story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys.md | Signatures in the scope audit: key lines, shared vectors and scope audit --keys | story | in-progress |
+| epics/WP-26/stories/story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys.md | Signatures in the scope audit: key lines, shared vectors and scope audit --keys | story | done |
 | epics/WP-26/stories/story-the-audit-workflow-and-the-signing-recipes-as-code-with-a-test-per-invariant.md | The audit workflow as a file under test, with pin.mjs and the pin-upgrade review | story | planned |
 | epics/WP-26/stories/story-the-live-runbook-of-the-scope-audit-on-github-macos-linux-and-windows.md | The live runbook of the scope audit on GitHub, macOS, Linux and Windows | story | planned |
 | epics/WP-26/stories/story-the-owners-review-what-a-signature-would-settle-printed-safely.md | The owner's review: what a signature would settle, printed safely | story | planned |
