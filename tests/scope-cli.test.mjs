@@ -238,7 +238,7 @@ test("scope check and audit exit 2 on what they cannot take", async (t) => {
     [audit("--range", `--all..${head}`), 2, usage], [audit("--range", `${apart}..${head}`), 2, /is not an ancestor/], [audit("--range", `${head}..${base}`), 2, /is not an ancestor/],
     [audit("--range", range, "x"), 2, /unexpected "x"/], [audit("--range", range), 2, /in CI the audit needs --keys/, { CI: "true" }],
     ...[[], ["--repository", ""], ["--repository", "0x1f"], ["--repository", "012"], ["--repository", "1".repeat(19)]].map((id) => [audit("--range", range, "--keys", "f", ...id), 2, /--keys needs --repository/]),
-    [audit("--range", range, "--repository", "1"), 2, /goes with --keys/], [audit("--range", range, "--keys", "f", "--repository", "12"), 2, /signatures are not checked yet/],
+    [audit("--range", range, "--repository", "1"), 2, /goes with --keys/], [audit("--range", range, "--keys", "f", "--repository", "12"), 2, /--keys: ENOENT/],
     [["scope", "check", "a"], 1, /not a git repository/, { WAYPOST_PROJECT_DIR: dirname(dir) }],
   ]);
 });

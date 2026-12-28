@@ -16,7 +16,11 @@ const FORBIDDEN = [
 // All a module may ask of `process`: the environment one variable at a time.
 const PROCESS = /\bprocess\b(?!\.(?:env[[.]|(?:platform|versions|argv|exitCode|stdout|stderr)\b))/;
 // Every `-c` a git call may carry.
-const SETTINGS = new Set(["core.precomposeunicode=false", "core.commitGraph=false", "advice.graftFileDeprecated=false", "trailer.separators=:"]);
+const SETTINGS = new Set([
+  "core.precomposeunicode=false", "core.commitGraph=false", "advice.graftFileDeprecated=false", "trailer.separators=:",
+  "gpg.format=ssh", "gpg.openpgp.program=${absent}", "gpg.x509.program=${absent}", "gpg.ssh.allowedSignersFile=${signers}",
+  "gpg.ssh.program=ssh-keygen", "gpg.minTrustLevel=undefined", "gpg.ssh.revocationFile=${absent}",
+]);
 // Every variable of git's own the closure may name.
 const VARIABLES = new Set([
   "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_CEILING_DIRECTORIES", "GIT_NO_REPLACE_OBJECTS", "GIT_GRAFT_FILE", "GIT_NO_LAZY_FETCH",
@@ -40,8 +44,12 @@ export function lintClosure(files) {
   const findings = [], spawners = [];
   for (const [name, source] of files) {
     const add = (what) => findings.push(`${name}: ${what}`);
-    if (name.endsWith(".json")) continue;
-    if (!name.endsWith(".mjs")) { add("not a module"); continue; }
+    if (name.endsWith(".json") && !name.startsWith("recipes/")) continue;
+    if (/^recipes\/[a-z.-]+\.(?:sh|ps1|txt)$/.test(name)) {
+      if (!/^[\n\x20-\x7e]*\n$/.test(source)) add("a recipe that is not ASCII lines");
+      continue;
+    }
+    if (!name.endsWith(".mjs") || name.includes("recipes/")) { add("not a module"); continue; }
     const rest = source.replace(IMPORT, (statement, specifier, json) => {
       if (specifier.startsWith("node:")) {
         const builtin = specifier.slice(5);
@@ -72,7 +80,7 @@ export function lintClosure(files) {
     }
   }
   // The CLI runs on a Node that reads import attributes as a syntax error.
-  for (const root of ["rule.mjs", "frontmatter.mjs", "history.mjs", "git.mjs"]) {
+  for (const root of ["rule.mjs", "frontmatter.mjs", "history.mjs", "git.mjs", "signatures.mjs"]) {
     for (const name of reachable(files, root)) if (name.endsWith(".json")) findings.push(`${root}: reaches ${name}`);
   }
   if (spawners.length > 1) findings.push(`child_process in ${spawners.join(", ")}`);

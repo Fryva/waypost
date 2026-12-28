@@ -18,7 +18,7 @@ test("the audit closure keeps its import and construct rules", () => {
 });
 
 test("a closure module stays readable in one pass", () => {
-  for (const [name, source] of closure) assert.ok(Buffer.byteLength(source) <= 24000, name);
+  for (const [name, source] of closure) assert.ok(Buffer.byteLength(source) <= (name.startsWith("recipes/") ? 64000 : 24000), name);
 });
 
 // Code lines of a module long enough to be nobody's by chance.
@@ -95,6 +95,7 @@ test("the closure lint catches each seeded violation", () => {
     'const args = ["-c", "core.sshCommand=x"];': /git setting core\.sshCommand=x/,
     'const args = ["-ccore.pager=x"];': /git setting core\.pager=x/,
     'const args = ["-c", `${x}=1`];': /git setting/,
+    'const args = ["-c", `gpg.ssh.program=${x}`];': /git setting gpg\.ssh\.program/,
     'const x = { GIT_CONFIG_COUNT: "1" };': /git variable GIT_CONFIG_COUNT/,
     "const x = { [`GIT_${y}`]: 1 };": /git variable GIT_/,
     'const args = ["\\x2dc", "core.pager=x"];': /x escape/,
@@ -108,6 +109,10 @@ test("the closure lint catches each seeded violation", () => {
   for (const [seed, expected] of Object.entries(seeds)) {
     assert.match(lintClosure(files(`${seed}\n`)).join("\n"), expected, seed);
   }
+  // What the owner reads and runs as text, no module among it and none importing it.
+  assert.deepEqual(lintClosure(new Map([["recipes/sign.sh", "printf '%b' \"$x\"\n"], ["recipes/vectors.txt", "list a 0\n"]])), []);
+  for (const text of ["a\r\n", "caf\u00e9\n", "\ta\n", "a"]) assert.match(lintClosure(new Map([["recipes/a.txt", text]])).join("\n"), /not ASCII lines/);
+  for (const name of ["recipes/a.mjs", "recipes/a.js", "recipes/a.json", "a.txt", "recipes/x/a.txt"]) assert.match(lintClosure(new Map([[name, "x\n"]])).join("\n"), /not a module/, name);
   const spawn = 'import { spawnSync } from "node:child_process";\n';
   const call = 'const r = spawnSync("git", args, {\n  cwd, stdio: ["pipe", "pipe", "pipe"],\n});\n';
   assert.deepEqual(lintClosure(new Map([["a.mjs", spawn + call]])), []);
@@ -118,7 +123,7 @@ test("the closure lint catches each seeded violation", () => {
   assert.match(lintClosure(new Map([["a.mjs", 'import { execSync } from "node:child_process";\n']])).join("\n"), /beyond spawnSync/);
   const table = 'import t from "./t.json" with { type: "json" };\nexport const a = 1;\n';
   assert.match(lintClosure(new Map([["a.mjs", spawn + call.replace("cwd,", "cwd, shell: true,")]])).join("\n"), /forbidden shell/);
-  for (const root of ["history.mjs", "git.mjs"]) assert.match(lintClosure(new Map([[root, table], ["t.json", "{}"]])).join("\n"), /reaches t\.json/);
+  for (const root of ["history.mjs", "git.mjs", "signatures.mjs"]) assert.match(lintClosure(new Map([[root, table], ["t.json", "{}"]])).join("\n"), /reaches t\.json/);
   assert.match(lintClosure(new Map([["rule.mjs", 'import { a } from "./a.mjs";\n'], ["a.mjs", table], ["t.json", "{}"]])).join("\n"), /rule\.mjs: reaches t\.json/);
   assert.deepEqual(lintClosure(new Map([["a.mjs", spawn]])), []);
   assert.match(lintClosure(new Map([["a.mjs", spawn], ["b.mjs", spawn]])).join("\n"), /child_process in a\.mjs, b\.mjs/);

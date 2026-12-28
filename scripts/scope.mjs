@@ -7,7 +7,7 @@
 //
 // CLI: node scope.mjs check [--story <s>] <path…>
 //      node scope.mjs audit --range <base>..<head> [--keys <file> --repository <id>]
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -17,6 +17,7 @@ import { openRepository } from "./audit/git.mjs";
 import { gitHistory } from "./audit/history.mjs";
 import { classifyChange } from "./audit/reader.mjs";
 import { changedPaths, judge } from "./audit/rule.mjs";
+import { signatureCheck } from "./audit/signatures.mjs";
 import { escapeBytes, escapeText } from "./audit/text.mjs";
 import { PIN, candidatesOf, isInForce, viewsOf, zonesOf } from "./audit/zones.mjs";
 import { real } from "./doctor-scope.mjs";
@@ -159,7 +160,7 @@ export function explain(refusals, pending = null) {
 // ─── commands ──────────────────────────────────────────────────────────
 
 const USAGE = `usage: waypost scope check [--story <story>] <path…>
-       waypost scope audit --range <base>..<head>
+       waypost scope audit --range <base>..<head> [--keys <file> --repository <id>]
 `;
 
 class UsageError extends Error {}
@@ -251,6 +252,15 @@ function check(args) {
   return verdicts.has("outside") ? 3 : 0;
 }
 
+// The check of signatures under the keys of a file. A file that is no list of
+// signers is the caller's mistake.
+function signedUnder(file, git) {
+  try { return signatureCheck(git, readFileSync(file)); } catch (e) {
+    if (e.constructor !== Error) throw e;
+    throw new UsageError(`--keys: ${escapeText(e.message)}`);
+  }
+}
+
 function audit(args) {
   const { values: { range = "", keys, repository }, positionals } = options(args, ["range", "keys", "repository"]);
   if (positionals.length) throw new UsageError(`unexpected "${escapeText(positionals[0])}"`);
@@ -258,11 +268,8 @@ function audit(args) {
   if (ends.length !== 2 || ends.some((end) => !end || end.startsWith("."))) throw new UsageError("--range takes both ends, <base>..<head>");
   if (keys === undefined && repository !== undefined) throw new UsageError("--repository goes with --keys");
   if (keys === undefined && process.env.CI && process.env.CI !== "false") throw new UsageError("in CI the audit needs --keys and --repository");
-  if (keys !== undefined) {
-    if (!isRepositoryId(repository)) throw new UsageError("--keys needs --repository <id>, the repository's number on GitHub");
-    throw new UsageError("signatures are not checked yet, so --keys can pass nothing");
-  }
-  const { git, history } = openHistory(projectRoot());
+  if (keys !== undefined && !isRepositoryId(repository)) throw new UsageError("--keys needs --repository <id>, the repository's number on GitHub");
+  const { git, history } = openHistory(projectRoot()), signed = keys === undefined ? null : signedUnder(keys, git);
   const [base, head] = ends.map((end) => {
     let found = null;
     try { found = git(["rev-parse", "--verify", "--quiet", "--end-of-options", `${end}^{commit}`], { no: 1 }); } catch { /* no such revision either */ }
@@ -270,9 +277,9 @@ function audit(args) {
     return lines(found)[0];
   });
   if (!history.isAncestor(base, head)) throw new UsageError(`${escapeText(ends[0])} is not an ancestor of ${escapeText(ends[1])}`);
-  const refusals = judge({ history, base, head }), name = `${base.slice(0, 12)}..${head.slice(0, 12)}`;
+  const refusals = judge({ history, base, head, signed, repository }), name = `${base.slice(0, 12)}..${head.slice(0, 12)}`;
   process.stdout.write(refusals.length ? `refused ${name}\n${explain(refusals).map((line) => `  ${line}\n`).join("")}` : `passed ${name}\n`);
-  process.stdout.write("Signatures were not checked: an approval counts here by its form alone.\n");
+  if (!signed) process.stdout.write("Signatures were not checked: an approval counts here by its form alone.\n");
   return refusals.length ? 4 : 0;
 }
 

@@ -10,7 +10,7 @@ created: 2026-12-27
 updated: 2026-12-27
 external_refs: {}
 tags: []
-code_refs: ["scripts/scope.mjs", "scripts/audit/trailers.mjs", "bin/cli/help.mjs", "tests/helpers/closure-lint.mjs", "tests/scope-closure.test.mjs", "tests/scope-cli.test.mjs", "docs/cli-reference.md", "docs/how-it-works.md", "scripts/audit/keys.mjs (planned)", "scripts/audit/signatures.mjs (planned)", "scripts/audit/recipes/vectors.txt (planned)", "tests/helpers/ssh-signature.mjs (planned)", "tests/scope-signatures.test.mjs (planned)"]
+code_refs: ["scripts/scope.mjs", "scripts/audit/trailers.mjs", "bin/cli/help.mjs", "tests/helpers/closure-lint.mjs", "tests/scope-closure.test.mjs", "tests/scope-cli.test.mjs", "docs/cli-reference.md", "docs/how-it-works.md", "scripts/audit/keys.mjs", "scripts/audit/signatures.mjs", "scripts/audit/recipes/vectors.txt", "tests/helpers/ssh-signature.mjs", "tests/scope-signatures.test.mjs"]
 specs: []
 blocked_by: ["WP-26/story-the-scope-rule-its-closure-waypost-commit-and-scope-check"]
 started_at: "2026-12-27T16:42:43.563Z"
@@ -43,13 +43,13 @@ written and tested without a network.
 
 ## Decomposition
 
-Each step is a commit with its tests, and `main` works after each.
+Step 1 is a commit; steps 2 to 4 landed as one, with their tests.
 
 - [ ] 1. ADR revision 99, only what this story needs, then a critic pass on
       it; the owner approves the text.
-- [ ] 2. Key lines and the vectors.
-- [ ] 3. The signature check, and `scope audit --keys --repository`.
-- [ ] 4. Docs, a critic and a reviewer pass.
+- [x] 2. Key lines and the vectors.
+- [x] 3. The signature check, and `scope audit --keys --repository`.
+- [x] 4. Docs, a critic and a reviewer pass.
 
 ## Implementation Plan
 
@@ -103,18 +103,31 @@ critic, then the reviewer.
 
 Each names items of the ADR's Acceptance, which stays the contract.
 
-- [ ] **Key lines** and **Signatures**, the closure's half, hold.
-- [ ] The parts of **Approvals** that a signature or `--repository` decides,
+- [x] **Key lines** and **Signatures**, the closure's half, hold.
+      — evidence: tests/scope-signatures.test.mjs#"the closure reads each list of signers as the vectors say";
+      tests/scope-signatures.test.mjs#"the closure reads the keys the recipe takes, and no other";
+      tests/scope-signatures.test.mjs#"without a working ssh-keygen a listed key gives no answer";
+      tests/scope-signatures.test.mjs#"no setting of the user's changes the answer"
+- [x] The parts of **Approvals** that a signature or `--repository` decides,
       and `--keys` and `--repository` in **Audit**, hold.
-- [ ] The closure judges every vector as the file says, and so do the local
+      — evidence: tests/scope-signatures.test.mjs#"scope audit --keys counts what the owner signed for this repository";
+      tests/scope-signatures.test.mjs#"scope audit takes only a whole list of signers, in either object format";
+      tests/scope-rule.test.mjs#"the forms of the owner's trailers are exact";
+      tests/scope-cli.test.mjs#"scope check and audit exit 2 on what they cannot take"
+- [x] The closure judges every vector as the file says, and so do the local
       git and `ssh-keygen` where they decide alone; a CR LF armour, two
       `gpgsig` headers and one before `parent` are a none, though
       `verify-commit` alone exits 0.
-- [ ] An approval or a fence commit for this repository on which
+      — evidence: tests/scope-signatures.test.mjs#"the closure judges each signed commit as the vectors say";
+      tests/scope-signatures.test.mjs#"git judges each signed commit as the vectors say, but for the form";
+      tests/scope-signatures.test.mjs#"the vectors' signatures are whole, under a certificate too"
+- [x] An approval or a fence commit for this repository on which
       `verify-commit` gives no answer — another exit than 0 and 1, or a 1 for
       a key of the list — ends the audit without a pass.
+      — evidence: tests/scope-signatures.test.mjs#"a signature without an answer ends the audit, neither passed nor refused"
 - [ ] `npm test` passes on Node 20, 22 and 24.
-- [ ] A critic pass on ADR revision 99 and on the code.
+- [x] A critic pass on ADR revision 99 and on the code.
+      — evidence: the ADR's Verification, passes of 2026-12-27 and 2026-12-28
 
 ## Final Summary
 

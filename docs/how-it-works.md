@@ -343,8 +343,26 @@ base has it needs no story; where that undoes a commit of this side, the commit
 says which. This is a reminder on your own machine, which plain `git commit`
 passes by. `waypost scope audit --range <base>..<head>` runs the rule over
 commits already made; the reviewer role runs both over a story's diff and names
-the zones it touched. `doctor` checks what is written, with the reader the rule
-uses:
+the zones it touched.
+
+An owner lets a change of a protected path in by a commit of their own: an
+approval of the change (`Waypost-Scope-Approval`), or a fence commit
+(`Waypost-Scope-Fence`) that changes the ADR itself. Without `--keys` the audit
+goes by the form of these trailers alone, which anyone can write. With `--keys
+<file> --repository <id>` such a commit counts only when it was made for the
+repository with that id, the number GitHub gives it, and signed by an SSH key of
+the file: git's `allowed_signers` format, one `<principal> <type> <base64>` a
+line and no options. Take the file from the base, `git show <base>:<path> >
+<file>`: the branch under audit may have added a key of its own. (PowerShell
+before 7.4 re-encodes what `>` writes, and such a file is refused; `cmd /c`
+does not.) A line of another form stops the run, where git would pass over it.
+The signature has to be in the form git itself writes, and no git setting of
+yours changes the answer. One that names a listed key and does not verify ends
+the run with exit 1, neither passed nor refused: git says the same of a forged
+signature and of an `ssh-keygen` that does not work, and to read an owner's
+decision as unsigned would free the paths it holds.
+
+`doctor` checks what is written, with the reader the rule uses:
 
 - a `protect` it cannot read is an issue at any status, since the rule takes
   such an ADR for a zone over every path; so are a `scope` it cannot read and a

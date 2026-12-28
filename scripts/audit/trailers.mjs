@@ -40,7 +40,7 @@ export function readTrailers(messages) {
       for (const i of batch) trailers[i] = pairsOf(readFileSync(join(dir, String(i)), "utf8"));
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   }
   return trailers;
 }
