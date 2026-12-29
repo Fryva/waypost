@@ -85,7 +85,7 @@ test("a claim on a story already done names no story", async (t) => {
   put("src/b", "3\n");
   const loose = await commit(["-m", "x", "--", "src/b"]);
   assert.equal(loose.status, 0, loose.stderr);
-  assert.match(loose.stderr, /still claims my work, which is no story of the vault, so the commit names no story/);
+  assert.match(loose.stderr, /still claims "my work", which is no story of the vault, so the commit names no story/);
   assert.deepEqual(storyLines(git("log", "-1", "--format=%B")), []);
 });
 

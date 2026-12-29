@@ -87,12 +87,21 @@ Each names items of the ADR's Acceptance, which stays the contract.
   `~ALL` without that path and without the event, puts it back. The ADR's
   precondition 5 is amended with it. A blocked run leaves no check run, so
   the required check stays "expected", not red; it blocks the merge.
-- For the ADR: the canonical `scope-audit.yml` lives in `scripts/audit/`, so
+- For the ADR: R4 says that at an exit other than 0, 2 or 4 the closure has
+  written nothing on stdout. When stdout itself takes only a part, it has
+  written that part, so the step goes by the status alone. The canonical `scope-audit.yml` lives in `scripts/audit/`, so
   the digest covers it and it is not live here; whether a new pin descends
   from the old one needs history, so a fetch of commits alone; signatures in
   Waypost's own range name no keys to check against, and the line goes.
 - `pin.mjs` refuses Node below 22.12 while CI also runs Node 20: its pure
   functions are tested everywhere, the whole run from 22.12.
+- The job needs a `timeout-minutes`: R5 limits what a review prints, not how
+  long it is worked on, and a push of many large files that differ keeps the
+  audit busy for hours otherwise. It is no answer to a cost that stands in the
+  base, which it would turn into a lock. The render step can hold the body to the
+  size its first line states (`paths <n> bytes <m>`).
+- The changed `url` of the pin is a warning of the review (ADR §4, list item
+  2); `review.mjs` leaves it to this story, with the pin's reader.
 - The hosted runner has Node 24, git 2.56 and PowerShell 7.6: no `setup-*`
   action is needed.
 

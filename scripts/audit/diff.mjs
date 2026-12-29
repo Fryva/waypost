@@ -30,17 +30,25 @@ function linesOf(bytes) {
   return out.length <= SHOWN ? out : null;
 }
 
-// The text of each change, in order.
-export function showChanges(history, changes) {
-  const none = { size: 0, sum: "0".repeat(64) };
-  const facts = history.blobs(changes.flatMap(({ ids }) => ids.filter(Boolean)), (bytes) => ({ size: bytes.length, sum: createHash("sha256").update(bytes).digest("hex") }));
-  const sides = changes.map(({ ids }) => ids.map((id) => (id ? facts.get(id) : none)));
-  const small = changes.filter((change, i) => change.ids[0] !== change.ids[1] && sides[i].every(({ size }) => size <= SHOWN));
+// The text of each change, in order. `known`, a Map the caller keeps, holds what each
+// pair of files came to: one file under very many names is read and compared once.
+export function showChanges(history, changes, known) {
+  const keyOf = ({ ids }) => ids.join(" "), none = { size: 0, sum: "0".repeat(64), type: "blob" };
+  const fresh = [...new Map(changes.map((change) => [keyOf(change), change])).values()].filter((change) => !known.has(keyOf(change)));
+  const facts = history.blobs(fresh.flatMap(({ ids }) => ids.filter(Boolean)), (bytes, type) => ({ size: bytes.length, sum: createHash("sha256").update(bytes).digest("hex"), type }));
+  const sides = new Map(fresh.map((change) => [change, change.ids.map((id) => (id ? facts.get(id) : none))]));
+  const isSame = ({ ids }) => ids[0] === ids[1];
+  // A base from before the audit may name a folder as a file, which git compares with nothing.
+  const small = fresh.filter((change) => !isSame(change) && sides.get(change).every(({ size, type }) => size <= SHOWN && type === "blob"));
   const hunks = new Map(history.diffs(small.map(({ ids }) => ids)).map((bytes, i) => [small[i], bytes]));
-  return changes.map((change, i) => {
-    const [was, is] = sides[i], isSame = change.ids[0] === change.ids[1], bytes = hunks.get(change);
+  for (const change of fresh) {
+    const [was, is] = sides.get(change), bytes = hunks.get(change);
     if (hunks.has(change) && !bytes && was.size + is.size > 0) throw new Error(`the change of ${change.name} comes out empty`);
-    const lines = isSame ? "" : hunks.has(change) ? linesOf(bytes ?? Buffer.alloc(0)) : null;
-    return lines === null ? `unshown ${change.line} ${was.size} ${is.size} ${was.sum} ${is.sum} ${change.name}\n` : `file ${change.line} ${change.name}\n${lines}`;
+    const lines = isSame(change) ? "" : hunks.has(change) ? linesOf(bytes ?? Buffer.alloc(0)) : null;
+    known.set(keyOf(change), { lines, sizes: `${was.size} ${is.size} ${was.sum} ${is.sum}` });
+  }
+  return changes.map((change) => {
+    const { lines, sizes } = known.get(keyOf(change));
+    return lines === null ? `unshown ${change.line} ${sizes} ${change.name}\n` : `file ${change.line} ${change.name}\n${lines}`;
   });
 }

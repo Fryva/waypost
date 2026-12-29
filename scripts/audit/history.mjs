@@ -15,6 +15,8 @@ const COMMAND_LINE = process.platform === "win32" ? 24000 : 100000;
 const PATHSPEC = ":(literal,icase)";
 // Output asked for in one go, in bytes.
 const READ_BATCH = 64 * 1024 * 1024;
+// Git reads no tree with more folders in a row either (core.maxTreeDepth).
+const DEEPEST = 2048;
 
 const lines = (ids) => ids.map((id) => `${id}\n`).join("");
 
@@ -163,12 +165,13 @@ export function gitHistory(git) {
   const isShallow = () => git(["rev-parse", "--is-shallow-repository"]).toString("latin1").trim() !== "false";
   const cutShort = () => new Error("this clone holds only a part of the history; run: git fetch --unshallow");
 
-  // The commits of h that b does not hold, as [id, ...parents]. When dates run
-  // ahead `rev-list` also lists some that b holds, and a story on one of those
-  // would explain a change of this range. What b holds it holds with all its
+  // The commits of h that b does not hold, as [id, ...parents], none before one that
+  // descends from it, whatever their dates. When dates run ahead `rev-list` also
+  // lists some that b holds, and a story on one of those would explain a change of
+  // this range. What b holds it holds with all its
   // ancestors, so then a commit with no listed parent is among them.
   function listRange(b, h) {
-    const listed = git(["rev-list", "--parents", "--end-of-options", h, `^${b}`]).toString("latin1").split("\n").filter(Boolean)
+    const listed = git(["rev-list", "--topo-order", "--parents", "--end-of-options", h, `^${b}`]).toString("latin1").split("\n").filter(Boolean)
       .map((line) => line.split(" "));
     const ids = new Set(listed.map(([id]) => id));
     const lowest = listed.filter(([, ...parents]) => !parents.some((p) => ids.has(p))).map(([id]) => id);
@@ -187,26 +190,27 @@ export function gitHistory(git) {
   // have lost its parents; not one that descends from b.
   function requireWhole(b, listed) {
     const above = new Set([b]);
-    // Git lists the newest first; from the oldest, one pass settles a line of any length.
-    let rest = [...listed].reverse(), before;
-    do {
-      before = rest.length;
-      rest = rest.filter(([id, ...parents]) => !(parents.some((p) => above.has(p)) && above.add(id)));
-    } while (rest.length && rest.length < before);
-    if (rest.length && isShallow()) throw cutShort();
+    let isApart = false;
+    // From the oldest, so a commit's parents come before it.
+    for (const [id, ...parents] of [...listed].reverse()) if (parents.some((p) => above.has(p))) above.add(id); else isApart = true;
+    if (isApart && isShallow()) throw cutShort();
   }
 
   // Git's own commands read a malformed tree each in its own way, so one hides a
   // change that another shows, or fails on it. Refused in the range that brings
   // it, none lands: every tree of the range's commits is read but those b has.
   function requireWellFormedTrees(b, commits) {
-    const known = { tree: new Set([commits.get(b).tree]), blob: new Set(), commit: new Set() }, files = new Set();
-    for (const record of git(["ls-tree", "-r", "-t", "-z", "--full-tree", b]).toString("latin1").split("\0").filter(Boolean)) {
+    // Each folder once, by its id: a few trees that name one another can hold folders
+    // without a file by the million, which no change of a file shows as they land.
+    const { tree: top } = commits.get(b), known = { tree: new Set(), blob: new Set() }, files = new Set();
+    for (const id of git(["rev-list", "--objects", "--no-object-names", "--filter=blob:none", "--end-of-options", top]).toString("latin1").split("\n").filter(Boolean)) known.tree.add(id);
+    for (const record of git(["ls-tree", "-r", "-z", "--full-tree", b]).toString("latin1").split("\0").filter(Boolean)) {
       const [, kind, id] = record.slice(0, record.indexOf("\t")).split(" ");
-      known[kind].add(id);
+      if (kind === "blob") known.blob.add(id);
     }
     let level = new Set([...commits.values()].map(({ tree }) => tree).filter((id) => !known.tree.has(id)));
-    while (level.size) {
+    for (let depth = 0; level.size; depth++) {
+      if (depth > DEEPEST) throw new Error(`a tree of the range is more than ${DEEPEST} folders deep`);
       const next = new Set();
       for (const id of level) known.tree.add(id);
       for (const [id, entries] of read([...level], (bytes, type) => (type === "tree" ? entriesOf(bytes, b.length / 2) : null))) {
@@ -250,9 +254,22 @@ export function gitHistory(git) {
 
     blobs: read,
 
+    // What stands in one folder of a commit's tree, "" for the top, folders too: Map
+    // of name -> "<mode> <object id>".
+    folder(id, path) {
+      const folder = path && `${path}/`, entries = new Map();
+      for (const record of git(["ls-tree", "-z", "--full-tree", id, ...(path ? ["--", folder] : [])]).toString("latin1").split("\0").filter(Boolean)) {
+        const tab = record.indexOf("\t"), name = record.slice(tab + 1), [mode, , object] = record.slice(0, tab).split(" ");
+        // Of a submodule git names the submodule itself.
+        if (name.startsWith(folder)) entries.set(name.slice(folder.length), `${mode} ${object}`);
+      }
+      return entries;
+    },
+
     // For each pair of file ids, null for no file, the hunks of the change, or
     // undefined when there are none. The pairs go into two trees under numbers for
-    // names, so one git compares them all and no path or attribute has a say.
+    // names, so one git compares them all and no path has a say; an attribute has one in
+    // the words git puts after `@@` alone.
     diffs(pairs) {
       if (!pairs.length) return [];
       const [was, is] = [0, 1].map((side) => git(["mktree", "-z"], { input: pairs.map((pair, i) => (pair[side] ? `100644 blob ${pair[side]}\t${i}\0` : "")).join("") }).toString("latin1").trim());
@@ -270,6 +287,13 @@ export function gitHistory(git) {
     isAncestor(x, b) {
       const [, type] = git(["cat-file", "--batch-check"], { input: lines([x]) }).toString("latin1").trim().split(" ");
       return type === "commit" && git(["merge-base", "--is-ancestor", x, b], { no: 1 }) !== null;
+    },
+
+    // Whether the head of a run holds its base. A clone cut short cannot say no.
+    isWithin(base, head) {
+      if (this.isAncestor(base, head)) return true;
+      if (isShallow()) throw cutShort();
+      return false;
     },
 
     changedSince(x, b, paths) {

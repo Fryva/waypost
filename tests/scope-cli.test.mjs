@@ -3,6 +3,7 @@
 import "./env.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { explain, localBases, localVerdict, openHistory, zonesAt } from "../scripts/scope.mjs";
@@ -118,7 +119,7 @@ test("a refusal says which zone, whose commits and what would settle it", () => 
   assert.deepEqual(explain([zone("src/a"), zone("src/\n"), zone("src/m", [over], [])]), [
     `protected by ${ZONE}, "settled\\u{202e}"; allow: WP-1`,
     "  src/a: changed without a story the zone allows in aaaaaaaaaaaa",
-    "  src/\\u{a}: changed without a story the zone allows in aaaaaaaaaaaa",
+    "  \"src/\\u{a}\": changed without a story the zone allows in aaaaaaaaaaaa",
     "  src/m: changed by no ordinary commit, only in a merge",
   ]);
   const own = { adr: null, paths: [".github/workflows"], allow: [], why: null }, broken = { adr: "adr/x.md", paths: null, allow: [], why: null, error: "it is larger" };
@@ -190,12 +191,25 @@ test("scope check answers before an edit, each path on its line", async (t) => {
     [check("src/later/x", "docs/adr/later.md"), 0, 'src/later/x: ok (protected once accepted: docs/adr/later.md, "settled"; allow: WP-2)\ndocs/adr/later.md: ok\n'],
     [as("WP-2/story-c", "src/later/x"), 0, "src/later/x: ok\n"],
     // Node reads a byte that is not UTF-8 as U+FFFD.
-    [check("src/\ufffd"), 4, "src/\\x{ff}: protected (a path not valid UTF-8 lies in every zone)\n"],
+    [check("src/\ufffd"), 4, "\"src/\\x{ff}\": protected (a path not valid UTF-8 lies in every zone)\n"],
     [check("--", "--story"), 0, "--story: ok\n"],
-    [check("src/\u202e"), 0, "src/\\u{202e}: ok\n"],
+    [check("src/\u202e"), 0, "\"src/\\u{202e}\": ok\n"],
   ]);
   const { stderr } = await command(dir, as("WP-1/story-b", "src/b"));
   assert.match(stderr, /the scope of WP-1\/story-b is not read: "\.\.\/x" in touches/);
+});
+
+test("the command that widens a scope holds the story as one argument", async (t) => {
+  const { dir, git } = bound(t), name = "story-d; touch pwned; # it's";
+  writeFileSync(join(dir, "docs", "epics", "WP-1", "stories", `${name}.md`), story('scope: {"touches": ["src/b"], "why": "y"}\n'));
+  git("add", "docs/epics");
+  const r = await command(dir, ["scope", "check", "--story", `WP-1/${name}`, "x"]);
+  assert.equal(r.status, 3, r.stderr);
+  const [, given] = /To widen the scope: waypost (story scope add .*) --touches/.exec(r.stdout);
+  assert.equal(given, `story scope add 'WP-1/story-d; touch pwned; # it'\\''s'`);
+  if (process.platform === "win32") return;
+  const { stdout } = spawnSync("/bin/sh", ["-c", `for one in ${given}; do echo "$one"; done`], { encoding: "utf8" });
+  assert.deepEqual(stdout.split("\n").slice(0, -1), ["story", "scope", "add", `WP-1/${name}`]);
 });
 
 test("scope check takes the claimed story, and paths as commit takes them", async (t) => {
@@ -225,10 +239,11 @@ test("scope check without a vault, a commit or a zone, and with the audit's own 
   git("update-ref", "HEAD", change([base], { "docs/adr/both.md": adr(["src"], ["WP-2"]) }));
   await all(dir, [[["scope", "check", "--story", "WP-1/story-a", "src/auth/a"], 4, 'src/auth/a: protected (docs/adr/both.md, "settled"; allow: WP-2)\n'],
     [["scope", "check", "src/auth/a"], 4, `src/auth/a: protected (${ZONE}, "settled"; allow: WP-1; and docs/adr/both.md, "settled"; allow: WP-2)\n`]]);
-  // A name that could read as part of the sentence stands between quotes in it.
+  // A name that could read as part of the sentence stands between quotes, at its start too.
   const odd = "docs/adr/a, or not.md";
   git("update-ref", "HEAD", change([base], { [odd]: adr(["lib"], []) }));
-  await all(dir, [[["scope", "check", odd], 4, `${odd}: protected (candidate, "${odd}")\n`]]);
+  await all(dir, [[["scope", "check", odd], 4, `"${odd}": protected (candidate, "${odd}")\n`],
+    [["scope", "check", `src/auth/a: ok (${ZONE})`], 4, `"src/auth/a: ok (${ZONE})": protected (`]]);
   git("update-ref", "HEAD", pinned);
   await all(empty.dir, [[["scope", "check", "a", "."], 0, "a: ok\n.: ok\n"]]);
   await all(dir, [
@@ -255,7 +270,7 @@ test("scope check and audit exit 2 on what they cannot take", async (t) => {
 });
 
 test("scope audit is the rule over a range, without the signatures", async (t) => {
-  const { dir, base, change } = zoned(t), edit = { "src/auth/a": "2" };
+  const { dir, git, base, change } = zoned(t), edit = { "src/auth/a": "2" };
   const plain = change([base], { "src/b": "2" }), bad = change([base], edit), broken = change([base], { "docs/adr/new.md": adr(["src/*"]) });
   const signed = change([base], edit, owner("Approval", base)), audit = (head, env) => [["scope", "audit", "--range", `${base}..${head}`], env];
   const [short] = [base.slice(0, 12)];
@@ -265,5 +280,17 @@ test("scope audit is the rule over a range, without the signatures", async (t) =
     [audit(broken)[0], 4, /docs\/adr\/new\.md: "src\/\*" in paths: a glob character/],
     [audit(signed)[0], 0, "passed"],
     [audit(plain)[0], 0, "passed", { CI: "false" }],
+  ]);
+  // A clone cut short cannot say that the base is no ancestor.
+  git("update-ref", "HEAD", change([bad], edit));
+  git("clone", "-q", "--depth=1", `file://${dir}`, "cut");
+  await all(join(dir, "cut"), [[audit(git("rev-parse", "HEAD"))[0], 2, /no commit/]]);
+  git("-C", "cut", "fetch", "-q", "--depth=1", "origin", base);
+  await all(join(dir, "cut"), [[audit(git("rev-parse", "HEAD"))[0], 1, /git fetch --unshallow/]]);
+  // The branch goes on after its squash: what has landed is named where the rule refuses.
+  const squash = change([base], edit), more = change([bad], { "src/auth/a": "3" }), merged = change([more, squash], { "src/auth/a": "3" }), over = (head) => ["scope", "audit", "--range", `${squash}..${head}`];
+  await all(dir, [
+    [over(merged), 4, `\nCommit ${bad} has landed already, as ${squash}; to go on without it: git switch -c <new> ${squash} && git cherry-pick --empty=drop ${more}\nSignatures were`],
+    [over(change([bad, squash], edit)), 0, new RegExp(`^passed ${squash.slice(0, 12)}\\.\\.[0-9a-f]{12}\\nSignatures`)],
   ]);
 });

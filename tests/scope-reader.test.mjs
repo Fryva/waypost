@@ -32,6 +32,14 @@ test("only a protect key in the frontmatter makes a candidate", () => {
   assert.equal(read(""), null);
 });
 
+test("a note of any size is read as far as its frontmatter goes", () => {
+  const from = performance.now(), lines = "\n".repeat(3e7);
+  for (const text of [`---\n${lines}`, `---\ntype: adr\n---\n${lines}protect: x\n`, `---\n${lines}---\nprotect: x\n`, `${lines}---\nprotect: x\n`]) assert.equal(readCandidate(Buffer.from(text)), null);
+  assert.ok(performance.now() - from < 5000);
+  // The second line closes nothing, and neither does one with a CR before its end alone.
+  for (const text of ["---\n---\nprotect: x\n---\n", "---\r\ntype: adr\r\nprotect: x\r\n---\r\n", "---\na: b\r---\nprotect: x"]) assert.ok(readCandidate(Buffer.from(text)), JSON.stringify(text));
+});
+
 test("the delimiters are whole lines", () => {
   unreadable(adr().replace("---\n", "--- \n"), /opening/);
   unreadable(adr().replace("---\n", "---yaml\n"), /opening/);
@@ -133,6 +141,16 @@ test("tightening needs nothing", () => {
     "a zone added": zones(wide, other, { paths: ["lib"], allow: [], why: "n" }),
   };
   for (const [what, to] of Object.entries(tight)) assert.equal(classifyChange(from, to), "tightening", what);
+});
+
+test("a path or a name given very many times is looked at once", () => {
+  const zones = (path, name) => ({ active: true, zones: [{ paths: Array(200000).fill(path).concat("src"), allow: Array(200000).fill(name).concat("WP-1") }] }), from = performance.now();
+  assert.equal(classifyChange(zones("a", "WP-2"), zones("a", "WP-2")), "tightening");
+  assert.equal(classifyChange(zones("a", "WP-2"), zones("b", "WP-2")), "crossing");
+  assert.equal(classifyChange(zones("a", "WP-2"), zones("a", "WP-3")), "crossing");
+  const many = { active: true, zones: [{ paths: Array.from({ length: 100000 }, (_, i) => `a/${i}`), allow: [] }] };
+  assert.equal(classifyChange(many, structuredClone(many)), "tightening");
+  assert.ok(performance.now() - from < 5000);
 });
 
 test("a fence crossing", () => {

@@ -21,7 +21,6 @@ const FORMS = [
 // What in a body is none of the list, or null.
 export function strangeLine(text) {
   if (/[^\n -~]/.test(text) || !text.endsWith("\n")) return "a byte outside ASCII lines";
-  if (text === "refused size\n") return null;
   const lines = text.slice(0, -1).split("\n"), seen = [];
   for (const line of lines) {
     const form = FORMS.find(([place, one]) => place >= (seen.at(-1) ?? 0) && one.test(line));

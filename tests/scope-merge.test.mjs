@@ -50,7 +50,7 @@ test("a refused merge stays in progress, and its command puts back the refused p
   for (const path of kept) put(path, "mine\n");
   const r = await merge(side);
   assert.equal(r.status, 4, r.stdout + r.stderr);
-  for (const path of Object.keys(theirs)) assert.ok(r.stderr.includes(`${path}: changed without a story the zone allows in ${side.slice(0, 12)}\n`), r.stderr);
+  for (const path of Object.keys(theirs)) assert.ok(r.stderr.includes(`  ${/[^\w./]/.test(path) ? `"${path}"` : path}: changed without a story the zone allows in ${side.slice(0, 12)}\n`), r.stderr);
   assert.match(r.stderr, new RegExp(`Judged against ${ours.slice(0, 12)}\\. The merge is still in progress\\.`));
   assert.doesNotMatch(r.stderr, /--abort|names no story/);
   assert.equal(head("MERGE_HEAD"), side);
@@ -189,7 +189,7 @@ test("a merge that takes back what this side did in a zone says whose work goes"
     const same = object([tip, base], files({ ...START, [hidden]: "1\n" }), "merge\n");
     const dry = await merge(same, DRY);
     assert.equal(dry.status, 0, dry.stderr);
-    assert.ok(dry.stderr.includes(`\n  src/auth/${name}\n  made as ${base.slice(0, 12)} has it${work}.\n`), dry.stderr);
+    assert.ok(dry.stderr.includes(`\n  "src/auth/${name}"\n  made as ${base.slice(0, 12)} has it${work}.\n`), dry.stderr);
     assert.ok(dry.stdout.includes("\n  src/\\u202ex\n"), dry.stdout);
   }
 });

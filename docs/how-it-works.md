@@ -362,6 +362,28 @@ the run with exit 1, neither passed nor refused: git says the same of a forged
 signature and of an `ssh-keygen` that does not work, and to read an owner's
 decision as unsigned would free the paths it holds.
 
+A branch that goes on after its pull request was squashed still carries the old
+commits, and is refused once it changes one of their protected paths again: the
+audit judges every commit since the base. Under a refusal `scope audit` then
+names the commit whose files the base has held already, and the two commands
+that carry the later commits to a new branch (`git cherry-pick --empty=drop`,
+git 2.45 or later). A signature is not carried along: the owner signs again.
+
+The program a required check on GitHub will start is
+`scripts/audit/scope-audit.mjs`, with `--base`, `--head`, `--keys` and
+`--repository`, each required; the workflow itself is not written yet. It
+applies the same rule and, where the rule refuses, writes the review the owner
+reads before signing: which decisions a signature would settle, whose commits
+it would approve, what would still be left, and every change it covers, by the
+contents git stores and not by what `.gitattributes` or a git setting makes of
+them. Anything outside printable ASCII is written as an escape (`\u{…}`, `\t`,
+`\x{…}` for a byte that is not UTF-8), so nothing in a file, a name or a
+message can act on the terminal. A file over 1 MiB, or a change that long once
+it is written so, is named and not shown. It exits 0 when the rule passes, 4
+when it refuses, 2 when it was called wrongly, the list of keys is missing or
+cannot be read, or the branch lacks the base; any other status is no answer,
+whatever has been written.
+
 `doctor` checks what is written, with the reader the rule uses:
 
 - a `protect` it cannot read is an issue at any status, since the rule takes

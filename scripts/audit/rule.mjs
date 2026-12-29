@@ -3,15 +3,17 @@
 // git itself, so an in-memory history can put it beside a reference.
 //
 // A history gives, for full commit ids:
-//   range(b, h)               commits of h not in b, the newest first: [{ id, parents,
-//                             tree, changed, trailers }], `changed` the paths that
-//                             differ from the first parent (from nothing for a root)
+//   range(b, h)               commits of h not in b, none before one that descends
+//                             from it: [{ id, parents, tree, changed, trailers }],
+//                             `changed` the paths that differ from the first parent
+//                             (from nothing for a root)
 //   tree(id)                  Map of path -> "<mode> <object id>"
 //   blobs(ids, take)          Map of object id -> take(bytes)
 //   isAncestor(x, b)          whether x is a commit's id and b holds that commit
 //   changedSince(x, b, paths) Set of the paths that some commit on a path of the
 //                             history from x to b holds otherwise than x does
-// and, for the review alone, diffs(pairs) and line(b), as history.mjs says.
+// and, for the review alone, diffs(pairs), folder(id, path) and line(b), as
+// history.mjs says.
 import { ownerForm, storyOf } from "./forms.mjs";
 import { classifyChange } from "./reader.mjs";
 import { candidatesOf, isAdrPath, isInForce, viewsOf, zonesOf } from "./zones.mjs";
@@ -126,11 +128,29 @@ export function weigh({ history, base, head, signed = null, repository = null, z
     return { reason: valid ? "changed" : "stale", signer: latest };
   }
 
-  const ordinary = commits.filter((commit) => commit.parents.length < 2 && !fences.has(commit.id))
-    .map(({ id, changed, trailers }) => ({ id, changed: new Set(changed), story: storyOf(trailers) }));
+  // For each path of a zone the commits that change it, in the range's order: an ordinary
+  // one with its story, a merge only when it is the owner's fence commit.
+  const touched = new Map(zoned.map(({ path }) => [path, []])), stories = new Set(), answers = new Map();
+  for (const { id, parents, changed, trailers } of commits) {
+    const isFence = fences.has(id), story = isFence ? null : storyOf(trailers);
+    if (!isFence && parents.length > 1) continue;
+    for (const path of changed) {
+      if (!touched.has(path)) continue;
+      touched.get(path).push({ id, story, isFence });
+      if (story !== null) stories.add(story);
+    }
+  }
+  zones.expect(stories);
+  // Whether every zone of a list takes a story, asked once for each.
+  function isAllowed(over, story) {
+    if (!answers.has(over)) answers.set(over, new Map());
+    const said = answers.get(over);
+    if (!said.has(story)) said.set(story, over.every((zone) => zones.admits(zone, story)));
+    return said.get(story);
+  }
   for (const { path, zones: over } of zoned) {
-    const touching = ordinary.filter((commit) => commit.changed.has(path));
-    const barred = touching.filter((commit) => !over.every((zone) => zones.admits(zone, commit.story)));
+    const touching = touched.get(path).filter(({ isFence }) => !isFence);
+    const barred = touching.filter(({ story }) => !isAllowed(over, story));
     if (touching.length && !barred.length) continue;
     if (approvals.some((approval) => isApproved(approval, path))) continue;
     if ([...fences.values()].some((fence) => isFenceBasis(fence, path))) continue;
@@ -151,9 +171,10 @@ export function weigh({ history, base, head, signed = null, repository = null, z
   }
 
   return {
-    refusals, zones, before: b, after: h, net, commits, ordinary, zoned, pinned, fences,
+    refusals, zones, before: b, after: h, net, commits, touched, zoned, pinned,
     // Whether the head has the path as a commit left it.
     holds,
+    isAllowed,
     // Every commit that counts as the owner's.
     counted: new Set([...fences.keys(), ...approvals.map(({ id }) => id)]),
     // What an empty fence commit on the head would sign.
@@ -172,7 +193,7 @@ function fencesBelow(commits, fences) {
       const next = queue.pop();
       if (seen.has(next) || !parents.has(next)) continue;
       seen.add(next);
-      queue.push(...parents.get(next));
+      for (const parent of parents.get(next)) queue.push(parent);
     }
     below.set(id, new Set([...seen].filter((commit) => fences.has(commit))));
   }

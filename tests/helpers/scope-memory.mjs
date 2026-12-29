@@ -51,10 +51,19 @@ export function memoryHistory() {
     tree: (id) => new Map(treeOf(id)),
     blobs: (ids, take) => new Map(ids.map((id) => {
       if (!objects.has(id)) throw new Error(`no blob ${id}`);
-      return [id, take(objects.get(id))];
+      return [id, take(objects.get(id), "blob")];
     })),
     isAncestor: (x, b) => commits.has(x) && has(b, x),
     diffs: (pairs) => pairs.map(() => Buffer.from("@@ -1 +1 @@\n")),
+    folder(id, path) {
+      const inside = new Map(), prefix = path && `${path}/`;
+      for (const [name, entry] of treeOf(id)) {
+        if (!name.startsWith(prefix)) continue;
+        const [first, ...rest] = name.slice(prefix.length).split("/");
+        inside.set(first, [...inside.get(first) ?? [], [rest.join("/"), entry]]);
+      }
+      return new Map([...inside].map(([name, held]) => [name, held[0][0] === "" ? held[0][1] : `040000 ${treeId(new Map(held))}`]));
+    },
     line: (b) => (b ? [[b, treeId(treeOf(b))], ...history.line(commits.get(b).parents[0])] : []),
     changedSince: (x, b, paths) => new Set(paths.filter((path) => [...commits.values()]
       .some(({ id, tree }) => id !== x && has(id, x) && has(b, id) && tree.get(path) !== treeOf(x).get(path)))),

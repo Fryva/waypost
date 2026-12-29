@@ -15,6 +15,36 @@ const isGeorgianOffset = (o) => (o >= 0 && o <= 0x25) || o === 0x27 || o === 0x2
 const isIgnored = (cp) => (cp >= 0x200c && cp <= 0x200f) || (cp >= 0x202a && cp <= 0x202e)
   || (cp >= 0x206a && cp <= 0x206f) || cp === 0xfeff;
 
+// Whether the canonical order puts `b` before `a`, so that `ab` becomes `ba`.
+const isMoved = (a, b) => (a + b).normalize("NFD") !== a + b;
+// Whether this order moves a character at all: before a mark of a late class, or
+// after one of the first.
+const [LATE, FIRST] = [0x315, 0x334].map((cp) => String.fromCodePoint(cp));
+const isOrdered = (mark) => isMoved(LATE, mark) || isMoved(mark, FIRST);
+
+// Marks in the canonical order: by their classes, those of one class as they stood.
+function inOrder(marks) {
+  const kinds = [...new Set(marks)].sort((a, b) => isMoved(a, b) - isMoved(b, a)), rank = new Map();
+  for (const [i, mark] of kinds.entries()) rank.set(mark, i && !isMoved(mark, kinds[i - 1]) ? rank.get(kinds[i - 1]) : i);
+  return marks.sort((a, b) => rank.get(a) - rank.get(b));
+}
+
+// NFD. `normalize` takes the square of the length of a run of marks, and one long
+// name in a zone would then stop every later run, so a long run is ordered here.
+export function decompose(text) {
+  if (!/\p{M}{100}/u.test(text)) return text.normalize("NFD");
+  const out = [], known = new Map();
+  let marks = [];
+  for (const c of text) for (const one of c.normalize("NFD")) {
+    if (!known.has(one)) known.set(one, isOrdered(one));
+    if (known.get(one)) { marks.push(one); continue; }
+    for (const mark of inOrder(marks)) out.push(mark);
+    marks = [];
+    out.push(one);
+  }
+  return out.join("") + inOrder(marks).join("");
+}
+
 function prepare(text) {
   let out = "";
   for (const c of text) {
@@ -30,10 +60,10 @@ export function fold(text) {
   let out = "";
   // One code point at a time: a whole-string toLowerCase() reads the context
   // of a final sigma.
-  for (const c of prepare(text).normalize("NFD")) {
+  for (const c of decompose(prepare(text))) {
     out += c.toLowerCase().toUpperCase().toLowerCase();
   }
-  return out.normalize("NFD");
+  return decompose(out);
 }
 
 // A path is carried as git's bytes, one character per byte ("latin1"). Its

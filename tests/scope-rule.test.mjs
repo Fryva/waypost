@@ -527,6 +527,19 @@ test("only a file directly in adr/ is a candidate, and a submodule there is none
   pass(root, on(root, { "lib/a.js": "a1", "docs/adr/sub/x.md": "gone" }));
 });
 
+test("many zones over many paths of many commits are asked about once for each story", () => {
+  const m = memoryHistory(), many = (n, of) => Object.fromEntries(Array.from({ length: n }, (_, i) => of(i)));
+  const stories = many(40, (i) => [`docs/epics/WP-1/stories/s${i}.md`, "---\ntype: story\nstatus: planned\n---\n"]);
+  // An accepted ADR takes one zone more without a signature, any number of times.
+  const base = m.commit({ set: { ...stories, "docs/adr/a.md": adr("accepted", ...Array(20000).fill({ paths: ["src"], allow: ["WP-1"], why: "w" })) } });
+  const branch = (n) => { let head = base; for (let i = 0; i < n; i++) head = m.commit({ parents: [head], set: many(100, (k) => [`src/${k}`, `${i}`]), trailers: [["Waypost-Story", `WP-1/s${i}`]] }); return head; };
+  const asked = (head) => { let calls = 0; assert.deepEqual(judge({ history: { ...m.history, blobs: (...args) => { calls++; return m.history.blobs(...args); } }, base, head }), []); return calls; };
+  const from = performance.now();
+  // Each reading of files is a git of its own, however many stories it is about.
+  assert.equal(asked(branch(40)), asked(branch(1)));
+  assert.ok(performance.now() - from < 15000);
+});
+
 test("only the answer true is the owner's signature", () => {
   const { root, on, approve, signed, verdict } = repository();
   const head = approve(on(root, { [X]: "x1" }), root);

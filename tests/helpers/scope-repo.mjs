@@ -81,6 +81,20 @@ export const files = (entries) => new Map(Object.entries(entries).map(([path, va
 export const kinds = (refusals) => refusals.map((r) => `${r.kind} ${r.path}`).sort();
 export const owner = (kind, base, id = "12345") => `sign\n\nWaypost-Scope-${kind}: yes\nWaypost-Scope-Base: ${base}\nWaypost-Scope-Repository: ${id}\n`;
 
+// Settings and attributes that would change what porcelain prints, or hide it.
+export function hostile({ dir, git }) {
+  const settings = {
+    "log.showSignature": "true", "core.quotePath": "true", "diff.renames": "copies", "diff.ignoreSubmodules": "all", "diff.relative": "true",
+    "diff.noprefix": "true", "diff.external": "false", "diff.submodule": "log", "color.ui": "always", "core.precomposeunicode": "true",
+    "trailer.separators": "=", "trailer.ok.key": "Waypost-Scope-Approval", "format.pretty": "oneline", "log.follow": "true",
+    "diff.suppressBlankEmpty": "true", "diff.mnemonicPrefix": "true", "diff.orderFile": "/absent", "diff.context": "0", "diff.algorithm": "patience",
+    "diff.wsErrorHighlight": "all", "diff.bad.textconv": "false", "diff.bad.command": "false", "diff.bad.binary": "true",
+  };
+  for (const [key, value] of Object.entries(settings)) git("config", key, value);
+  mkdirSync(join(dir, ".git", "info"), { recursive: true });
+  for (const at of [".gitattributes", ".git/info/attributes"]) writeFileSync(join(dir, at), "* -diff\n* diff=bad binary eol=crlf\n");
+}
+
 // `waypost <args>` in a project -> { status, stdout, stderr }.
 export function command(dir, args, env = {}) {
   return new Promise((done) => {

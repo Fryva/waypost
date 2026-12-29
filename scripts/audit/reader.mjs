@@ -2,7 +2,7 @@
 // The strict reader of an ADR's `protect` and what a change to one means (scope
 // ADR, §2). What it cannot read is unreadable, never "no zone": the rule turns
 // an unreadable candidate into a zone over every path.
-import { readFrontmatter, scalarOf } from "./frontmatter.mjs";
+import { frontmatterText, readFrontmatter, scalarOf } from "./frontmatter.mjs";
 import { nameProblem, prefixProblem } from "./fold.mjs";
 import { escapeText, quoted } from "./text.mjs";
 
@@ -55,6 +55,8 @@ function readZones(raw) {
 // { error } when it cannot be read, or { status, active, zones }. A missing or
 // too long `why` is left to `doctor`.
 export function readCandidate(bytes) {
+  // A note may be of any size, and is not taken apart when it has no such line.
+  if (!frontmatterText(bytes)?.includes("\nprotect:")) return null;
   const front = readFrontmatter(bytes);
   if (!front || !front.entries.some(([key]) => key === "protect")) return null;
   if (front.problem) return { error: front.problem };
@@ -73,8 +75,9 @@ export function readCandidate(bytes) {
 }
 
 function tightens(before, after) {
-  return before.zones.every((old) => after.zones.some((zone) =>
-    old.paths.every((path) => zone.paths.includes(path)) && zone.allow.every((story) => old.allow.includes(story))));
+  const [olds, news] = [before, after].map(({ zones }) => zones.map(({ paths, allow }) => ({ paths: new Set(paths), allow: new Set(allow) })));
+  const holdsAll = (set, some) => { for (const one of some) if (!set.has(one)) return false; return true; };
+  return olds.every((old) => news.some((zone) => holdsAll(zone.paths, old.paths) && holdsAll(old.allow, zone.allow)));
 }
 
 // What a change of one file means, given both readings (null: no candidate

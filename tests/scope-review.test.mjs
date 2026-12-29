@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { changeOf } from "../scripts/audit/diff.mjs";
 import { review } from "../scripts/audit/review.mjs";
 import { judge } from "../scripts/audit/rule.mjs";
+import { coverOf, namesIn, zonesOfCover } from "../scripts/audit/zones.mjs";
 import { randomFrom } from "./helpers/random.mjs";
 import { memoryHistory } from "./helpers/scope-memory.mjs";
 import { REPOSITORY, brokenIntent, randomHistory } from "./helpers/scope-oracle.mjs";
@@ -21,8 +22,10 @@ const START = { "docs/epics/WP-1/stories/s.md": STORY, "docs/epics/WP-2/stories/
 const owner = (kind, base, repository = REPOSITORY) => ({ trailers: [[`Waypost-Scope-${kind}`, "yes"], ["Waypost-Scope-Base", base], ["Waypost-Scope-Repository", repository]], signed: true });
 const by = (story) => ({ trailers: [["Waypost-Story", story]] });
 
+const ask = (memory, base, head, history = memory.history) => review({ history, base, head, signed: memory.signed, repository: REPOSITORY });
+
 function read(memory, base, head, history = memory.history) {
-  const { verdict, body } = review({ history, base, head, signed: memory.signed, repository: REPOSITORY });
+  const { verdict, body } = ask(memory, base, head, history);
   const text = Buffer.concat(body).toString("latin1"), lines = text.split("\n").slice(0, -1);
   assert.equal(strangeLine(text), null, text);
   // The lines that begin with one of the words.
@@ -36,13 +39,18 @@ function show(before, after, steps = (m, b) => m.commit({ parents: [b], set: aft
   return { m, b, h, ...read(m, b, h) };
 }
 
+function changedBetween({ contentOf }, b, h) {
+  const [was, is] = [b, h].map((id) => contentOf.get(id));
+  return [...new Set([...was.keys(), ...is.keys()])].filter((path) => was.get(path) !== is.get(path)).sort();
+}
+
 test("the signature a review offers settles what the review says", (t) => {
   const seen = { passed: 0, repair: 0, approve: 0, fence: 0, left: 0, landed: 0 };
   for (let seed = 1; seed <= 1500; seed++) {
     const world = randomHistory(randomFrom(seed)), { memory } = world;
-    const ask = (base, head) => judge({ history: memory.history, base, head, signed: memory.signed, repository: REPOSITORY });
+    const rule = (base, head) => judge({ history: memory.history, base, head, signed: memory.signed, repository: REPOSITORY });
     for (const [b, h] of world.pairs) {
-      const refusals = ask(b, h), said = read(memory, b, h), say = () => `seed ${seed} ${b}..${h}\n${said.text}`;
+      const refusals = rule(b, h), said = read(memory, b, h), say = () => `seed ${seed} ${b}..${h}\n${said.text}`;
       assert.equal(said.verdict, refusals.length ? 4 : 0, say());
       if (said.text.includes("has landed already")) seen.landed++;
       const sign = /^sign (approve|fence) h=([0-9a-f]+) b=([0-9a-f]+) /.exec(said.lines.at(-1));
@@ -55,8 +63,10 @@ test("the signature a review offers settles what the review says", (t) => {
       const [, kind, head, base] = sign, at = (id, path) => world.contentOf.get(id).get(path);
       assert.deepEqual([head, base], [h, b]);
       seen[kind]++;
+      // Every path that changes has one line, whether the signature is about it or not.
+      assert.deepEqual(said.names("file", "unshown", "other").sort(), changedBetween(world, b, h), say());
       const signed = world.add({ parents: [h], content: world.contentOf.get(h), kind: kind === "fence" ? "fence" : "approval", base: b, signed: true });
-      const left = ask(b, signed).map(({ path }) => path), printed = new Set(said.names("file", "unshown")), decided = new Set(said.names("decides"));
+      const left = rule(b, signed).map(({ path }) => path), printed = new Set(said.names("file", "unshown")), decided = new Set(said.names("decides"));
       assert.deepEqual(left.sort(), said.names("leaves").sort(), say());
       for (const one of refusals.filter(({ path }) => !left.includes(path))) {
         assert.ok(printed.has(one.path) || at(b, one.path) === at(h, one.path), `${one.path} settled unseen\n${say()}`);
@@ -68,7 +78,7 @@ test("the signature a review offers settles what the review says", (t) => {
         assert.equal(kind, "fence", say());
         assert.match(read(memory, b, signed).lines.at(-1), /^sign approve /, say());
         last = world.add({ parents: [signed], content: world.contentOf.get(signed), kind: "approval", base: b, signed: true });
-        assert.deepEqual(ask(b, last), [], say());
+        assert.deepEqual(rule(b, last), [], say());
       }
       assert.equal(brokenIntent(world, b, last), null, say());
     }
@@ -131,6 +141,11 @@ test("the summary shows what becomes of each candidate, entry by entry", () => {
     "its protect dropped": [[z(["src"], [])], "---\ntype: adr\nstatus: accepted\n---\n", ['lifted, "accepted" -> no protect', 'entry "src": unprotected by this ADR']],
     "an entry dropped": [[z(["src", "lib"], [])], [z(["src"], [])], ['loosened, "accepted" -> "accepted"', 'entry "src": allows nobody', 'entry "lib": unprotected by this ADR']],
     repaired: [BROKEN, [z(["src"], ["WP-1"])], [/^repaired, unreadable, a zone over every path \(.*\) -> "accepted"$/, 'entry "src": allows +"WP-1"']],
+    "a name removed that names nothing": [[z(["src"], ["WP-1", "WP-none"])], [z(["src"], ["WP-1"]), z(["lib"], [])],
+      ['kept or tightened, "accepted" -> "accepted"', 'entry "src": allows "WP-1" -"WP-none" (dangling)', 'entry "lib": newly protected, allows nobody']],
+    // Letters outside ASCII, and a file where the epics are.
+    "names of another alphabet": [null, [z(["src"], ["\u042d-1/\u0448\u0430\u0433", "\u042d-1", "note.md"])],
+      ['activated, no file -> "accepted"', 'entry "src": newly protected, allows +"\\u{42d}-1/\\u{448}\\u{430}\\u{433}" +"\\u{42d}-1" +"note.md" (dangling)']],
     // A folder with a story's name is no story.
     "a name of no file": [[z(["src"], [])], [z(["src"], ["WP-1/deep"])], ['loosened, "accepted" -> "accepted"', 'entry "src": allows +"WP-1/deep" (dangling)']],
     "unreadable on both sides": [BROKEN, `${BROKEN}more\n`, [/^still unreadable, unreadable, .* -> unreadable, .*$/]],
@@ -140,7 +155,7 @@ test("the summary shows what becomes of each candidate, entry by entry", () => {
   const text = (one) => (Array.isArray(one) ? adr(one) : one);
   for (const [name, [before, after, [first, ...entries]]] of Object.entries(cases)) {
     // A crossing of another ADR, so that a tightening is decided as well.
-    const base = { [G]: adr([z(["lib"], [])]), "docs/epics/WP-1/stories/deep.md/x": "x", ...(before === null ? {} : { [F]: text(before) }) };
+    const base = { [G]: adr([z(["lib"], [])]), "docs/epics/WP-1/stories/deep.md/x": "x", "docs/epics/note.md": "x", [Buffer.from("docs/epics/\u042d-1/stories/\u0448\u0430\u0433.md").toString("latin1")]: STORY, ...(before === null ? {} : { [F]: text(before) }) };
     const { of } = show(base, { [F]: text(after), [G]: adr([z(["lib"], ["WP-1"])]) }), from = of("decides", "entry"), at = from.findIndex((line) => line.startsWith(`decides "${F}": `));
     const words = from[at].slice(`decides "${F}": `.length), next = from.findIndex((line, i) => i > at && line.startsWith("decides "));
     if (typeof first === "string") assert.equal(words, first, name); else assert.match(words, first, name);
@@ -185,6 +200,10 @@ test("a decision that holds leaves an approval to sign, which says whose the cha
   assert.deepEqual(held.of("decides", "approves", "verdict"), [`approves "src/a": ${F}, "settled"; allow: WP-1; changed for no single story`, "verdict needs an approval"]);
   assert.deepEqual([held.names("other"), held.names("file")], [[F], ["src/a"]]);
 
+  // A story is allowed where every zone over the path takes it, not where one does.
+  const crossed = show({ [F]: adr([z(["src"], ["WP-1"])]), [G]: adr([z(["src/a"], ["WP-2"])]) }, null, (m, b) => m.commit({ parents: [b], set: { "src/a": "2" }, ...by("WP-1/s") }));
+  assert.deepEqual(crossed.of("approves"), [`approves "src/a": ${F}, "settled"; allow: WP-1; and ${G}, "settled"; allow: WP-2; changed for "WP-1/s" (not allowed)`]);
+
   // The owner's own fence commit under the zone of another ADR, and what a merge made of it.
   let fence;
   const signed = (m, b) => (fence = m.commit({ parents: [b], set: { [INDEX]: "rows", [G]: adr([z(["lib"], [])]) }, ...owner("Fence", b) }));
@@ -192,6 +211,13 @@ test("a decision that holds leaves an approval to sign, which says whose the cha
   assert.deepEqual(own.of("approves").filter((line) => line.includes(INDEX)), [`approves "${INDEX}": ${F}, "settled"; allow: nobody; changed by the fence commit ${fence}`]);
   const since = show({ [F]: WHOLE }, null, (m, b) => m.merge(signed(m, b), m.commit({ parents: [b], set: { "lib/c": "2" } }), { set: { [INDEX]: "other rows" } }));
   assert.deepEqual(since.of("approves").filter((line) => line.includes(INDEX)), [`approves "${INDEX}": ${F}, "settled"; allow: nobody; changed by the fence commit ${fence} (changed since)`]);
+  // His own merge is his decision as well, and an agent's merge is nobody's.
+  const [his, theirs] = [owner, () => ({})].map((kind) => show({ [F]: WHOLE }, null, (m, b) => {
+    fence = m.merge(m.commit({ parents: [b] }), m.commit({ parents: [b] }), { set: { [INDEX]: "rows", [G]: adr([z(["lib"], [])]) }, ...kind("Fence", b) });
+    return m.commit({ parents: [fence], set: { "docs/adr/new.md": "x" } });
+  }).of("approves").find((line) => line.includes(INDEX)));
+  assert.ok(his.includes("; changed by the fence commit "), his);
+  assert.ok(theirs.endsWith("; changed in a merge alone"), theirs);
   const merged = show({ [F]: WHOLE }, null, (m, b) => m.merge(m.commit({ parents: [b] }), m.commit({ parents: [b], set: { "lib/c": "2" } }), { set: { [INDEX]: "3" } }));
   assert.deepEqual(merged.of("approves"), [`approves "${INDEX}": ${F}, "settled"; allow: nobody; changed in a merge alone`]);
   // A fence commit may settle a zone's path, which then has its line in that review.
@@ -211,6 +237,8 @@ test("no signature is offered over a file that has to be repaired", () => {
   }
   // Nothing in the base makes the list the owner's, and still it would stop every run.
   assert.deepEqual(only(show({}, { [KEYS]: "x\n" })), [`repair "${KEYS}": line 1 of the list of signers is no key line`]);
+  // Any one file of the audit without the list.
+  for (const path of [".github/workflows/scope-audit.yml", PIN, ".github/waypost/pin.mjs"]) assert.deepEqual(only(show({}, { [path]: "x" })), [`repair "${KEYS}": it is not there, or no file`], path);
   // The audit is off, or removed whole: its keys stop no run.
   assert.equal(show({}, { "lib/c": "2" }).verdict, 0);
   assert.equal(show({ ...audit }, { [KEYS]: null, [PIN]: null }).of("repair").length, 0);
@@ -235,6 +263,7 @@ test("the warnings stand in one order, before the changes and again before the s
   // One that counts is no matter for a warning, whatever its form.
   const counts = show({ [F]: adr([z(["src"], [])]) }, null, (m, b) => m.commit({ parents: [m.commit({ parents: [b], ...owner("Approval", b) })], set: { "src/a": "2" } }));
   assert.deepEqual(counts.of("warning"), []);
+  for (const name of [".GitAttributes", "lib/.GITMODULES"]) assert.match(show({ [F]: adr([z(["src"], [])]) }, { "src/a": "2", [name]: "x" }).of("warning")[0], /changes what git shows of other files/, name);
   const unsigned = show({ [F]: adr([z(["src"], [])]) }, null, (m, b) => m.commit({ parents: [b], set: { [F]: adr([z(["src"], ["WP-1"])]) }, trailers: [["waypost-scope-fence", "yes"]] }));
   assert.equal(unsigned.of("warning").length, 2);
 });
@@ -243,10 +272,17 @@ test("a head whose workflow files differ is not pushed", () => {
   const zoned = { [F]: adr([z(["src"], [])]), ".github/workflows/ci.yml": "x", ".github/actions/a.yml": "x" }, link = { mode: "120000", content: "x" };
   const push = (set, before = {}) => { const said = show({ ...zoned, ...before }, { "src/a": "2", ...set }); assert.equal(said.of("warning").length, said.lines.at(-1).endsWith("push=no") ? 2 : 0); return said.lines.at(-1).split(" ").at(-1); };
   const long = (name) => Buffer.from(name).toString("latin1");
+  // A fork's branch is no way out for a name that is only like the folder's: the recipe finds no difference there.
+  const words = (set) => show(zoned, { "src/a": "2", ...set }).of("warning")[0];
+  for (const set of [{ ".github/Workflows/x.yml": "y" }, { ".GitHub/x": "y" }]) assert.match(words(set), /^warning a name that some disks take for \.github\/workflows differs .*: the agent reverts it, or the owner commits the change as owner content$/);
+  for (const more of [{}, { ".GitHub/x": "y" }]) assert.match(words({ ".github/workflows/ci.yml": "y", ...more }), /^warning a workflow file differs .*: the agent reverts the file, a fork's own branch takes the signature, or the owner commits/);
   for (const set of [{ ".github/workflows/ci.yml": "y" }, { ".github/workflows/ci.yml": null }, { ".github/workflows/ci.yml": null, ".github/workflows": link },
     { ".github/workflows/ci.yml": null, ".github/actions/a.yml": null, ".github": link }, { ".github/Workflows/x.yml": "y" }, { [long(".github/workflow\u017f/x.yml")]: "y" }, { ".GitHub/x": "y" }, { ".github/workflows/\xff.yml": "y" }]) {
     assert.equal(push(set), "push=no", JSON.stringify(set));
   }
+  // The folder itself may become a link to one that has workflows.
+  const links = show({ [F]: zoned[F], ".github/actions/a.yml": "x" }, { "src/a": "2", ".github/actions/a.yml": null, ".github": link });
+  assert.match(links.lines.at(-1), / push=no$/);
   for (const [set, before] of [[{}], [{ ".github/actions/a.yml": "y" }], [{ "lib/.github/workflows/x.yml": "y" }], [{ [long(".github/work\u017flows/x.yml")]: "y" }], [{}, { ".GitHub/x": "y", ".github/Workflows/x.yml": "y" }]]) {
     assert.equal(push(set, before), "push=yes", JSON.stringify(set));
   }
@@ -261,6 +297,7 @@ test("nothing an agent wrote reads as the audit's words", () => {
   const name = 'docs/adr/a.md, "w"; allow: WP-1.md';
   assert.equal(line({ [name]: adr([z(["src"], ["WP-2"])]) }, change, "approves"), 'approves "src/a": "docs/adr/a.md, \\"w\\"; allow: WP-1.md", "settled"; allow: WP-2; changed for no single story');
   assert.match(line({ [F]: adr([z(["src"], ["WP-1"])]) }, change, "approves", by('WP-1/s" (allowed)')), /; changed for "WP-1\/s\\" \(allowed\)" \(not allowed\)$/);
+  assert.match(line({ [name]: BROKEN }, change, "approves"), /^approves "src\/a": "docs\/adr\/a\.md, \\"w\\"; allow: WP-1\.md", which cannot be read \(.*\) and so is a zone over every path; changed/);
   // The reader's error, a path and a status, with what moves a cursor.
   const evil = 'src/\u001b[2K\r" -> "proposed';
   const wrong = line({ [F]: adr([z([evil], [])]) }, { [F]: adr([z(["src"], [])], 'accepted" -> "x') }, "decides");
@@ -302,12 +339,15 @@ test("a change too long to read gives its sizes and digests, and one without tex
 
 test("two different files whose diff comes back empty stop the run", () => {
   const { m, b, h } = show({ [F]: adr([z(["src"], [])]) }, { "src/a": "2" });
-  assert.throws(() => read(m, b, h, { ...m.history, diffs: (pairs) => pairs.map(() => undefined) }), /the change of "src\/a" comes out empty/);
+  for (const text of ["2", ""]) {
+    const { m, b, h } = show({ [F]: adr([z(["src"], [])]) }, { "src/a": text });
+    assert.throws(() => read(m, b, h, { ...m.history, diffs: (pairs) => pairs.map(() => undefined) }), /the change of "src\/a" comes out empty/);
+  }
   assert.throws(() => read(m, b, h, { ...m.history, diffs: () => { throw new Error("git failed"); } }), /git failed/);
 });
 
-test("a review reads by batches, each commit's tree once, and stops when it is too long", () => {
-  const paths = Array.from({ length: 150 }, (_, i) => `docs/adr/note-${i}.md`), all = (text) => Object.fromEntries(paths.map((path) => [path, text]));
+test("R5: a review reads by batches, each commit's tree once, and is none when it is too long", () => {
+  const paths = Array.from({ length: 150 }, (_, i) => `docs/adr/note-${i}.md`), all = (text) => Object.fromEntries(paths.map((path) => [path, `${text} ${path}`]));
   const { m, b, h } = show({ [F]: adr([z(["docs/adr"], [])]) }, null, (m, b) => {
     const fence = m.commit({ parents: [b], set: all("1"), ...owner("Fence", b) });
     return m.commit({ parents: [fence], set: { ...all("2"), "docs/adr/z.md": "x" } });
@@ -318,17 +358,88 @@ test("a review reads by batches, each commit's tree once, and stops when it is t
   assert.deepEqual(batches, [64, 64, 23]);
   assert.equal(new Set(trees).size, trees.length);
 
+  // One file under very many names is read and compared once.
+  batches.length = 0;
+  const copies = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`src/${i}`, "one text"])), same = show({ [F]: adr([z(["src"], [])]) }, copies);
+  assert.equal(read(same.m, same.b, same.h, { ...same.m.history, diffs: history.diffs }).of("file").length, 300);
+  assert.equal(batches.reduce((a, b) => a + b), 1);
+
   // 3 MiB of text for each batch of 64 paths of 1 KiB of file.
   batches.length = 0;
-  const wide = Object.fromEntries(Array.from({ length: 64 * 40 }, (_, i) => [`src/${i}`, "x"])), long = Buffer.from(`+${"\u00e9".repeat(8 * 1024)}\n`);
+  const wide = Object.fromEntries(Array.from({ length: 64 * 40 }, (_, i) => [`src/${i}`, `${i}`])), long = Buffer.from(`+${"\u00e9".repeat(8 * 1024)}\n`);
   const big = show({ [F]: adr([z(["src"], [])]) }, wide), diffs = (pairs) => { batches.push(pairs.length); return pairs.map(() => long); };
-  assert.equal(read(big.m, big.b, big.h, { ...big.m.history, diffs }).text, "refused size\n");
+  assert.equal(ask(big.m, big.b, big.h, { ...big.m.history, diffs }), null);
   assert.ok(batches.length === 22, String(batches.length));
+
+  // The limit itself fits, and one byte more does not.
+  const MIB = 1024 * 1024, full = show({ [F]: adr([z(["src"], [])]) }, Object.fromEntries(Array.from({ length: 70 }, (_, i) => [`src/${i}`, `${i}`])));
+  const sized = (size) => { let rest = size; return { ...full.m.history, diffs: (pairs) => pairs.map(() => { const n = Math.min(MIB, Math.max(2, rest)); rest -= n; return Buffer.from(`+${"x".repeat(n - 2)}\n`); }) }; };
+  const bytesIn = (size) => ask(full.m, full.b, full.h, sized(size))?.body.slice(1).reduce((sum, one) => sum + one.length, 0) ?? null;
+  const frame = bytesIn(0) - 70 * 2, room = 64 * MIB - frame - 6 * 2;
+  assert.deepEqual([bytesIn(room), bytesIn(room + 1)], [64 * MIB, null]);
 
   // An ADR of many entries by many names has a summary of its own size.
   const list = (n, of) => Array.from({ length: n }, (_, i) => `${of}-${i}`);
-  const square = show({ [F]: adr([z(list(3000, "src"), [])]) }, { [F]: adr([z(list(3000, "src"), list(3000, "WP"))]) });
-  assert.deepEqual([square.verdict, square.text], [4, "refused size\n"]);
+  const square = memoryHistory(), before = square.commit({ set: { [F]: adr([z(list(3000, "src"), [])]) } });
+  assert.equal(ask(square, before, square.commit({ parents: [before], set: { [F]: adr([z(list(3000, "src"), list(3000, "WP"))]) } })), null);
+});
+
+test("an ADR of very many zones, entries and names is reviewed as it is read", () => {
+  // All names under the same zones get one list, so what is worked out from it is worked out once.
+  const zones = [{ paths: null }, { paths: ["src", "lib/A"] }, { paths: ["src/a", "SRC"] }, { paths: ["src/a/b", "src/a/b"] }], over = coverOf(zones);
+  const at = (name) => zonesOfCover(over(name)).map((zone) => zones.indexOf(zone));
+  assert.deepEqual(["x", "", "src", "srcs/a", "src/a", "src/ab", "src/a/b/c", "lib", "lib/a/x"].map(at), [[0], [0], [0, 1, 2], [0], [0, 1, 2], [0, 1, 2], [0, 1, 2, 3], [0], [0, 1]]);
+  assert.ok(over("src/x") === over("src/a/y") && over("lib") === over("y"));
+  const apart = coverOf([{ paths: ["src", "lib"] }]);
+  assert.ok(apart("src/x") === apart("lib") && apart("src") !== apart("x"));
+
+  // Each vault has its own epics, one inside another too.
+  const paths = ["epics/A/epic.md", "docs/epics/B/stories/s.md", "docs/epics/B/stories/s.txt", "docs/epics/C/epics/D/x", "my-epics/E/x", "docs/epics/F"];
+  const isName = namesIn(new Map(paths.map((path) => [path, ""]))), asked = ["A", "B", "B/s", "B/s.txt", "B/s/x", "B/stories/s", "C", "D", "E", "F", "", "/", "epics"];
+  assert.deepEqual(["", "docs/", "docs/epics/C/", "none/"].map((vault) => asked.filter((name) => isName(vault, name))), [["A"], ["B", "B/s", "C"], ["D"], []]);
+
+  // Close to 1 MiB of each: names by entries, zones by entries, entries alone. One
+  // step for each pair would take minutes.
+  const list = (n, of) => Array.from({ length: n }, (_, i) => `${of}${i}`), from = performance.now();
+  for (const protect of [[z(["a"], list(50000, "W")), z(["a", ...list(40000, "a/")], [])], [...list(12000, "").map(() => z(["a"], [], "")), z(list(40000, "a/"), [])], [z(list(90000, "p"), [])]]) {
+    const said = show({ [F]: adr([z(["src"], [])]) }, { [G]: adr(protect) }), entries = new Set(protect.flatMap(({ paths }) => paths)).size;
+    assert.equal(said.of("entry").filter((line) => line.endsWith(": newly protected, allows nobody")).length, entries);
+  }
+  // Zones on one another, as an accepted ADR takes them without a signature: with the
+  // same names, with nobody, with a story of each and all under one epic. Taking them
+  // out is the owner's way back, and so is what is left of one name.
+  const base = z(["src"], []), piled = (n, m, allow) => [base, ...list(n, "").map((i) => z(["a"], allow(i), "")), ...list(m, "a/").map((path, i) => z([path], allow(i), ""))];
+  for (const [protect, words] of [
+    [piled(3000, 3000, () => ["W"]), 'unprotected by this ADR -"W" (dangling)'],
+    [piled(6000, 6000, () => []), "unprotected by this ADR"],
+    [[...piled(4000, 0, (i) => ["W", `x${i}`]), z(["a"], list(20000, "W/"))], null],
+    [[base, z(["a"], list(30000, "W/")), ...list(9000, "a/").map((path) => z([path], ["none"], ""))], "unprotected by this ADR"],
+  ]) {
+    const said = show({ [F]: adr(protect) }, { [F]: adr([base]) }), entry = said.of("entry").at(-1);
+    assert.equal(said.verdict, 4);
+    if (words) assert.ok(entry.endsWith(`: ${words}`), entry);
+    else assert.equal(entry.match(/ -"W\/[0-9]+" \(dangling\)/g).length, 20000);
+  }
+  assert.ok(performance.now() - from < 60000);
+});
+
+test("an entry lets in the names that all its zones take, however they lie", () => {
+  const next = randomFrom(11), some = (n, list) => Array.from({ length: next(n) }, () => list[next(list.length)]), takes = (allow, name) => allow.includes(name) || allow.includes(name.split("/")[0]);
+  const zones = () => Array.from({ length: next(6) }, () => z(["a", "a/b", "a/b/c", "A/d", "b"].filter(() => next(2)).concat("a/x"), some(5, ["E", "E/1", "E/2", "V", "V/1", "W/1"])));
+  const over = (list, entry) => list.filter(({ paths }) => paths.some((path) => `${entry}/`.toLowerCase().startsWith(`${path}/`.toLowerCase())));
+  const taken = (list, entry) => { const here = over(list, entry); return new Set(here.flatMap(({ allow }) => allow).filter((name) => here.every(({ allow }) => takes(allow, name)))); };
+  let seen = 0;
+  for (let i = 0; i < 400; i++) {
+    const [was, is] = [zones(), zones()], { of } = show({ [F]: adr([z(["src"], []), ...was]) }, { [F]: adr([...is, z(["q"], [])]) });
+    for (const line of of("entry")) {
+      const [, entry, said] = /^entry "([^"]+)":(.*)$/.exec(line), [old, now] = [was, is].map((list) => taken(list, entry));
+      if (entry === "src" || entry === "q") continue;
+      const names = (sign) => [...said.matchAll(/ ([+-]?)"([^"]+)"/g)].filter((one) => one[1] === sign).map((one) => one[2]).sort();
+      assert.deepEqual([names(""), names("+"), names("-")], [[...now].filter((one) => old.has(one)), [...now].filter((one) => !old.has(one)), [...old].filter((one) => !now.has(one))].map((one) => one.sort()), line);
+      seen += now.size + old.size;
+    }
+  }
+  assert.ok(seen > 1000, `${seen}`);
 });
 
 test("a commit that has landed is named by its tree, with the way on without it", () => {
@@ -342,12 +453,23 @@ test("a commit that has landed is named by its tree, with the way on without it"
   const empty = m.commit({ parents: [last] }), signed = m.commit({ parents: [empty], set: { [INDEX]: "rows" }, ...owner("Fence", b0) });
   const side = m.commit({ parents: [b0], set: { "lib/c": "2" } }), joined = m.merge(signed, side);
   assert.equal(read(m, squash, m.merge(joined, squash)).of("warning")[0], landed(approved, [next, last, side]));
+  // Nor is a signature that changes nothing, or trailers in other letters.
+  const twice = ["Approval", "Fence"].reduce((id, kind) => m.commit({ parents: [id], ...owner(kind, b0) }), last);
+  const small = m.commit({ parents: [twice], set: { "lib/c": "3" }, trailers: [["waypost-scope-approval", "yes"]] });
+  assert.equal(read(m, squash, m.merge(small, squash)).of("warning")[1], landed(approved, [next, last]));
   // With nothing after it there is nothing to pick.
   assert.equal(read(m, squash, m.merge(approved, squash, { set: { "src/a": "4" } })).of("warning")[0], landed(approved, []));
 
   // A commit that has the fork point's own tree, one of a branch that never landed, and a run that passes.
   const other = m.commit({ parents: [b0], set: { "lib/c": "2" } }), blank = m.commit({ parents: [b0] });
   for (const head of [m.commit({ parents: [blank], set: { "src/a": "2" } }), one]) assert.deepEqual(read(m, other, m.merge(head, other)).of("warning"), []);
+  // A range that grew from a commit off the base's own line has no step to look above.
+  const branch = m.commit({ parents: [b0], set: { "lib/c": "5" } }), line = m.commit({ parents: [m.merge(squash, branch)], tree: one });
+  const grown = m.commit({ parents: [m.commit({ parents: [branch], tree: one })], set: { "src/a": "7" } });
+  assert.deepEqual(read(m, line, m.merge(grown, line, { set: { "src/a": "7" } })).of("warning"), []);
+  // A commit may name one parent any number of times.
+  const wide = m.commit({ parents: Array(150000).fill(one) }), above = m.commit({ parents: [wide], set: { "docs/adr/n.md": "x" }, ...owner("Fence", b0) });
+  assert.deepEqual(read(m, squash, m.merge(m.commit({ parents: [above], set: { "src/a": "3" } }), squash)).of("warning").length, 2);
   const passed = read(m, squash, m.merge(m.commit({ parents: [one], set: { "lib/c": "9" } }), squash));
   assert.deepEqual([passed.verdict, passed.of("warning")], [0, []]);
 });

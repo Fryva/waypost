@@ -10,7 +10,7 @@ created: 2026-12-27
 updated: 2026-12-28
 external_refs: {}
 tags: []
-code_refs: ["scripts/audit/rule.mjs", "scripts/audit/history.mjs", "scripts/audit/text.mjs", "scripts/audit/zones.mjs", "scripts/audit/reader.mjs", "scripts/scope.mjs", "scripts/commit-scope.mjs", "scripts/story-scope.mjs", "scripts/doctor-scope.mjs", "tests/scope-history.test.mjs", "tests/scope-text.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-cli.test.mjs", "tests/story-scope.test.mjs", "tests/doctor-scope.test.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs", "tests/helpers/closure-lint.mjs", "docs/how-it-works.md", "docs/cli-reference.md", "scripts/audit/review.mjs", "scripts/audit/diff.mjs", "scripts/audit/landed.mjs", "scripts/audit/scope-audit.mjs (planned)", "tests/scope-review.test.mjs", "tests/helpers/scope-review-lines.mjs", "tests/scope-review-output.test.mjs (planned)"]
+code_refs: ["scripts/audit/rule.mjs", "scripts/audit/history.mjs", "scripts/audit/text.mjs", "scripts/audit/zones.mjs", "scripts/audit/reader.mjs", "scripts/scope.mjs", "scripts/commit-scope.mjs", "scripts/story-scope.mjs", "scripts/doctor-scope.mjs", "tests/scope-history.test.mjs", "tests/scope-text.test.mjs", "tests/scope-reader.test.mjs", "tests/scope-cli.test.mjs", "tests/story-scope.test.mjs", "tests/doctor-scope.test.mjs", "tests/helpers/scope-memory.mjs", "tests/helpers/scope-oracle.mjs", "tests/helpers/closure-lint.mjs", "docs/how-it-works.md", "docs/cli-reference.md", "scripts/audit/review.mjs", "scripts/audit/diff.mjs", "scripts/audit/landed.mjs", "scripts/audit/scope-audit.mjs", "tests/scope-review.test.mjs", "tests/helpers/scope-review-lines.mjs", "tests/scope-review-output.test.mjs", "tests/helpers/scope-repo.mjs", "scripts/audit/fold.mjs", "scripts/audit/frontmatter.mjs", "tests/scope-commit.test.mjs", "tests/scope-history-trees.test.mjs", "tests/scope-merge.test.mjs", "tests/scope-oracle.test.mjs", "tests/scope-rule.test.mjs"]
 specs: []
 blocked_by: ["WP-26/story-signatures-in-the-scope-audit-key-lines-shared-vectors-and-scope-audit-keys"]
 started_at: "2026-12-28T09:04:24.012Z"
@@ -47,7 +47,7 @@ Four commits, and `main` works after each.
 - [x] 2. What the review needs of the closure, with no verdict changed.
 - [x] 3. The review as a function: what a signature on `h` would settle,
       printed safely, and what has landed already.
-- [ ] 4. The entry point `scope-audit.mjs`, `waypost scope audit` naming what
+- [x] 4. The entry point `scope-audit.mjs`, `waypost scope audit` naming what
       has landed, docs; a critic and a reviewer pass.
 
 ## Implementation Plan
@@ -60,7 +60,7 @@ are its own.
 **1. ADR revision 100** (§4, "What the review holds" and "The owner-safe
 form"; Acceptance). Every line of the body is one of a closed list, in one
 order for both kinds: `paths`, `other`, `warning`, `file` with its hunks or
-`unshown`, `decides` with `entry`, `leaves`, `approves`, `verdict`, the
+`unshown`, `decides` with `entry`, `approves`, `leaves`, `verdict`, the
 warnings again, `sign`; `repair` where nothing can be signed; or `refused
 <reason>` alone. A line of ours begins with a lower-case letter, a line of a
 diff never does. It is written and has had two
@@ -89,7 +89,8 @@ stops as soon as it passes 64 MiB (R5).
 stderr. Then the docs, the changelog and both passes.
 
 **The border.** The workflow story writes the header, `end` and the verdict
-file, and has R2, R4 and R6. The recipes read `sign`, `unshown` and `refused`
+file, and has R2, R4 and R6, and the warning about a changed `url` in the
+pin, which needs the pin's reader. The recipes read `sign`, `unshown` and `refused`
 (S2, S4, S8). The live runbook has GitHub, Windows and `doctor` on the
 approval pull request. The ADR's Acceptance marks the clauses that move.
 
@@ -134,8 +135,28 @@ Each names items of the ADR's Acceptance, which stays the contract.
   CR and U+2028. Write the body as UTF-8: as latin1, U+010A becomes LF.
 - A signature that gives no answer is outside the `try` that turns a bad file
   of keys into exit 2.
-- Lists of paths and names may be long: each is folded once into a set. A
-  summary that did not took 23 s on 3,000 entries by 3,000 names.
+- Two kinds of cost. What a push costs its own run is the author's own loss,
+  and the limit on a run's time is the workflow's. What has landed costs every
+  later run, and a limit would only turn that into a lock, so nothing that
+  lands without a signature may take more than work in proportion to its size.
+  An accepted ADR takes more zones, paths and names that way. The critic
+  landed four such things: folders without a file, a few trees naming one
+  another, which gave every later run over 500 MB of names and no answer; a
+  long run of combining marks in a path, of which `normalize` takes the
+  square; thousands of zones on one another; a note of 20 MB under `adr/`.
+- So the base's folders are read once each by their ids; a long run of marks is
+  ordered by our own code, the same as NFD; a set of zones is one more zone on
+  another set, never a copy; a zone is asked about a story once; the stories
+  are read at once; and a pair of files is compared once however many names it
+  has. A tree over 2,048 folders deep ends the run that brings it.
+- The body is written by `writeSync` until all of it is out: `process.stdout`
+  does not notice a file that takes only a part, and the exit status said
+  "passed" over a cut review.
+- `.github/workflows` is compared by its id, as the ADR says, not by the
+  files that change: an empty folder in it changes the id alone.
+- Two vaults one in another may make one file a derived view of the inner and
+  an ADR of the outer. Such a decision is shown by `decides` and `entry`, and
+  the file itself by an `other` line, as the ADR has it for a view.
 - `scope-audit.mjs` has no guard for being imported, since `import.meta` is
   forbidden in the closure: its tests start it as a program.
 - Every letter outside ASCII prints as `\u{…}` (decided in the ADR), so the

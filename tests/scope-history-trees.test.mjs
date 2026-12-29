@@ -53,10 +53,16 @@ test("what a clone leaves out or a graft rewrites is not taken for the history",
   const cut = gitHistory(openRepository(shallow));
   assert.throws(() => cut.changedSince(x, b, ["src/a"]), /git fetch --unshallow/);
   assert.throws(() => cut.range(x, b), /git fetch --unshallow/);
+  const whole = gitHistory(openRepository(repo.dir));
+  assert.deepEqual([whole.isWithin(x, b), whole.isWithin(b, x)], [true, false]);
   // A range that is all there needs no more of the history.
   repo.git("clone", "-q", "--depth=1", `file://${repo.dir}`, join(repo.dir, "one"));
-  const c = repo.git("-C", "one", "-c", "user.name=A", "-c", "user.email=a@example.com", "commit-tree", "-p", b, "-m", "c", `${b}^{tree}`);
-  assert.deepEqual(gitHistory(openRepository(join(repo.dir, "one"))).range(b, c).map((commit) => commit.id), [c]);
+  const one = gitHistory(openRepository(join(repo.dir, "one")));
+  assert.throws(() => one.isWithin(x, b), /git fetch --unshallow/);
+  assert.ok(one.isWithin(b, b));
+  const onto = (parent) => repo.git("-C", "one", "-c", "user.name=A", "-c", "user.email=a@example.com", "commit-tree", "-p", parent, "-m", "c", `${b}^{tree}`);
+  const c = onto(b), d = onto(c), e = onto(d);
+  assert.deepEqual(one.range(b, e).map((commit) => commit.id), [e, d, c]);
 });
 
 test("parents come from the commits, not from a commit-graph file", (t) => {
@@ -191,6 +197,48 @@ test("a commit the base holds is not of the range, whatever the dates", (t) => {
   repo.git("-C", "cut", "fetch", "-q", "--depth=9", "origin", "side");
   const local = repo.git("-C", "cut", "-c", "user.name=A", "-c", "user.email=a@example.com", "commit-tree", "-p", b, "-p", side, "-m", "m", `${side}^{tree}`);
   assert.throws(() => gitHistory(openRepository(join(repo.dir, "cut"))).range(b, local), /git fetch --unshallow/);
+});
+
+test("a commit stands after all that descend from it, whatever their dates", (t) => {
+  const repo = scopeRepo(t), tree = repo.tree(files({ a: "1" })), at = (parents, date) => rawCommit(repo, tree, parents, 1700000000 + date, `${date}\n`);
+  const x = at([], 0), first = at([x], 5000), left = at([first], 10), right = at([first], 100), head = at([left, right], 200);
+  assert.deepEqual(gitHistory(openRepository(repo.dir)).range(x, head).map(({ id }) => id).filter((id) => id !== right), [head, left, first]);
+});
+
+test("one folder of a commit is listed, a submodule as none", (t) => {
+  const repo = scopeRepo(t), link = { mode: "160000", id: "1".repeat(40) };
+  const id = repo.commit([], files({ "a/b/c": "1", "a/x\xff\n": "1", ab: "1", l: { mode: "120000", content: "a" }, m: link }), "x\n"), { folder } = gitHistory(openRepository(repo.dir));
+  assert.deepEqual([...folder(id, "").keys()], ["a", "ab", "l", "m"]);
+  assert.deepEqual([...folder(id, "a")], [["b", `040000 ${repo.git("rev-parse", `${id}:a/b`)}`], ["x\xff\n", `100644 ${repo.git("rev-parse", `${id}:ab`)}`]]);
+  for (const path of ["ab", "l", "m", "none"]) assert.equal(folder(id, path).size, 0, path);
+});
+
+test("folders without a file, piled up from a few trees, stop no later run", (t) => {
+  // Git shows none of them as a change, so they land; 90 in each of 90 in each of
+  // 90 are over 500 MB of names, and one text holds no more.
+  const repo = scopeRepo(t), start = repo.commit([], files({ a: "1" }), "x\n"), blob = repo.git("rev-parse", `${start}:a`);
+  let pile = rawTree(repo, []);
+  for (let depth = 0; depth < 3; depth++) pile = rawTree(repo, Array.from({ length: 90 }, (_, i) => ["40000", `${i + 100}${"x".repeat(252)}`, pile]));
+  const top = (value) => rawTree(repo, [["100644", "a", repo.write("blob", Buffer.from(value))], ["40000", "z", pile]]);
+  const { range, tree } = gitHistory(openRepository(repo.dir)), landed = rawCommit(repo, top("1"), [start]), next = rawCommit(repo, top("2"), [landed]), without = repo.commit([next], files({ a: "2" }), "y\n");
+  assert.deepEqual([[start, landed], [landed, next], [next, without]].map(([b, h]) => range(b, h).map(({ changed }) => changed)), [[[]], [["a"]], [[]]]);
+  assert.deepEqual([...tree(landed)], [["a", `100644 ${blob}`]]);
+});
+
+test("folders in a row past git's own limit end the run", (t) => {
+  const repo = scopeRepo(t), real = openRepository(repo.dir), x = repo.commit([], files({ a: "1" }), "x\n");
+  // One folder in another without an end, their ids their depth.
+  const id = (depth) => `f${depth.toString(16).padStart(39, "0")}`, tree = (depth) => Buffer.concat([Buffer.from("40000 a\0"), Buffer.from(id(depth + 1), "hex")]);
+  let asked = 0;
+  const git = (args, options) => {
+    const [, digits] = /^f([0-9a-f]{39})\n$/.exec(options?.input ?? "") ?? [];
+    if (!digits) return real(args, options);
+    asked++;
+    const depth = parseInt(digits, 16), bytes = tree(depth), head = `${id(depth)} tree ${bytes.length}\n`;
+    return args.includes("--batch") ? Buffer.concat([Buffer.from(head), bytes, Buffer.from("\n")]) : Buffer.from(head);
+  };
+  assert.throws(() => gitHistory(git).range(x, rawCommit(repo, id(0), [x])), /more than 2048 folders deep/);
+  assert.equal(asked, 2 * 2049);
 });
 
 test("a repository of SHA-256 is read alike", (t) => {

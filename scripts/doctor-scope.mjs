@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fold, foldPath, isUnder } from "./audit/fold.mjs";
 import { openRepository } from "./audit/git.mjs";
 import { readCandidate } from "./audit/reader.mjs";
-import { escapePath, escapeText, quoted } from "./audit/text.mjs";
+import { asWord, escapePath, escapeText, quoted } from "./audit/text.mjs";
 import { PIN, isAdrPath, isInForce, ownPathsOf, vaultOf } from "./audit/zones.mjs";
 import { pathUnder } from "./lib.mjs";
 import { readScope, whyProblem } from "./story-scope.mjs";
@@ -27,7 +27,7 @@ function allowProblem(entry, base, names) {
   if (isThere) return null;
   const elsewhere = stem && !rest.length && [stem.startsWith("story-") && `${folder}${stem}.md`, `${folder}stories/${stem}/README.md`]
     .find((name) => names.has(name));
-  return elsewhere ? `is filed as ${escapeText(elsewhere)}, and the scope rule knows a story only at epics/<epic>/stories/<stem>.md`
+  return elsewhere ? `is filed as ${asWord(escapeText(elsewhere))}, and the scope rule knows a story only at epics/<epic>/stories/<stem>.md`
     : "names no epic and no story of its vault — whoever creates one under that name is let in";
 }
 

@@ -35,6 +35,9 @@ export const quoted = (escaped) => `"${escaped.replaceAll('"', '\\"')}"`;
 // A name in a sentence of ours: bare only where it reads as nothing but a name.
 export const asWord = (escaped) => (/^[\w./@+-]+$/.test(escaped) && !/^nobody$/i.test(escaped) ? escaped : quoted(escaped));
 
+// The same as an argument of a command to copy, where single quotes keep every character.
+export const asArgument = (escaped) => (/^[\w./@+-]+$/.test(escaped) ? escaped : `'${escaped.replaceAll("'", "'\\''")}'`);
+
 function sequenceLength(lead) {
   if (lead < 0x80) return 1;
   if (lead < 0xe0) return 2;
@@ -63,3 +66,4 @@ export function escapeBytes(bytes) {
 // The closure carries a path as git's bytes, one character per byte.
 export const bytesOf = (text) => Buffer.from(text).toString("latin1");
 export const escapePath = (path) => escapeBytes(Buffer.from(path, "latin1"));
+export const pathAsWord = (path) => asWord(escapePath(path));

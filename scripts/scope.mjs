@@ -15,10 +15,11 @@ import { fold, foldPath, isUnder } from "./audit/fold.mjs";
 import { isRepositoryId } from "./audit/forms.mjs";
 import { openRepository } from "./audit/git.mjs";
 import { gitHistory } from "./audit/history.mjs";
+import { landedIn } from "./audit/landed.mjs";
 import { classifyChange } from "./audit/reader.mjs";
-import { changedPaths, judge } from "./audit/rule.mjs";
+import { changedPaths, judge, weigh } from "./audit/rule.mjs";
 import { signatureCheck } from "./audit/signatures.mjs";
-import { asWord, bytesOf, escapePath, escapeText } from "./audit/text.mjs";
+import { asArgument, asWord, bytesOf, escapeText, pathAsWord, quoted } from "./audit/text.mjs";
 import { PIN, candidatesOf, isInForce, viewsOf, zonesInWords, zonesOf } from "./audit/zones.mjs";
 import { real } from "./doctor-scope.mjs";
 import { ignoreEpipe, projectRoot, readConfig, storyPathOf } from "./lib.mjs";
@@ -66,6 +67,7 @@ function together(list) {
     zones: [...homes.values()].map(({ zone }) => zone),
     views: new Set(list.flatMap(({ views }) => [...views])),
     over: (path) => [...new Set(list.flatMap((one) => one.over(path)).map((zone) => homes.get(JSON.stringify(zone)).zone))],
+    expect: (stories) => { for (const one of list) one.expect(stories); },
     admits: (zone, story) => homes.get(JSON.stringify(zone)).from.some((one) => one.admits(zone, story)),
   };
 }
@@ -128,11 +130,11 @@ const PIN_WORDS = {
 };
 
 function inWords({ kind, path, zones, commits, error, reason, signer }, nameOf) {
-  if (kind === "crossing") return ["", `${escapePath(path)}: the change loosens, lifts or activates a zone, which only a fence commit signed by the owner may do`];
-  if (kind === "unreadable") return ["", `${escapePath(path)}: ${error}: an ADR whose protect cannot be read; no signature settles it, so repair the file`];
-  if (kind === "pin") return ["", `${escapePath(path)}: ${PIN_WORDS[reason](signer?.slice(0, 12))}`];
+  if (kind === "crossing") return ["", `${pathAsWord(path)}: the change loosens, lifts or activates a zone, which only a fence commit signed by the owner may do`];
+  if (kind === "unreadable") return ["", `${pathAsWord(path)}: ${error}: an ADR whose protect cannot be read; no signature settles it, so repair the file`];
+  if (kind === "pin") return ["", `${pathAsWord(path)}: ${PIN_WORDS[reason](signer?.slice(0, 12))}`];
   const from = commits.length ? `changed without a story the zone allows in ${commits.map(nameOf).join(", ")}` : "changed by no ordinary commit, only in a merge";
-  return [`protected by ${zonesInWords(zones, path)}`, `${escapePath(path)}: ${from}`];
+  return [`protected by ${zonesInWords(zones, path)}`, `${pathAsWord(path)}: ${from}`];
 }
 
 // The refusals of judge(), as lines. `pending` is the commit that is only about to
@@ -185,7 +187,7 @@ function scopeOf(ref, { git, history, top, vault }) {
   const id = path && git(["rev-parse", "--verify", "--quiet", `:0:${path}`], { no: 1 })?.toString("latin1").trim();
   const scope = id ? history.blobs([id], readScope).get(id) : null;
   if (!scope || scope.foreign) return null;
-  if (scope.error) return { note: `the scope of ${escapeText(ref)} is not read: ${scope.error}` };
+  if (scope.error) return { note: `the scope of ${asWord(escapeText(ref))} is not read: ${scope.error}` };
   return { ref, touches: scope.touches.map(fold), own: new Set([path, ...viewsOf(`${root ? `${root}/` : ""}adr/`)].map(fold)) };
 }
 
@@ -197,7 +199,7 @@ function checkPath(path, { zones, proposed, inForce, story, scope }) {
   const met = meets(zones), barred = met.filter((zone) => !zones.admits(zone, story));
   const crossed = [...inForce].filter((adr) => name !== null && (name === "" || isUnder(foldPath(adr) ?? "", name)));
   if (barred.length || crossed.length) {
-    const why = [...crossed.map((adr) => `candidate, ${asWord(escapePath(adr))}`), ...(barred.length ? [zonesInWords(barred, path)] : [])];
+    const why = [...crossed.map((adr) => `candidate, ${pathAsWord(adr)}`), ...(barred.length ? [zonesInWords(barred, path)] : [])];
     return { verdict: "protected", why: why.join("; and ") };
   }
   const isOutside = scope && !(name !== null && (scope.own.has(name) || scope.touches.some((prefix) => isUnder(name, prefix))));
@@ -217,23 +219,23 @@ function check(args) {
   const top = real(lines(git(["rev-parse", "--show-toplevel"]))[0]);
   const paths = positionals.map((arg) => {
     const path = repositoryPath(top, resolve(real(dir), arg));
-    if (path === null) throw new UsageError(`${escapeText(arg)} is not in this repository`);
+    if (path === null) throw new UsageError(`${asWord(escapeText(arg))} is not in this repository`);
     // Node reads a byte that is not UTF-8 as this character; with it no path is.
     return bytesOf(path).replaceAll(bytesOf("\ufffd"), "\xff");
   });
   let story = claimedStory(vault);
   if (values.story !== undefined) {
     story = storyRef(values.story, { vault_path: vault });
-    if (!story) throw new UsageError(`no story matches "${escapeText(values.story)}"`);
+    if (!story) throw new UsageError(`no story matches ${quoted(escapeText(values.story))}`);
   }
   const head = lines(git(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], { no: 1 }));
   const bases = localBases(git, head), found = zonesAt(history, bases);
   const scope = story && vault ? scopeOf(story, { git, history, top, vault }) : null;
   const results = paths.map((path) => ({ path, ...checkPath(path, { ...found, story, scope: scope?.touches ? scope : null }) }));
-  process.stdout.write(results.map(({ path, verdict, why }) => `${escapePath(path) || "."}: ${verdict}${why ? ` (${why})` : ""}\n`).join(""));
+  process.stdout.write(results.map(({ path, verdict, why }) => `${pathAsWord(path || ".")}: ${verdict}${why ? ` (${why})` : ""}\n`).join(""));
   if (scope?.note) process.stderr.write(`waypost scope: ${scope.note}\n`);
   const verdicts = new Set(results.map(({ verdict }) => verdict));
-  if (verdicts.has("outside")) process.stdout.write(`To widen the scope: waypost story scope add ${escapeText(story)} --touches <path> --why "<text>" --write\n`);
+  if (verdicts.has("outside")) process.stdout.write(`To widen the scope: waypost story scope add ${asArgument(escapeText(story))} --touches <path> --why "<text>" --write\n`);
   if (verdicts.has("protected")) {
     process.stdout.write(`Protected: leave it as it is${story ? "" : ", name the story you work on with --story"}, or ask the owner to approve.\n`);
     return 4;
@@ -252,7 +254,7 @@ function signedUnder(file, git) {
 
 function audit(args) {
   const { values: { range = "", keys, repository }, positionals } = options(args, ["range", "keys", "repository"]);
-  if (positionals.length) throw new UsageError(`unexpected "${escapeText(positionals[0])}"`);
+  if (positionals.length) throw new UsageError(`unexpected ${quoted(escapeText(positionals[0]))}`);
   const ends = range.split("..");
   if (ends.length !== 2 || ends.some((end) => !end || end.startsWith("."))) throw new UsageError("--range takes both ends, <base>..<head>");
   if (keys === undefined && repository !== undefined) throw new UsageError("--repository goes with --keys");
@@ -262,12 +264,14 @@ function audit(args) {
   const [base, head] = ends.map((end) => {
     let found = null;
     try { found = git(["rev-parse", "--verify", "--quiet", "--end-of-options", `${end}^{commit}`], { no: 1 }); } catch { /* no such revision either */ }
-    if (!found) throw new UsageError(`no commit "${escapeText(end)}"`);
+    if (!found) throw new UsageError(`no commit ${quoted(escapeText(end))}`);
     return lines(found)[0];
   });
-  if (!history.isAncestor(base, head)) throw new UsageError(`${escapeText(ends[0])} is not an ancestor of ${escapeText(ends[1])}`);
-  const refusals = judge({ history, base, head, signed, repository }), name = `${base.slice(0, 12)}..${head.slice(0, 12)}`;
+  if (!history.isWithin(base, head)) throw new UsageError(`${asWord(escapeText(ends[0]))} is not an ancestor of ${asWord(escapeText(ends[1]))}`);
+  const { refusals, commits } = weigh({ history, base, head, signed, repository }), name = `${base.slice(0, 12)}..${head.slice(0, 12)}`;
   process.stdout.write(refusals.length ? `refused ${name}\n${explain(refusals).map((line) => `  ${line}\n`).join("")}` : `passed ${name}\n`);
+  const landed = refusals.length ? landedIn(history, commits, base) : null;
+  if (landed) process.stdout.write(`Commit ${landed}\n`);
   if (!signed) process.stdout.write("Signatures were not checked: an approval counts here by its form alone.\n");
   return refusals.length ? 4 : 0;
 }
@@ -275,7 +279,7 @@ function audit(args) {
 function main([verb, ...args]) {
   ignoreEpipe();
   try {
-    if (verb !== "check" && verb !== "audit") throw new UsageError(verb ? `unknown "${escapeText(verb)}"` : "say what to do: check or audit");
+    if (verb !== "check" && verb !== "audit") throw new UsageError(verb ? `unknown ${quoted(escapeText(verb))}` : "say what to do: check or audit");
     process.exitCode = (verb === "check" ? check : audit)(args);
   } catch (e) {
     // The closure throws a plain Error; any other is a bug and keeps its stack.

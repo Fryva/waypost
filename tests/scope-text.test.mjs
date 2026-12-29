@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { asWord, escapeBytes, escapeText, isSingleLine, quoted } from "../scripts/audit/text.mjs";
-import { fold, foldPath, isUnder, prefixProblem } from "../scripts/audit/fold.mjs";
+import { decompose, fold, foldPath, isUnder, prefixProblem } from "../scripts/audit/fold.mjs";
 import { randomFrom } from "./helpers/random.mjs";
 
 const CODE_POINTS = 0x110000;
@@ -101,6 +101,20 @@ test("the fold is idempotent and neither makes nor removes a slash", () => {
     for (let n = 1 + next(6); n > 0; n--) s += next(8) === 0 ? "/" : String.fromCodePoint(blocks[next(blocks.length)] + next(64));
     check(s);
   }
+});
+
+test("a long run of marks is put in order as NFD does, and in time that grows with it", () => {
+  // Marks of many classes, two that decompose, one of no class, and what stands between.
+  const marks = [0x300, 0x301, 0x315, 0x327, 0x334, 0x344, 0x345, 0x5b0, 0x93c, 0x94d, 0x903, 0xf71, 0xf73, 0x1dce, 0x20dd, 0x3099, 0x1d165, 0x1d16e], others = [0x61, 0xe9, 0x1d5, 0x958, 0x212b, 0x1100, 0x1161, 0xac01, 0xfb2c];
+  const next = randomFrom(5), one = (list) => String.fromCodePoint(list[next(list.length)]);
+  for (let i = 0; i < 400; i++) {
+    let text = "";
+    for (let runs = 1 + next(3); runs > 0; runs--) text += one(others) + Array.from({ length: [0, 3, 99, 100, 300][next(5)] }, () => one(marks)).join("");
+    assert.equal(decompose(text), text.normalize("NFD"), JSON.stringify(text));
+  }
+  const from = performance.now();
+  assert.equal(fold(`A${"\u0315\u0300".repeat(200000)}`), `a${"\u0300".repeat(200000)}${"\u0315".repeat(200000)}`);
+  assert.ok(performance.now() - from < 10000);
 });
 
 test("a path that is not valid UTF-8 has no folded text", () => {

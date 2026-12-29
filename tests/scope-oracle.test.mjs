@@ -83,9 +83,9 @@ const BROKEN_RULES = {
   "no pins": ["rule.mjs", "for (const path of pinned) {", "for (const path of []) {"],
   "the head's zones": ["rule.mjs", "zonesOf(b.tree, b.candidates", "zonesOf(h.tree, h.candidates"],
   "an unreadable head": ["reader.mjs", 'if (after?.error) return "unreadable";', 'if (after?.error) return "none";'],
-  "an unreadable base": ["zones.mjs", "!zone.paths || ", "zone.paths && "],
+  "an unreadable base": ["zones.mjs", "(paths ? cover : add(cover, i))", "cover"],
   "a free activation": ["reader.mjs", 'return after?.active ? "crossing" : "none";', 'return "none";'],
-  "a free loosening": ["reader.mjs", " && zone.allow.every((story) => old.allow.includes(story))", ""],
+  "a free loosening": ["reader.mjs", " && holdsAll(old.allow, zone.allow)", ""],
 };
 
 test("the reference catches each broken rule", async (t) => {

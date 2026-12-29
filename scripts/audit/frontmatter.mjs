@@ -47,13 +47,26 @@ export function scalarOf(raw) {
   return hash ? v.slice(0, hash.index).trimEnd() : v;
 }
 
+// The bytes of a file from its start through the line that closes its frontmatter,
+// or to its end when none does, one character per byte; null when it does not begin
+// with ---.
+export function frontmatterText(bytes) {
+  const text = bytes.toString("latin1").replace(/^\xef\xbb\xbf/, "");
+  if (!text.startsWith("---")) return null;
+  // The first two lines close nothing.
+  const first = text.indexOf("\n"), second = first === -1 ? -1 : text.indexOf("\n", first + 1);
+  const closing = second === -1 ? -1 : text.indexOf("\n---", second), end = closing === -1 ? -1 : text.indexOf("\n", closing + 1);
+  return end === -1 ? text : text.slice(0, end + 1);
+}
+
 // The frontmatter of a file's bytes for a strict reader: its `key: value` lines
 // as [key, raw value] pairs, and the first thing wrong with its shape. Null when
 // the file does not begin with ---. The region is never smaller than the one
 // `parseFrontmatter` takes, so a key that one sees is seen here.
 export function readFrontmatter(bytes) {
-  const lines = bytes.toString("latin1").replace(/^\xef\xbb\xbf/, "").split(/\r?\n/);
-  if (!lines[0].startsWith("---")) return null;
+  const text = frontmatterText(bytes);
+  if (text === null) return null;
+  const lines = text.split(/\r?\n/);
   let problem = lines[0] === "---" ? null : "the opening --- is not a whole line";
   const fail = (what) => { problem ??= what; };
   let end = lines.findIndex((line, i) => i > 1 && line.startsWith("---"));

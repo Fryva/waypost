@@ -10,7 +10,7 @@ import { openRepository } from "../scripts/audit/git.mjs";
 import { carriedPrefix, gitHistory } from "../scripts/audit/history.mjs";
 import { judge } from "../scripts/audit/rule.mjs";
 import { readTrailers } from "../scripts/audit/trailers.mjs";
-import { adr, bytesOf as latin1, file, files, kinds, owner, scopeRepo } from "./helpers/scope-repo.mjs";
+import { adr, bytesOf as latin1, file, files, hostile, kinds, owner, scopeRepo } from "./helpers/scope-repo.mjs";
 
 // Runs `body` with these variables set, undefined meaning absent.
 function withEnv(values, body) {
@@ -21,16 +21,6 @@ function withEnv(values, body) {
 }
 
 const latin1Bytes = (text) => Buffer.from(text, "latin1");
-
-// Settings that would change what porcelain prints.
-function hostile(repo) {
-  const settings = {
-    "log.showSignature": "true", "core.quotePath": "true", "diff.renames": "copies", "diff.ignoreSubmodules": "all", "diff.relative": "true",
-    "diff.noprefix": "true", "diff.external": "false", "diff.submodule": "log", "color.ui": "always", "core.precomposeunicode": "true",
-    "trailer.separators": "=", "trailer.ok.key": "Waypost-Scope-Approval", "format.pretty": "oneline", "log.follow": "true",
-  };
-  for (const [key, value] of Object.entries(settings)) repo.git("config", key, value);
-}
 
 test("a range gives each commit's own changes against its first parent", (t) => {
   const repo = scopeRepo(t);
@@ -71,10 +61,6 @@ test("files are compared by their ids, whatever a setting, an attribute or the t
   for (const format of ["sha1", "sha256"]) {
     const repo = scopeRepo(t, format), blob = (text) => (text === null ? null : repo.write("blob", latin1Bytes(text)));
     hostile(repo);
-    const more = { "diff.suppressBlankEmpty": "true", "diff.mnemonicPrefix": "true", "diff.orderFile": "/absent", "diff.context": "0", "diff.algorithm": "patience", "diff.wsErrorHighlight": "all",
-      "diff.bad.textconv": "false", "diff.bad.command": "false", "diff.bad.binary": "true", "core.attributesFile": join(repo.dir, ".gitattributes") };
-    for (const [key, value] of Object.entries(more)) repo.git("config", key, value);
-    for (const at of [".gitattributes", ".git/info/attributes"]) { mkdirSync(join(repo.dir, at, ".."), { recursive: true }); writeFileSync(join(repo.dir, at), "* -diff\n* diff=bad binary eol=crlf\n"); }
     const header = "diff --git a/0 b/0\n@@ -1 +1 @@\n", cases = [
       ["a\n\nb\n", "a\n\nc\n", "@@ -1,3 +1,3 @@\n a\n \n-b\n+c\n"],
       [null, "x\n", "@@ -0,0 +1 @@\n+x\n"], ["x\n", null, "@@ -1 +0,0 @@\n-x\n"], [null, "", undefined], ["", null, undefined],
